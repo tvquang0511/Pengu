@@ -1,0 +1,21 @@
+{
+  "name": "storycanvas",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @storycanvas/web dev",
+    "dev:api": "pnpm --filter @storycanvas/api start:dev",
+    "build:contracts": "pnpm --filter @storycanvas/contracts build",
+    "build:web": "pnpm --filter @storycanvas/contracts build && pnpm --filter @storycanvas/web build",
+    "build:api": "pnpm --filter @storycanvas/contracts build && pnpm --filter @storycanvas/api build",
+    "db:generate": "pnpm --filter @storycanvas/api prisma generate",
+    "db:migrate": "pnpm --filter @storycanvas/api prisma migrate dev",
+    "db:studio": "pnpm --filter @storycanvas/api prisma studio",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f"
+  }
+}

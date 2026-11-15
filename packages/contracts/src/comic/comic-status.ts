@@ -1,0 +1,30 @@
+export enum StoryStatus {
+  DRAFT = "DRAFT",
+  READY = "READY",
+  ARCHIVED = "ARCHIVED",
+}
+
+export enum ComicStatus {
+  DRAFT = "DRAFT",
+  QUEUED = "QUEUED",
+  GENERATING = "GENERATING",
+  NEEDS_REVIEW = "NEEDS_REVIEW",
+  APPROVED = "APPROVED",
+  FAILED = "FAILED",
+}
+
+export enum WorkflowStatus {
+  PENDING = "PENDING",
+  RUNNING = "RUNNING",
+  COMPLETED = "COMPLETED",
+  FAILED = "FAILED",
+  CANCELLED = "CANCELLED",
+}
+
+export enum PanelStatus {
+  PENDING = "PENDING",
+  GENERATING = "GENERATING",
+  GENERATED = "GENERATED",
+  APPROVED = "APPROVED",
+  FAILED = "FAILED",
+}
