@@ -174,4 +174,66 @@ export const apiClient = {
 
   getWorkflow: (id: string) =>
     request<WorkflowResponseDto>(`/workflows/${id}`),
+
+  // Discovery (Content Intelligence - Sprint 4)
+  getDiscoveryCandidates: (params?: {
+    minScore?: number;
+    decision?: string;
+    search?: string;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.minScore) query.set("minScore", String(params.minScore));
+    if (params?.decision) query.set("decision", params.decision);
+    if (params?.search) query.set("search", params.search);
+    const qs = query.toString();
+    return request<StoryResponseDto[]>(
+      `/discovery/candidates${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  collectFromRss: (payload: {
+    feedUrl: string;
+    sourceName?: string;
+    limit?: number;
+    autoScore?: boolean;
+  }) =>
+    request<{
+      collectedCount: number;
+      skippedDuplicates: number;
+      items: StoryResponseDto[];
+    }>("/discovery/collect/rss", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  collectFromUrls: (payload: {
+    urls: string[];
+    sourceName?: string;
+    autoScore?: boolean;
+  }) =>
+    request<{
+      collectedCount: number;
+      skippedDuplicates: number;
+      items: StoryResponseDto[];
+    }>("/discovery/collect/urls", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  scoreCandidate: (id: string) =>
+    request<{ storyId: string; status: string }>(
+      `/discovery/candidates/${id}/score`,
+      {
+        method: "POST",
+      },
+    ),
+
+  decideCandidate: (
+    id: string,
+    payload: { decision: "APPROVED" | "REJECTED"; autoAdapt?: boolean },
+  ) =>
+    request<StoryResponseDto>(`/discovery/candidates/${id}/decision`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

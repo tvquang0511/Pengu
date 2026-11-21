@@ -4,6 +4,7 @@ import type {
   CharacterDraftDto,
   StoryAdaptationMetadataDto,
 } from "./adaptation.dto.js";
+import type { StoryDiscoveryMetadataDto } from "./discovery.dto.js";
 
 export const CreateStorySchema = z.object({
   title: z.string().min(1, "Title is required").max(500),
@@ -31,6 +32,7 @@ export interface StoryResponseDto {
   status: StoryStatus | string;
   metadata?: {
     adaptation?: StoryAdaptationMetadataDto;
+    discovery?: StoryDiscoveryMetadataDto;
     [key: string]: unknown;
   };
   characters?: CharacterDraftDto[];

@@ -1,19 +1,26 @@
 import { Injectable } from "@nestjs/common";
 import {
   StoryAdaptationResultSchema,
+  StoryScoreResultSchema,
   StoryboardResultSchema,
 } from "@storycanvas/contracts";
 import type {
   LlmAdaptationOutput,
   LlmProvider,
+  LlmScoringOutput,
   LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryScoringPromptInput,
   StoryboardPromptInput,
 } from "../llm-provider.interface.js";
 import {
   STORY_ADAPTATION_PROMPT_VERSION,
   buildStoryAdaptationPrompt,
 } from "../prompts/story-adaptation.prompt.js";
+import {
+  STORY_SCORING_PROMPT_VERSION,
+  buildStoryScoringPrompt,
+} from "../prompts/story-scoring.prompt.js";
 import {
   STORYBOARD_PROMPT_VERSION,
   buildStoryboardPrompt,
@@ -150,6 +157,25 @@ export class OpenAiLlmProvider implements LlmProvider {
         provider: this.name,
         model: res.model,
         promptVersion: STORYBOARD_PROMPT_VERSION,
+        inputTokens: res.inputTokens,
+        outputTokens: res.outputTokens,
+        latencyMs: res.latencyMs,
+      },
+    };
+  }
+
+  async scoreStory(input: StoryScoringPromptInput): Promise<LlmScoringOutput> {
+    const { systemInstruction, userPrompt } = buildStoryScoringPrompt(input);
+    const res = await this.callOpenAi(systemInstruction, userPrompt, 0.2);
+    const parsedJson = extractJsonObject(res.rawText);
+    const validated = StoryScoreResultSchema.parse(parsedJson);
+
+    return {
+      result: validated,
+      telemetry: {
+        provider: this.name,
+        model: res.model,
+        promptVersion: STORY_SCORING_PROMPT_VERSION,
         inputTokens: res.inputTokens,
         outputTokens: res.outputTokens,
         latencyMs: res.latencyMs,

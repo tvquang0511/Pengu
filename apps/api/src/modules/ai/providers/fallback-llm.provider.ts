@@ -1,16 +1,20 @@
 import { Injectable } from "@nestjs/common";
 import {
   StoryAdaptationResultSchema,
+  StoryScoreResultSchema,
   StoryboardResultSchema,
 } from "@storycanvas/contracts";
 import type {
   LlmAdaptationOutput,
   LlmProvider,
+  LlmScoringOutput,
   LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryScoringPromptInput,
   StoryboardPromptInput,
 } from "../llm-provider.interface.js";
 import { STORY_ADAPTATION_PROMPT_VERSION } from "../prompts/story-adaptation.prompt.js";
+import { STORY_SCORING_PROMPT_VERSION } from "../prompts/story-scoring.prompt.js";
 import { STORYBOARD_PROMPT_VERSION } from "../prompts/storyboard.prompt.js";
 
 @Injectable()
@@ -187,6 +191,57 @@ export class FallbackLlmProvider implements LlmProvider {
         promptVersion: STORYBOARD_PROMPT_VERSION,
         inputTokens: Math.ceil(input.originalText.length / 4),
         outputTokens: panels.length * 80,
+        latencyMs: Date.now() - startedAt,
+      },
+    };
+  }
+
+  async scoreStory(input: StoryScoringPromptInput): Promise<LlmScoringOutput> {
+    const startedAt = Date.now();
+    const text = `${input.title} ${input.originalText}`.toLowerCase();
+    const hasDialogueOrAction =
+      text.includes('"') ||
+      text.includes("nói") ||
+      text.includes("hỏi") ||
+      text.includes("cười") ||
+      text.includes("khóc") ||
+      text.length > 120;
+
+    const hookScore = input.title.length >= 12 ? 78 : 65;
+    const visualScore = hasDialogueOrAction ? 82 : 68;
+    const emotionScore =
+      text.includes("mẹ") ||
+      text.includes("bố") ||
+      text.includes("cười") ||
+      text.includes("bất ngờ") ||
+      text.includes("thương")
+        ? 85
+        : 72;
+    const overallScore = Math.round(
+      (hookScore + visualScore + emotionScore) / 3,
+    );
+
+    const result = StoryScoreResultSchema.parse({
+      overallScore,
+      hookScore,
+      visualScore,
+      emotionScore,
+      safetyPassed: true,
+      tags: ["đời thường", "social-comic"],
+      reasoning: hasDialogueOrAction
+        ? "Câu chuyện có tình huống và hành động rõ ràng, phù hợp chuyển thể thành comic nhiều khung."
+        : "Nội dung ngắn gọn, có thể mở rộng thêm lời thoại khi chuyển thể.",
+      recommendedTone: "slice-of-life",
+    });
+
+    return {
+      result,
+      telemetry: {
+        provider: this.name,
+        model: "deterministic-scorer-v1",
+        promptVersion: STORY_SCORING_PROMPT_VERSION,
+        inputTokens: Math.ceil(input.originalText.length / 4),
+        outputTokens: 120,
         latencyMs: Date.now() - startedAt,
       },
     };

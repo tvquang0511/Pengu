@@ -2,8 +2,10 @@ import { Injectable, Logger } from "@nestjs/common";
 import type {
   LlmAdaptationOutput,
   LlmProvider,
+  LlmScoringOutput,
   LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryScoringPromptInput,
   StoryboardPromptInput,
 } from "./llm-provider.interface.js";
 import { buildStoryAdaptationPrompt } from "./prompts/story-adaptation.prompt.js";
@@ -120,6 +122,28 @@ export class AiService {
           `Provider "${provider.name}" failed (${(error as Error).message}). Falling back to deterministic storyboard.`,
         );
         return this.fallbackProvider.generateStoryboard(input);
+      }
+      throw error;
+    }
+  }
+
+  async scoreStory(
+    input: StoryScoringPromptInput,
+    requestedProvider: RequestedLlmProvider = "auto",
+  ): Promise<LlmScoringOutput> {
+    const provider = this.resolveProvider(requestedProvider);
+    this.logger.log(
+      `Scoring story "${input.title}" using provider "${provider.name}"`,
+    );
+
+    try {
+      return await provider.scoreStory(input);
+    } catch (error) {
+      if (provider.name !== "fallback") {
+        this.logger.warn(
+          `Provider "${provider.name}" failed (${(error as Error).message}). Falling back to deterministic scorer.`,
+        );
+        return this.fallbackProvider.scoreStory(input);
       }
       throw error;
     }

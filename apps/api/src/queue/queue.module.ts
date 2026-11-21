@@ -5,6 +5,8 @@ import { ComicQueueService } from "./comic-queue.service.js";
 import { ComicGenerationProcessor } from "./comic-generation.processor.js";
 import { StoryAdaptationQueueService } from "./story-adaptation-queue.service.js";
 import { StoryAdaptationProcessor } from "./story-adaptation.processor.js";
+import { StoryScoringQueueService } from "./story-scoring-queue.service.js";
+import { StoryScoringProcessor } from "./story-scoring.processor.js";
 
 @Module({
   imports: [
@@ -22,6 +24,9 @@ import { StoryAdaptationProcessor } from "./story-adaptation.processor.js";
       {
         name: "story-adaptation",
       },
+      {
+        name: "story-scoring",
+      },
     ),
   ],
   providers: [
@@ -29,7 +34,14 @@ import { StoryAdaptationProcessor } from "./story-adaptation.processor.js";
     ComicGenerationProcessor,
     StoryAdaptationQueueService,
     StoryAdaptationProcessor,
+    StoryScoringQueueService,
+    StoryScoringProcessor,
   ],
-  exports: [BullModule, ComicQueueService, StoryAdaptationQueueService],
+  exports: [
+    BullModule,
+    ComicQueueService,
+    StoryAdaptationQueueService,
+    StoryScoringQueueService,
+  ],
 })
 export class QueueModule {}

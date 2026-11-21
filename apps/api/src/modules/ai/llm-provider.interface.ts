@@ -1,6 +1,7 @@
 import type {
   LlmTelemetryDto,
   StoryAdaptationResult,
+  StoryScoreResultDto,
   StoryboardResultDto,
 } from "@storycanvas/contracts";
 
@@ -41,9 +42,21 @@ export interface LlmStoryboardOutput {
   telemetry: LlmTelemetryDto;
 }
 
+export interface StoryScoringPromptInput {
+  title: string;
+  originalText: string;
+  sourceTitle?: string | null;
+}
+
+export interface LlmScoringOutput {
+  result: StoryScoreResultDto;
+  telemetry: LlmTelemetryDto;
+}
+
 export interface LlmProvider {
   readonly name: LlmProviderName;
   isConfigured(): boolean;
   adaptStory(input: StoryAdaptationPromptInput): Promise<LlmAdaptationOutput>;
   generateStoryboard(input: StoryboardPromptInput): Promise<LlmStoryboardOutput>;
+  scoreStory(input: StoryScoringPromptInput): Promise<LlmScoringOutput>;
 }

@@ -71,6 +71,14 @@ export default function DashboardPage() {
   const [storyboardPrompt, setStoryboardPrompt] = useState<string | null>(null);
   const [storyboardJsonInput, setStoryboardJsonInput] = useState("");
 
+  // Discovery Inbox states (Sprint 4 - Content Intelligence)
+  const [candidates, setCandidates] = useState<StoryResponseDto[]>([]);
+  const [rssUrl, setRssUrl] = useState("");
+  const [batchUrlsText, setBatchUrlsText] = useState("");
+  const [minScoreFilter, setMinScoreFilter] = useState(0);
+  const [decisionFilter, setDecisionFilter] = useState("PENDING");
+  const [isCollecting, setIsCollecting] = useState(false);
+
   const [isSubmittingStory, setIsSubmittingStory] = useState(false);
   const [isAdapting, setIsAdapting] = useState(false);
   const [isSavingAdaptation, setIsSavingAdaptation] = useState(false);
@@ -132,20 +140,31 @@ export default function DashboardPage() {
 
   const loadDashboardData = useCallback(async () => {
     try {
-      const [healthData, aiData, storiesData, comicsData, artStylesData] =
-        await Promise.all([
-          apiClient.getHealth(),
-          apiClient.getAiStatus(),
-          apiClient.getStories(),
-          apiClient.getComics(),
-          apiClient.getArtStyles(),
-        ]);
+      const [
+        healthData,
+        aiData,
+        storiesData,
+        comicsData,
+        artStylesData,
+        candidatesData,
+      ] = await Promise.all([
+        apiClient.getHealth(),
+        apiClient.getAiStatus(),
+        apiClient.getStories(),
+        apiClient.getComics(),
+        apiClient.getArtStyles(),
+        apiClient.getDiscoveryCandidates({
+          minScore: minScoreFilter,
+          decision: decisionFilter,
+        }),
+      ]);
 
       setHealth(healthData);
       setAiStatus(aiData);
       setStories(storiesData);
       setComics(comicsData);
       setArtStyles(artStylesData);
+      setCandidates(candidatesData);
 
       if (storiesData.length > 0 && !selectedStoryId) {
         const firstId = storiesData[0].id;
@@ -168,7 +187,13 @@ export default function DashboardPage() {
           : "Không thể kết nối tới Backend API (http://localhost:4000/api/v1)",
       );
     }
-  }, [selectedStoryId, selectedArtStyleId, syncStoryEditor]);
+  }, [
+    selectedStoryId,
+    selectedArtStyleId,
+    minScoreFilter,
+    decisionFilter,
+    syncStoryEditor,
+  ]);
 
   useEffect(() => {
     void loadDashboardData();
@@ -241,6 +266,103 @@ export default function DashboardPage() {
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Không thể tải câu chuyện",
+      );
+    }
+  }
+
+  async function handleCollectRss(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rssUrl.trim()) return;
+    setIsCollecting(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const res = await apiClient.collectFromRss({
+        feedUrl: rssUrl.trim(),
+        limit: 10,
+        autoScore: true,
+      });
+      setRssUrl("");
+      setStatusMessage(
+        `Đã thu thập ${res.collectedCount} câu chuyện mới (bỏ qua ${res.skippedDuplicates} bài trùng lặp). AI đang chấm điểm...`,
+      );
+      await loadDashboardData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi thu thập từ RSS",
+      );
+    } finally {
+      setIsCollecting(false);
+    }
+  }
+
+  async function handleCollectUrls(e: React.FormEvent) {
+    e.preventDefault();
+    const urls = batchUrlsText
+      .split(/\r?\n/)
+      .map((u) => u.trim())
+      .filter((u) => u.startsWith("http"));
+    if (urls.length === 0) return;
+
+    setIsCollecting(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const res = await apiClient.collectFromUrls({
+        urls,
+        autoScore: true,
+      });
+      setBatchUrlsText("");
+      setStatusMessage(
+        `Đã thu thập ${res.collectedCount} bài viết từ URL (bỏ qua ${res.skippedDuplicates} bài trùng lặp). AI đang chấm điểm...`,
+      );
+      await loadDashboardData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi thu thập từ URLs",
+      );
+    } finally {
+      setIsCollecting(false);
+    }
+  }
+
+  async function handleDecideCandidate(
+    id: string,
+    decision: "APPROVED" | "REJECTED",
+  ) {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await apiClient.decideCandidate(id, {
+        decision,
+        autoAdapt: decision === "APPROVED",
+      });
+      if (decision === "APPROVED") {
+        setSelectedStoryId(id);
+        const detail = await apiClient.getStoryById(id);
+        syncStoryEditor(detail);
+        setStatusMessage(
+          "Đã duyệt câu chuyện từ Discovery Inbox & đẩy sang AI Chuyển thể kịch bản!",
+        );
+      } else {
+        setStatusMessage("Đã bỏ qua câu chuyện ứng viên.");
+      }
+      await loadDashboardData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi xử lý ứng viên",
+      );
+    }
+  }
+
+  async function handleRescoreCandidate(id: string) {
+    try {
+      await apiClient.scoreCandidate(id);
+      setStatusMessage("Đã đẩy yêu cầu chấm điểm lại vào hàng đợi AI.");
+      await loadDashboardData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Không thể chấm điểm lại",
       );
     }
   }
@@ -697,6 +819,157 @@ export default function DashboardPage() {
             {statusMessage}
           </div>
         )}
+
+        {/* Row 0: Sprint 4 — Content Intelligence & Discovery Inbox (Checkpoint #1) */}
+        <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+            <div>
+              <h2 className="text-base font-semibold">
+                0. Content Intelligence — Tìm Kiếm &amp; Lọc Nguồn Nội Dung (Checkpoint #1)
+              </h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                Thu thập bài viết từ RSS Feed hoặc danh sách URL, khử trùng lặp và để AI chấm điểm tiềm năng chuyển thể Comic.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={minScoreFilter}
+                onChange={(e) => setMinScoreFilter(Number(e.target.value))}
+                className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              >
+                <option value={0}>Mọi điểm AI</option>
+                <option value={60}>Điểm AI &gt;= 60</option>
+                <option value={75}>Điểm AI &gt;= 75</option>
+                <option value={85}>Điểm AI &gt;= 85</option>
+              </select>
+              <select
+                value={decisionFilter}
+                onChange={(e) => setDecisionFilter(e.target.value)}
+                className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              >
+                <option value="PENDING">Chờ duyệt (PENDING)</option>
+                <option value="APPROVED">Đã chọn (APPROVED)</option>
+                <option value="REJECTED">Đã bỏ qua (REJECTED)</option>
+                <option value="ALL">Tất cả</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => void loadDashboardData()}
+                className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              >
+                Làm mới
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <form onSubmit={handleCollectRss} className="flex gap-2">
+              <input
+                type="url"
+                value={rssUrl}
+                onChange={(e) => setRssUrl(e.target.value)}
+                placeholder="Dán link RSS / Atom Feed (VD: https://vnexpress.net/rss/cuoi.rss)"
+                className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              />
+              <button
+                type="submit"
+                disabled={isCollecting || !rssUrl.trim()}
+                className="rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                {isCollecting ? "Đang cào..." : "Thu thập RSS"}
+              </button>
+            </form>
+
+            <form onSubmit={handleCollectUrls} className="flex gap-2">
+              <textarea
+                rows={1}
+                value={batchUrlsText}
+                onChange={(e) => setBatchUrlsText(e.target.value)}
+                placeholder="Hoặc dán 1 hoặc nhiều URL bài viết (mỗi dòng 1 URL)..."
+                className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              />
+              <button
+                type="submit"
+                disabled={isCollecting || !batchUrlsText.trim()}
+                className="rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                {isCollecting ? "Đang lấy..." : "Thu thập URLs"}
+              </button>
+            </form>
+          </div>
+
+          <div className="mt-4 space-y-2.5">
+            {candidates.length === 0 ? (
+              <p className="py-4 text-center text-xs text-zinc-400">
+                Chưa có bài viết ứng viên nào khớp bộ lọc. Hãy nhập RSS Feed hoặc URL ở trên để thu thập.
+              </p>
+            ) : (
+              candidates.map((cand) => {
+                const disc = cand.metadata?.discovery;
+                const score = disc?.score;
+                return (
+                  <div
+                    key={cand.id}
+                    className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-indigo-600 px-2 py-0.5 font-mono text-xs font-bold text-white">
+                          {score ? `${score.overallScore}/100` : disc?.scoringStatus ?? "IDLE"}
+                        </span>
+                        <h3 className="text-sm font-semibold">{cand.title}</h3>
+                        <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] dark:bg-zinc-800">
+                          {disc?.sourceName ?? "Internet"}
+                        </span>
+                      </div>
+                      <p className="line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
+                        {cand.originalText}
+                      </p>
+                      {score && (
+                        <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-zinc-500">
+                          <span>Hook: {score.hookScore}</span>
+                          <span>Visual: {score.visualScore}</span>
+                          <span>Emotion: {score.emotionScore}</span>
+                          <span className="italic text-zinc-600 dark:text-zinc-300">
+                            &ldquo;{score.reasoning}&rdquo;
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleRescoreCandidate(cand.id)}
+                        className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                      >
+                        Chấm lại
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleDecideCandidate(cand.id, "REJECTED")
+                        }
+                        className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950"
+                      >
+                        Bỏ qua
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleDecideCandidate(cand.id, "APPROVED")
+                        }
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
+                      >
+                        Chọn &amp; Chuyển Thể
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
 
         {/* Row 1: Create Story + Create Comic */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

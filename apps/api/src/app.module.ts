@@ -9,6 +9,7 @@ import { HealthModule } from "./modules/health/health.module.js";
 import { StoriesModule } from "./modules/stories/stories.module.js";
 import { ComicsModule } from "./modules/comics/comics.module.js";
 import { WorkflowsModule } from "./modules/workflows/workflows.module.js";
+import { DiscoveryModule } from "./modules/discovery/discovery.module.js";
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { WorkflowsModule } from "./modules/workflows/workflows.module.js";
     StoriesModule,
     ComicsModule,
     WorkflowsModule,
+    DiscoveryModule,
   ],
   controllers: [AppController],
   providers: [AppService],
