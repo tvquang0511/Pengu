@@ -1,11 +1,17 @@
 import { Injectable } from "@nestjs/common";
-import { StoryAdaptationResultSchema } from "@storycanvas/contracts";
+import {
+  StoryAdaptationResultSchema,
+  StoryboardResultSchema,
+} from "@storycanvas/contracts";
 import type {
   LlmAdaptationOutput,
   LlmProvider,
+  LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryboardPromptInput,
 } from "../llm-provider.interface.js";
 import { STORY_ADAPTATION_PROMPT_VERSION } from "../prompts/story-adaptation.prompt.js";
+import { STORYBOARD_PROMPT_VERSION } from "../prompts/storyboard.prompt.js";
 
 @Injectable()
 export class FallbackLlmProvider implements LlmProvider {
@@ -97,6 +103,90 @@ export class FallbackLlmProvider implements LlmProvider {
         promptVersion: STORY_ADAPTATION_PROMPT_VERSION,
         inputTokens: Math.ceil(input.originalText.length / 4),
         outputTokens: 280,
+        latencyMs: Date.now() - startedAt,
+      },
+    };
+  }
+
+  async generateStoryboard(
+    input: StoryboardPromptInput,
+  ): Promise<LlmStoryboardOutput> {
+    const startedAt = Date.now();
+    const sentences = input.originalText
+      .split(/(?<=[.!?。\n])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+
+    const primaryChar = input.characters[0]?.name ?? "Nhân vật chính";
+    const angles = [
+      "WIDE_SHOT",
+      "MEDIUM_SHOT",
+      "CLOSE_UP",
+      "OVER_SHOULDER",
+      "MEDIUM_SHOT",
+    ];
+
+    const panels = Array.from({ length: input.targetPanelCount }, (_, idx) => {
+      const panelNumber = idx + 1;
+      const sentence =
+        sentences[idx % Math.max(sentences.length, 1)] ?? input.title;
+      const isFirst = panelNumber === 1;
+      const isLast = panelNumber === input.targetPanelCount;
+
+      return {
+        panelNumber,
+        sceneDescription: isFirst
+          ? `Khung mở đầu giới thiệu bối cảnh câu chuyện "${input.title}", nét vẽ tay tối giản trên nền trắng.`
+          : isLast
+            ? `Khung kết thúc thể hiện kết quả câu chuyện: ${input.ending ?? sentence}`
+            : `Khung ${panelNumber}: Diễn biến tình huống "${sentence.slice(0, 120)}"`,
+        actionDescription: isFirst
+          ? `${primaryChar} xuất hiện trong tư thế tự nhiên`
+          : isLast
+            ? `${primaryChar} thực hiện hành động chốt lại câu chuyện`
+            : `${primaryChar} phản ứng trước tình huống`,
+        expressionDescription: isLast ? "bất ngờ hoặc mỉm cười nhẹ" : "tập trung, biểu cảm đời thường",
+        cameraAngle: angles[idx % angles.length],
+        background: isFirst
+          ? "Bối cảnh đời thường đơn giản, ít chi tiết"
+          : "Nền tối giản tập trung vào biểu cảm nhân vật",
+        narration: isFirst
+          ? (input.openingHook ?? sentence).slice(0, 180)
+          : isLast
+            ? (input.ending ?? sentence).slice(0, 180)
+            : null,
+        dialogue:
+          panelNumber % 2 === 0 || isLast
+            ? [
+                {
+                  speaker: primaryChar,
+                  text: sentence.slice(0, 110),
+                  position: "top-right" as const,
+                },
+              ]
+            : [],
+        characters: input.characters.slice(0, 2).map((c) => ({
+          characterId: c.id,
+          characterName: c.name,
+          action: "Tham gia cảnh quay",
+          expression: isLast ? "nhẹ nhõm" : "tự nhiên",
+        })),
+      };
+    });
+
+    const result = StoryboardResultSchema.parse({
+      layoutType: "VERTICAL",
+      panels,
+    });
+
+    return {
+      result,
+      telemetry: {
+        provider: this.name,
+        model: "deterministic-storyboard-v1",
+        promptVersion: STORYBOARD_PROMPT_VERSION,
+        inputTokens: Math.ceil(input.originalText.length / 4),
+        outputTokens: panels.length * 80,
         latencyMs: Date.now() - startedAt,
       },
     };

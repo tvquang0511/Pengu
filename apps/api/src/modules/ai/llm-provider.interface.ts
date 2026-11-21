@@ -1,6 +1,7 @@
 import type {
   LlmTelemetryDto,
   StoryAdaptationResult,
+  StoryboardResultDto,
 } from "@storycanvas/contracts";
 
 export type LlmProviderName = "gemini" | "openai" | "fallback";
@@ -18,8 +19,31 @@ export interface LlmAdaptationOutput {
   telemetry: LlmTelemetryDto;
 }
 
+export interface StoryboardPromptInput {
+  title: string;
+  originalText: string;
+  summary?: string | null;
+  coreConflict?: string | null;
+  ending?: string | null;
+  openingHook?: string | null;
+  language?: string;
+  targetPanelCount: number;
+  artStyleName?: string;
+  characters: Array<{
+    id: string;
+    name: string;
+    description?: string | null;
+  }>;
+}
+
+export interface LlmStoryboardOutput {
+  result: StoryboardResultDto;
+  telemetry: LlmTelemetryDto;
+}
+
 export interface LlmProvider {
   readonly name: LlmProviderName;
   isConfigured(): boolean;
   adaptStory(input: StoryAdaptationPromptInput): Promise<LlmAdaptationOutput>;
+  generateStoryboard(input: StoryboardPromptInput): Promise<LlmStoryboardOutput>;
 }

@@ -1,14 +1,23 @@
 import { Injectable } from "@nestjs/common";
-import { StoryAdaptationResultSchema } from "@storycanvas/contracts";
+import {
+  StoryAdaptationResultSchema,
+  StoryboardResultSchema,
+} from "@storycanvas/contracts";
 import type {
   LlmAdaptationOutput,
   LlmProvider,
+  LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryboardPromptInput,
 } from "../llm-provider.interface.js";
 import {
   STORY_ADAPTATION_PROMPT_VERSION,
   buildStoryAdaptationPrompt,
 } from "../prompts/story-adaptation.prompt.js";
+import {
+  STORYBOARD_PROMPT_VERSION,
+  buildStoryboardPrompt,
+} from "../prompts/storyboard.prompt.js";
 
 function extractJsonObject(rawText: string): unknown {
   const trimmed = rawText.trim();
@@ -35,18 +44,24 @@ export class OpenAiLlmProvider implements LlmProvider {
     return this.getApiKey().length > 0;
   }
 
-  async adaptStory(
-    input: StoryAdaptationPromptInput,
-  ): Promise<LlmAdaptationOutput> {
+  private async callOpenAi(
+    systemInstruction: string,
+    userPrompt: string,
+    temperature = 0.4,
+  ): Promise<{
+    rawText: string;
+    model: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    latencyMs: number;
+  }> {
     const apiKey = this.getApiKey();
     if (!apiKey) {
       throw new Error("OPENAI_API_KEY is not configured");
     }
 
     const model = this.getModel();
-    const { systemInstruction, userPrompt } = buildStoryAdaptationPrompt(input);
     const startedAt = Date.now();
-
     const baseUrl = (
       process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1"
     ).replace(/\/$/, "");
@@ -59,14 +74,14 @@ export class OpenAiLlmProvider implements LlmProvider {
       },
       body: JSON.stringify({
         model,
-        temperature: 0.4,
+        temperature,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemInstruction },
           { role: "user", content: userPrompt },
         ],
       }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(60000),
     });
 
     if (!response.ok) {
@@ -91,18 +106,53 @@ export class OpenAiLlmProvider implements LlmProvider {
       throw new Error("OpenAI API returned empty content");
     }
 
-    const parsedJson = extractJsonObject(rawText);
+    return {
+      rawText,
+      model,
+      inputTokens: payload.usage?.prompt_tokens,
+      outputTokens: payload.usage?.completion_tokens,
+      latencyMs: Date.now() - startedAt,
+    };
+  }
+
+  async adaptStory(
+    input: StoryAdaptationPromptInput,
+  ): Promise<LlmAdaptationOutput> {
+    const { systemInstruction, userPrompt } = buildStoryAdaptationPrompt(input);
+    const res = await this.callOpenAi(systemInstruction, userPrompt, 0.4);
+    const parsedJson = extractJsonObject(res.rawText);
     const validated = StoryAdaptationResultSchema.parse(parsedJson);
 
     return {
       result: validated,
       telemetry: {
         provider: this.name,
-        model,
+        model: res.model,
         promptVersion: STORY_ADAPTATION_PROMPT_VERSION,
-        inputTokens: payload.usage?.prompt_tokens,
-        outputTokens: payload.usage?.completion_tokens,
-        latencyMs: Date.now() - startedAt,
+        inputTokens: res.inputTokens,
+        outputTokens: res.outputTokens,
+        latencyMs: res.latencyMs,
+      },
+    };
+  }
+
+  async generateStoryboard(
+    input: StoryboardPromptInput,
+  ): Promise<LlmStoryboardOutput> {
+    const { systemInstruction, userPrompt } = buildStoryboardPrompt(input);
+    const res = await this.callOpenAi(systemInstruction, userPrompt, 0.5);
+    const parsedJson = extractJsonObject(res.rawText);
+    const validated = StoryboardResultSchema.parse(parsedJson);
+
+    return {
+      result: validated,
+      telemetry: {
+        provider: this.name,
+        model: res.model,
+        promptVersion: STORYBOARD_PROMPT_VERSION,
+        inputTokens: res.inputTokens,
+        outputTokens: res.outputTokens,
+        latencyMs: res.latencyMs,
       },
     };
   }

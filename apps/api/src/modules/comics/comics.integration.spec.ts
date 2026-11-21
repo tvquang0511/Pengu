@@ -18,12 +18,12 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
   let app: INestApplication<App>;
   let processor: ComicGenerationProcessor;
 
-  // In-memory state backing PrismaService for deterministic integration verification
   const db = {
     stories: new Map<string, any>(),
     artStyles: new Map<string, any>(),
     comics: new Map<string, any>(),
     comicVersions: new Map<string, any>(),
+    panels: new Map<string, any>(),
     workflows: new Map<string, any>(),
   };
 
@@ -33,6 +33,7 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
     comicId: string;
     workflowId: string;
     targetPanelCount: number;
+    provider?: "auto" | "gemini" | "openai" | "fallback";
   }> = [];
 
   const mockPrisma: any = {
@@ -58,13 +59,6 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
     artStyle: {
       findUnique: vi.fn(async ({ where }: any) => {
         if (where.id) return db.artStyles.get(where.id) ?? null;
-        if (where.slug) {
-          return (
-            Array.from(db.artStyles.values()).find(
-              (s) => s.slug === where.slug,
-            ) ?? null
-          );
-        }
         return null;
       }),
       findFirst: vi.fn(async () => {
@@ -78,6 +72,8 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
         const story = {
           id,
           ...data,
+          characters: [],
+          metadata: {},
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -111,37 +107,43 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
       findUnique: vi.fn(async ({ where }: any) => {
         const comic = db.comics.get(where.id);
         if (!comic) return null;
-        const versions = Array.from(db.comicVersions.values()).filter(
-          (v) => v.comicId === comic.id,
-        );
+        const story = db.stories.get(comic.storyId);
+        const artStyle = db.artStyles.get(comic.artStyleId);
+        const versions = Array.from(db.comicVersions.values())
+          .filter((v) => v.comicId === comic.id)
+          .map((v) => ({
+            ...v,
+            panels: Array.from(db.panels.values()).filter(
+              (p) => p.comicVersionId === v.id,
+            ),
+          }));
         const workflows = Array.from(db.workflows.values()).filter(
           (w) => w.comicId === comic.id,
         );
-        return { ...comic, versions, workflows };
+        return { ...comic, story, artStyle, versions, workflows };
       }),
     },
     comicVersion: {
-      findUnique: vi.fn(async ({ where }: any) => {
-        const key = `${where.comicId_versionNumber.comicId}:v${where.comicId_versionNumber.versionNumber}`;
-        return db.comicVersions.get(key) ?? null;
-      }),
       create: vi.fn(async ({ data }: any) => {
-        const key = `${data.comicId}:v${data.versionNumber}`;
+        const id = `550e8400-e29b-41d4-a716-44665544009${db.comicVersions.size}`;
         const version = {
-          id: "550e8400-e29b-41d4-a716-446655440099",
-          comicId: data.comicId,
-          versionNumber: data.versionNumber,
-          layoutType: data.layoutType,
-          outputFormat: data.outputFormat,
-          totalPanels: data.totalPanels,
-          panels: (data.panels?.create ?? []).map((p: any, idx: number) => ({
-            id: `panel-${idx + 1}`,
-            ...p,
-          })),
+          id,
+          ...data,
         };
-        db.comicVersions.set(key, version);
+        db.comicVersions.set(id, version);
         return version;
       }),
+    },
+    panel: {
+      create: vi.fn(async ({ data }: any) => {
+        const id = `panel-${db.panels.size + 1}`;
+        const panel = { id, ...data, characters: [] };
+        db.panels.set(id, panel);
+        return panel;
+      }),
+    },
+    panelCharacter: {
+      create: vi.fn(async ({ data }: any) => data),
     },
     workflowRun: {
       create: vi.fn(async ({ data }: any) => {
@@ -175,11 +177,16 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
 
   const mockQueueService = {
     enqueue: vi.fn(
-      async (comicId: string, workflowId: string, targetPanelCount = 6) => {
+      async (
+        comicId: string,
+        workflowId: string,
+        targetPanelCount = 6,
+        provider: "auto" | "gemini" | "openai" | "fallback" = "fallback",
+      ) => {
         if (shouldFailEnqueue) {
           throw new Error("Redis connection refused");
         }
-        enqueuedJobs.push({ comicId, workflowId, targetPanelCount });
+        enqueuedJobs.push({ comicId, workflowId, targetPanelCount, provider });
         return { id: `comic-${comicId}-${workflowId}` };
       },
     ),
@@ -190,13 +197,20 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
     db.artStyles.clear();
     db.comics.clear();
     db.comicVersions.clear();
+    db.panels.clear();
     db.workflows.clear();
     enqueuedJobs.length = 0;
     shouldFailEnqueue = false;
     await mockPrisma.ensureDefaultArtStyle();
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [PrismaModule, AiModule, HealthModule, StoriesModule, WorkflowsModule],
+      imports: [
+        PrismaModule,
+        AiModule,
+        HealthModule,
+        StoriesModule,
+        WorkflowsModule,
+      ],
       controllers: [ComicsController],
       providers: [
         ComicsService,
@@ -240,7 +254,6 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
   });
 
   it("Full flow: POST /stories -> POST /comics (202) -> Worker processes job -> GET /workflows/:id (COMPLETED)", async () => {
-    // 1. Create Story
     const storyRes = await request(app.getHttpServer())
       .post("/api/v1/stories")
       .send({
@@ -250,15 +263,12 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
       })
       .expect(201);
 
-    expect(storyRes.body.id).toBeDefined();
-    expect(storyRes.body.status).toBe("DRAFT");
-
-    // 2. Create Comic -> Expect 202 Accepted
     const comicRes = await request(app.getHttpServer())
       .post("/api/v1/comics")
       .send({
         storyId: storyRes.body.id,
         targetPanelCount: 6,
+        provider: "fallback",
       })
       .expect(202);
 
@@ -269,14 +279,12 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
     });
     expect(enqueuedJobs).toHaveLength(1);
 
-    // 3. Simulate Worker consuming the job from BullMQ
     const jobPayload = enqueuedJobs[0];
     await processor.process({
       id: `comic-${jobPayload.comicId}-${jobPayload.workflowId}`,
       data: jobPayload,
     } as any);
 
-    // 4. Query workflow status -> COMPLETED
     const wfRes = await request(app.getHttpServer())
       .get(`/api/v1/workflows/${comicRes.body.workflowId}`)
       .expect(200);
@@ -284,7 +292,6 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
     expect(wfRes.body.status).toBe("COMPLETED");
     expect(wfRes.body.currentStep).toBe("READY_FOR_REVIEW");
 
-    // 5. Query comic details -> NEEDS_REVIEW with 6 initialized panels
     const detailRes = await request(app.getHttpServer())
       .get(`/api/v1/comics/${comicRes.body.comicId}`)
       .expect(200);

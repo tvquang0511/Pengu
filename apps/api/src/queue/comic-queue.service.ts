@@ -1,11 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
+import type { RequestedLlmProvider } from "../modules/ai/ai.service.js";
 
 export interface CreateComicJobPayload {
   comicId: string;
   workflowId: string;
   targetPanelCount: number;
+  provider?: RequestedLlmProvider;
 }
 
 @Injectable()
@@ -18,7 +20,8 @@ export class ComicQueueService {
   async enqueue(
     comicId: string,
     workflowId: string,
-    targetPanelCount = 6,
+    targetPanelCount = 12,
+    provider: RequestedLlmProvider = "auto",
   ) {
     return this.queue.add(
       "create-comic",
@@ -26,6 +29,7 @@ export class ComicQueueService {
         comicId,
         workflowId,
         targetPanelCount,
+        provider,
       } satisfies CreateComicJobPayload,
       {
         jobId: `comic-${comicId}-${workflowId}`,

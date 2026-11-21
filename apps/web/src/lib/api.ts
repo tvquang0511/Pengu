@@ -5,8 +5,10 @@ import type {
   CreateComicDto,
   CreateComicResponseDto,
   CreateStoryDto,
+  DialogueLineDto,
   StoryResponseDto,
   UpdateStoryAdaptationDto,
+  UpdateStoryboardPanelsDto,
   WorkflowResponseDto,
 } from "@storycanvas/contracts";
 
@@ -31,6 +33,45 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return response.json() as Promise<T>;
+}
+
+export interface ComicPanelDetail {
+  id: string;
+  panelNumber: number;
+  sceneDescription?: string | null;
+  actionDescription?: string | null;
+  expressionDescription?: string | null;
+  cameraAngle?: string | null;
+  background?: string | null;
+  narration?: string | null;
+  dialogue?: DialogueLineDto[];
+  status: string;
+  characters?: Array<{
+    characterId: string;
+    action?: string | null;
+    expression?: string | null;
+    character: {
+      id: string;
+      name: string;
+    };
+  }>;
+}
+
+export interface ComicVersionDetail {
+  id: string;
+  versionNumber: number;
+  totalPanels: number;
+  layoutType: string;
+  panels: ComicPanelDetail[];
+}
+
+export interface ComicDetailResponse extends ComicResponseDto {
+  story?: {
+    id: string;
+    title: string;
+    characters?: Array<{ id: string; name: string }>;
+  };
+  versions?: ComicVersionDetail[];
 }
 
 export const apiClient = {
@@ -88,32 +129,48 @@ export const apiClient = {
 
   getComics: () => request<ComicResponseDto[]>("/comics"),
 
-  getComicById: (id: string) =>
-    request<
-      ComicResponseDto & {
-        versions?: Array<{
-          id: string;
-          versionNumber: number;
-          totalPanels: number;
-          layoutType: string;
-          panels: Array<{
-            id: string;
-            panelNumber: number;
-            sceneDescription?: string | null;
-            actionDescription?: string | null;
-            cameraAngle?: string | null;
-            narration?: string | null;
-            status: string;
-          }>;
-        }>;
-      }
-    >(`/comics/${id}`),
+  getComicById: (id: string) => request<ComicDetailResponse>(`/comics/${id}`),
 
   createComic: (payload: CreateComicDto) =>
     request<CreateComicResponseDto>("/comics", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  createComicVersion: (
+    comicId: string,
+    payload: { targetPanelCount?: number; provider?: string },
+  ) =>
+    request<CreateComicResponseDto>(`/comics/${comicId}/versions`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getStoryboardPrompt: (comicId: string, targetPanelCount = 12) =>
+    request<{ comicId: string; prompt: string }>(
+      `/comics/${comicId}/storyboard-prompt?targetPanelCount=${targetPanelCount}`,
+    ),
+
+  updateVersionPanels: (
+    comicId: string,
+    versionId: string,
+    payload: UpdateStoryboardPanelsDto,
+  ) =>
+    request<ComicDetailResponse>(
+      `/comics/${comicId}/versions/${versionId}/panels`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  approveStoryboardVersion: (comicId: string, versionId: string) =>
+    request<ComicDetailResponse>(
+      `/comics/${comicId}/versions/${versionId}/approve`,
+      {
+        method: "POST",
+      },
+    ),
 
   getWorkflow: (id: string) =>
     request<WorkflowResponseDto>(`/workflows/${id}`),

@@ -5,11 +5,17 @@ import type {
   ArtStyleResponseDto,
   CharacterDraftDto,
   ComicResponseDto,
+  DialogueLineDto,
   EmotionalBeatDto,
   StoryResponseDto,
+  StoryboardPanelDraftDto,
   WorkflowResponseDto,
 } from "@storycanvas/contracts";
-import { apiClient } from "@/lib/api";
+import {
+  apiClient,
+  type ComicDetailResponse,
+  type ComicVersionDetail,
+} from "@/lib/api";
 
 export default function DashboardPage() {
   const [health, setHealth] = useState<{
@@ -24,15 +30,6 @@ export default function DashboardPage() {
   const [artStyles, setArtStyles] = useState<ArtStyleResponseDto[]>([]);
   const [activeWorkflow, setActiveWorkflow] =
     useState<WorkflowResponseDto | null>(null);
-  const [selectedComicPanels, setSelectedComicPanels] = useState<
-    Array<{
-      id: string;
-      panelNumber: number;
-      sceneDescription?: string | null;
-      cameraAngle?: string | null;
-      status: string;
-    }>
-  >([]);
 
   // Create Story form states
   const [title, setTitle] = useState("");
@@ -57,15 +54,30 @@ export default function DashboardPage() {
   const [manualPrompt, setManualPrompt] = useState<string | null>(null);
   const [manualJsonInput, setManualJsonInput] = useState("");
 
-  // Create Comic form states
+  // Create Comic & Storyboard Editor states (Sprint 3)
   const [selectedArtStyleId, setSelectedArtStyleId] = useState("");
   const [targetPanelCount, setTargetPanelCount] = useState(12);
+  const [selectedComicDetail, setSelectedComicDetail] =
+    useState<ComicDetailResponse | null>(null);
+  const [selectedVersionId, setSelectedVersionId] = useState<string>("");
+  const [editablePanels, setEditablePanels] = useState<
+    Array<
+      StoryboardPanelDraftDto & {
+        id?: string;
+        status?: string;
+      }
+    >
+  >([]);
+  const [storyboardPrompt, setStoryboardPrompt] = useState<string | null>(null);
+  const [storyboardJsonInput, setStoryboardJsonInput] = useState("");
 
   const [isSubmittingStory, setIsSubmittingStory] = useState(false);
   const [isAdapting, setIsAdapting] = useState(false);
   const [isSavingAdaptation, setIsSavingAdaptation] = useState(false);
   const [isApprovingStory, setIsApprovingStory] = useState(false);
   const [isSubmittingComic, setIsSubmittingComic] = useState(false);
+  const [isSavingStoryboard, setIsSavingStoryboard] = useState(false);
+  const [isApprovingStoryboard, setIsApprovingStoryboard] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -81,6 +93,42 @@ export default function DashboardPage() {
     setEditBeats(adaptation?.emotionalBeats ?? []);
     setEditCharacters(story.characters ?? []);
   }, []);
+
+  const syncStoryboardEditor = useCallback(
+    (comic: ComicDetailResponse, preferredVersionId?: string) => {
+      setSelectedComicDetail(comic);
+      const versions = comic.versions ?? [];
+      if (versions.length === 0) {
+        setSelectedVersionId("");
+        setEditablePanels([]);
+        return;
+      }
+      const targetVersion: ComicVersionDetail =
+        versions.find((v) => v.id === preferredVersionId) ?? versions[0];
+      setSelectedVersionId(targetVersion.id);
+      setEditablePanels(
+        targetVersion.panels.map((p) => ({
+          id: p.id,
+          status: p.status,
+          panelNumber: p.panelNumber,
+          sceneDescription: p.sceneDescription ?? "",
+          actionDescription: p.actionDescription ?? "",
+          expressionDescription: p.expressionDescription ?? "",
+          cameraAngle: p.cameraAngle ?? "MEDIUM_SHOT",
+          background: p.background ?? "",
+          narration: p.narration ?? "",
+          dialogue: Array.isArray(p.dialogue) ? p.dialogue : [],
+          characters: (p.characters ?? []).map((pc) => ({
+            characterId: pc.characterId,
+            characterName: pc.character.name,
+            action: pc.action ?? undefined,
+            expression: pc.expression ?? undefined,
+          })),
+        })),
+      );
+    },
+    [],
+  );
 
   const loadDashboardData = useCallback(async () => {
     try {
@@ -173,7 +221,7 @@ export default function DashboardPage() {
         if (updated.status === "COMPLETED" || updated.status === "FAILED") {
           void loadDashboardData();
           const detail = await apiClient.getComicById(updated.comicId);
-          setSelectedComicPanels(detail.versions?.[0]?.panels ?? []);
+          syncStoryboardEditor(detail);
         }
       } catch {
         // Ignore transient polling errors
@@ -181,7 +229,7 @@ export default function DashboardPage() {
     }, 1500);
 
     return () => clearInterval(timer);
-  }, [activeWorkflow, loadDashboardData]);
+  }, [activeWorkflow, loadDashboardData, syncStoryboardEditor]);
 
   async function handleSelectStory(id: string) {
     setSelectedStoryId(id);
@@ -216,7 +264,9 @@ export default function DashboardPage() {
       setSourceUrl("");
       setSelectedStoryId(created.id);
       syncStoryEditor(created);
-      setStatusMessage("Đã lưu câu chuyện mới! Bạn có thể bấm 'AI Chuyển Thể Kịch Bản' ở bước 2.");
+      setStatusMessage(
+        "Đã lưu câu chuyện mới! Bạn có thể bấm 'AI Chuyển Thể Kịch Bản' ở bước 2.",
+      );
       await loadDashboardData();
     } catch (error) {
       setErrorMessage(
@@ -258,7 +308,9 @@ export default function DashboardPage() {
       setManualPrompt(res.prompt);
       if (navigator?.clipboard) {
         await navigator.clipboard.writeText(res.prompt).catch(() => {});
-        setStatusMessage("Đã tạo Prompt & copy vào Clipboard để bạn dán vào Google Pro!");
+        setStatusMessage(
+          "Đã tạo Prompt & copy vào Clipboard để bạn dán vào Google Pro!",
+        );
       }
     } catch (error) {
       setErrorMessage(
@@ -351,6 +403,7 @@ export default function DashboardPage() {
 
     setIsSubmittingComic(true);
     setErrorMessage(null);
+    setStatusMessage(null);
     try {
       const response = await apiClient.createComic({
         storyId: selectedStoryId,
@@ -360,6 +413,9 @@ export default function DashboardPage() {
 
       const wf = await apiClient.getWorkflow(response.workflowId);
       setActiveWorkflow(wf);
+      setStatusMessage(
+        `Đã đẩy job tạo Storyboard ${targetPanelCount} panels vào hàng đợi AI...`,
+      );
       await loadDashboardData();
     } catch (error) {
       setErrorMessage(
@@ -371,9 +427,10 @@ export default function DashboardPage() {
   }
 
   async function handleInspectComic(comicId: string, workflowId?: string) {
+    setStoryboardPrompt(null);
     try {
       const detail = await apiClient.getComicById(comicId);
-      setSelectedComicPanels(detail.versions?.[0]?.panels ?? []);
+      syncStoryboardEditor(detail);
       if (workflowId) {
         const wf = await apiClient.getWorkflow(workflowId);
         setActiveWorkflow(wf);
@@ -383,6 +440,205 @@ export default function DashboardPage() {
         error instanceof Error ? error.message : "Không thể tải chi tiết Comic",
       );
     }
+  }
+
+  async function handleCreateNewVersion() {
+    if (!selectedComicDetail) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const res = await apiClient.createComicVersion(selectedComicDetail.id, {
+        targetPanelCount,
+        provider: adaptProvider,
+      });
+      const wf = await apiClient.getWorkflow(res.workflowId);
+      setActiveWorkflow(wf);
+      setStatusMessage("Đang tạo phiên bản Storyboard mới (không ghi đè bản cũ)...");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Không thể tạo phiên bản Storyboard mới",
+      );
+    }
+  }
+
+  async function handleLoadStoryboardPrompt() {
+    if (!selectedComicDetail) return;
+    try {
+      const res = await apiClient.getStoryboardPrompt(
+        selectedComicDetail.id,
+        targetPanelCount,
+      );
+      setStoryboardPrompt(res.prompt);
+      if (navigator?.clipboard) {
+        await navigator.clipboard.writeText(res.prompt).catch(() => {});
+        setStatusMessage(
+          "Đã tạo Storyboard Prompt & copy vào Clipboard để dán vào Google Pro!",
+        );
+      }
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Không thể tạo Storyboard Prompt",
+      );
+    }
+  }
+
+  async function handleImportStoryboardJson() {
+    if (!selectedComicDetail || !selectedVersionId || !storyboardJsonInput.trim())
+      return;
+    setIsSavingStoryboard(true);
+    setErrorMessage(null);
+    try {
+      const cleaned = storyboardJsonInput
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+      const parsed = JSON.parse(cleaned);
+      const updated = await apiClient.updateVersionPanels(
+        selectedComicDetail.id,
+        selectedVersionId,
+        parsed,
+      );
+      syncStoryboardEditor(updated, selectedVersionId);
+      setStoryboardJsonInput("");
+      setStatusMessage("Đã nạp JSON Storyboard từ Google Pro thành công!");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? `Lỗi import Storyboard JSON: ${error.message}`
+          : "JSON không đúng định dạng Storyboard",
+      );
+    } finally {
+      setIsSavingStoryboard(false);
+    }
+  }
+
+  async function handleSaveStoryboard() {
+    if (!selectedComicDetail || !selectedVersionId) return;
+    setIsSavingStoryboard(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const updated = await apiClient.updateVersionPanels(
+        selectedComicDetail.id,
+        selectedVersionId,
+        {
+          panels: editablePanels.map((p, idx) => ({
+            panelNumber: idx + 1,
+            sceneDescription: p.sceneDescription || `Khung ${idx + 1}`,
+            actionDescription: p.actionDescription ?? "",
+            expressionDescription: p.expressionDescription ?? "",
+            cameraAngle: p.cameraAngle ?? "MEDIUM_SHOT",
+            background: p.background ?? "",
+            narration: p.narration?.trim() ? p.narration.trim() : null,
+            dialogue: (p.dialogue ?? []).filter((d) => d.text.trim().length > 0),
+            characters: p.characters ?? [],
+          })),
+        },
+      );
+      syncStoryboardEditor(updated, selectedVersionId);
+      setStatusMessage("Đã lưu toàn bộ chỉnh sửa Storyboard!");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi lưu Storyboard",
+      );
+    } finally {
+      setIsSavingStoryboard(false);
+    }
+  }
+
+  async function handleApproveStoryboard() {
+    if (!selectedComicDetail || !selectedVersionId) return;
+    setIsApprovingStoryboard(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const updated = await apiClient.approveStoryboardVersion(
+        selectedComicDetail.id,
+        selectedVersionId,
+      );
+      syncStoryboardEditor(updated, selectedVersionId);
+      setStatusMessage(
+        "Đã chốt Storyboard (APPROVED)! Sẵn sàng bước sang Sprint 4 (Tạo ảnh nhân vật & từng panel).",
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi chốt Storyboard",
+      );
+    } finally {
+      setIsApprovingStoryboard(false);
+    }
+  }
+
+  function updatePanelField(
+    index: number,
+    patch: Partial<(typeof editablePanels)[number]>,
+  ) {
+    setEditablePanels((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    );
+  }
+
+  function addDialogueLine(panelIndex: number) {
+    const defaultSpeaker =
+      selectedComicDetail?.story?.characters?.[0]?.name ?? "Nhân vật";
+    const current = editablePanels[panelIndex]?.dialogue ?? [];
+    if (current.length >= 4) return;
+    updatePanelField(panelIndex, {
+      dialogue: [
+        ...current,
+        { speaker: defaultSpeaker, text: "", position: "top-right" },
+      ],
+    });
+  }
+
+  function updateDialogueLine(
+    panelIndex: number,
+    lineIndex: number,
+    patch: Partial<DialogueLineDto>,
+  ) {
+    const current = editablePanels[panelIndex]?.dialogue ?? [];
+    const next = current.map((d, i) => (i === lineIndex ? { ...d, ...patch } : d));
+    updatePanelField(panelIndex, { dialogue: next });
+  }
+
+  function removeDialogueLine(panelIndex: number, lineIndex: number) {
+    const current = editablePanels[panelIndex]?.dialogue ?? [];
+    updatePanelField(panelIndex, {
+      dialogue: current.filter((_, i) => i !== lineIndex),
+    });
+  }
+
+  function addBlankPanel() {
+    if (editablePanels.length >= 30) return;
+    setEditablePanels((prev) => [
+      ...prev,
+      {
+        panelNumber: prev.length + 1,
+        sceneDescription: `Khung cảnh #${prev.length + 1}`,
+        actionDescription: "",
+        expressionDescription: "",
+        cameraAngle: "MEDIUM_SHOT",
+        background: "",
+        narration: "",
+        dialogue: [],
+        characters: [],
+        status: "PENDING",
+      },
+    ]);
+  }
+
+  function removePanel(index: number) {
+    if (editablePanels.length <= 1) return;
+    setEditablePanels((prev) =>
+      prev
+        .filter((_, idx) => idx !== index)
+        .map((p, idx) => ({ ...p, panelNumber: idx + 1 })),
+    );
   }
 
   const adaptationMeta = selectedStoryDetail?.metadata?.adaptation;
@@ -397,7 +653,7 @@ export default function DashboardPage() {
               StoryCanvas AI — Studio Dashboard
             </h1>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Sprint 2: Story Adaptation Engine • Gemini / OpenAI / Google Pro Bridge
+              Sprint 3: Storyboard Engine • 4–20 Panels, Versioning &amp; Dialogue Editor
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -408,7 +664,7 @@ export default function DashboardPage() {
                   ? "Gemini API Ready"
                   : aiStatus.configured.openai
                     ? "OpenAI API Ready"
-                    : "Fallback Mode (Chưa gắn API key)"}
+                    : "Fallback Mode"}
               </span>
             )}
             <span
@@ -444,7 +700,6 @@ export default function DashboardPage() {
 
         {/* Row 1: Create Story + Create Comic */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* 1. Create Story Form */}
           <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-base font-semibold">
               1. Nhập Câu Chuyện Mới (Story Input)
@@ -505,10 +760,9 @@ export default function DashboardPage() {
             </form>
           </section>
 
-          {/* 3. Trigger Comic Generation Workflow */}
           <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-base font-semibold">
-              3. Khởi Tạo Comic &amp; Đẩy Vào Queue (10–20 Panels)
+              3. Tạo Comic &amp; Sinh Storyboard AI (10–20 Panels)
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
               Chọn câu chuyện đã duyệt, phong cách vẽ và số lượng khung tranh.
@@ -579,7 +833,7 @@ export default function DashboardPage() {
               >
                 {isSubmittingComic
                   ? "Đang đẩy job vào Redis..."
-                  : "Tạo Comic (Enqueue Workflow)"}
+                  : "Tạo Comic & Sinh Storyboard AI"}
               </button>
             </form>
 
@@ -606,7 +860,7 @@ export default function DashboardPage() {
           </section>
         </div>
 
-        {/* Row 2: Sprint 2 — Story Adaptation Engine & Human Checkpoint #2 */}
+        {/* Row 2: Sprint 2 — Story Adaptation Engine */}
         {selectedStoryDetail && (
           <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 pb-4 dark:border-zinc-800">
@@ -681,11 +935,10 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Google Pro Manual Bridge Panel */}
             {manualPrompt && (
               <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900 dark:bg-amber-950/30">
                 <div className="text-xs font-semibold text-amber-900 dark:text-amber-300">
-                  Google Pro Bridge (0đ API): Copy Prompt bên dưới dán vào Google Pro, sau đó dán JSON kết quả vào ô bên phải để nạp vào hệ thống
+                  Google Pro Bridge (0đ API): Copy Prompt bên dưới dán vào Google Pro, sau đó dán JSON kết quả vào ô bên phải
                 </div>
                 <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
                   <textarea
@@ -715,10 +968,8 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* Side-by-side: Original Story vs Adapted Script & Characters */}
             <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Left: Original Text */}
-              <div className="lg:col-span-4 space-y-4">
+              <div className="space-y-4 lg:col-span-4">
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                     Nội dung gốc
@@ -728,7 +979,6 @@ export default function DashboardPage() {
                   </p>
                 </div>
 
-                {/* Extracted Characters */}
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                     Nhân vật trích xuất ({editCharacters.length})
@@ -761,29 +1011,27 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Right: Editable Adaptation Script */}
               <form
                 onSubmit={handleSaveAdaptation}
-                className="lg:col-span-8 space-y-4"
+                className="space-y-4 lg:col-span-8"
               >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                      Opening Hook (Câu mở đầu thu hút)
+                      Opening Hook
                     </label>
                     <input
                       type="text"
                       value={editOpeningHook}
                       onChange={(e) => setEditOpeningHook(e.target.value)}
                       required
-                      placeholder="Câu dẫn mở đầu ở panel 1..."
                       className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                        Tông giọng (Tone)
+                        Tone
                       </label>
                       <input
                         type="text"
@@ -909,7 +1157,312 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {/* Row 3: Stories List + Comics List */}
+        {/* Row 3: Sprint 3 — Storyboard Editor (Checkpoint #3) */}
+        {selectedComicDetail && (
+          <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+              <div>
+                <h2 className="text-base font-semibold">
+                  4. Storyboard Editor — Chỉnh Sửa Phân Cảnh &amp; Lời Thoại (Checkpoint #3)
+                </h2>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Comic: <strong>{selectedComicDetail.title}</strong> •{" "}
+                  {editablePanels.length} panels
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedComicDetail.versions &&
+                  selectedComicDetail.versions.length > 0 && (
+                    <select
+                      value={selectedVersionId}
+                      onChange={(e) =>
+                        syncStoryboardEditor(selectedComicDetail, e.target.value)
+                      }
+                      className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-mono dark:border-zinc-700 dark:bg-zinc-950"
+                    >
+                      {selectedComicDetail.versions.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          Version v{v.versionNumber} ({v.totalPanels} panels)
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                <button
+                  type="button"
+                  onClick={handleCreateNewVersion}
+                  className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                >
+                  + Tạo Version Mới (AI)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoadStoryboardPrompt}
+                  className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  Copy Prompt (Google Pro)
+                </button>
+              </div>
+            </div>
+
+            {storyboardPrompt && (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+                <div className="text-xs font-semibold text-amber-900 dark:text-amber-300">
+                  Google Pro Bridge (Storyboard): Copy Prompt dán vào Google Pro, rồi dán JSON kết quả vào ô bên phải
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  <textarea
+                    readOnly
+                    rows={5}
+                    value={storyboardPrompt}
+                    className="w-full rounded-lg border border-amber-200 bg-white p-2 font-mono text-[11px] dark:border-amber-800 dark:bg-zinc-950"
+                  />
+                  <div className="space-y-2">
+                    <textarea
+                      rows={4}
+                      value={storyboardJsonInput}
+                      onChange={(e) => setStoryboardJsonInput(e.target.value)}
+                      placeholder="Dán JSON Storyboard vào đây..."
+                      className="w-full rounded-lg border border-amber-200 bg-white p-2 font-mono text-[11px] dark:border-amber-800 dark:bg-zinc-950"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleImportStoryboardJson}
+                      disabled={isSavingStoryboard || !storyboardJsonInput.trim()}
+                      className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-500 disabled:opacity-50"
+                    >
+                      Nạp JSON Storyboard
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {editablePanels.map((panel, pIdx) => (
+                <div
+                  key={`${panel.id ?? "new"}-${pIdx}`}
+                  className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-bold">
+                          Panel #{pIdx + 1}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                            panel.status === "APPROVED"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                          }`}
+                        >
+                          {panel.status ?? "PENDING"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removePanel(pIdx)}
+                        className="text-xs text-red-500 hover:underline"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-500">
+                          Góc máy
+                        </label>
+                        <select
+                          value={panel.cameraAngle ?? "MEDIUM_SHOT"}
+                          onChange={(e) =>
+                            updatePanelField(pIdx, {
+                              cameraAngle: e.target.value,
+                            })
+                          }
+                          className="mt-0.5 w-full rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        >
+                          <option value="WIDE_SHOT">WIDE_SHOT</option>
+                          <option value="MEDIUM_SHOT">MEDIUM_SHOT</option>
+                          <option value="CLOSE_UP">CLOSE_UP</option>
+                          <option value="OVER_SHOULDER">OVER_SHOULDER</option>
+                          <option value="TOP_DOWN">TOP_DOWN</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-500">
+                          Bối cảnh
+                        </label>
+                        <input
+                          type="text"
+                          value={panel.background ?? ""}
+                          onChange={(e) =>
+                            updatePanelField(pIdx, {
+                              background: e.target.value,
+                            })
+                          }
+                          className="mt-0.5 w-full rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-zinc-500">
+                        Mô tả cảnh vẽ (Scene Description)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={panel.sceneDescription}
+                        onChange={(e) =>
+                          updatePanelField(pIdx, {
+                            sceneDescription: e.target.value,
+                          })
+                        }
+                        className="mt-0.5 w-full rounded border border-zinc-300 bg-white p-2 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-zinc-500">
+                        Lời dẫn (Narration Box)
+                      </label>
+                      <input
+                        type="text"
+                        value={panel.narration ?? ""}
+                        onChange={(e) =>
+                          updatePanelField(pIdx, { narration: e.target.value })
+                        }
+                        placeholder="VD: Một lúc sau, cậu ấy thở dài..."
+                        className="mt-0.5 w-full rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </div>
+
+                    {/* Dialogue lines */}
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-medium text-zinc-500">
+                          Bong bóng thoại ({panel.dialogue?.length ?? 0}/4)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => addDialogueLine(pIdx)}
+                          className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                        >
+                          + Thêm thoại
+                        </button>
+                      </div>
+                      <div className="mt-1 space-y-1.5">
+                        {(panel.dialogue ?? []).map((line, lIdx) => (
+                          <div
+                            key={lIdx}
+                            className="rounded border border-zinc-200 bg-white p-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-900"
+                          >
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={line.speaker}
+                                onChange={(e) =>
+                                  updateDialogueLine(pIdx, lIdx, {
+                                    speaker: e.target.value,
+                                  })
+                                }
+                                placeholder="Người nói"
+                                className="w-1/2 rounded border border-zinc-200 px-1.5 py-0.5 text-[11px] font-semibold dark:border-zinc-700 dark:bg-zinc-950"
+                              />
+                              <select
+                                value={line.position ?? "top-right"}
+                                onChange={(e) =>
+                                  updateDialogueLine(pIdx, lIdx, {
+                                    position: e.target.value as DialogueLineDto["position"],
+                                  })
+                                }
+                                className="w-1/2 rounded border border-zinc-200 px-1 py-0.5 text-[10px] dark:border-zinc-700 dark:bg-zinc-950"
+                              >
+                                <option value="top-left">top-left</option>
+                                <option value="top-right">top-right</option>
+                                <option value="bottom-left">bottom-left</option>
+                                <option value="bottom-right">bottom-right</option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => removeDialogueLine(pIdx, lIdx)}
+                                className="px-1 text-[11px] text-red-500"
+                              >
+                                ×
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              maxLength={120}
+                              value={line.text}
+                              onChange={(e) =>
+                                updateDialogueLine(pIdx, lIdx, {
+                                  text: e.target.value,
+                                })
+                              }
+                              placeholder="Câu thoại tiếng Việt (tối đa 120 ký tự)"
+                              className="mt-1 w-full rounded border border-zinc-200 px-1.5 py-0.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                            />
+                            <div className="mt-0.5 text-right text-[10px] text-zinc-400">
+                              {line.text.length}/120
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {panel.characters && panel.characters.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {panel.characters.map((c, cIdx) => (
+                          <span
+                            key={cIdx}
+                            className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                          >
+                            {c.characterName ?? "Nhân vật"}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={addBlankPanel}
+                className="rounded-lg border border-zinc-300 px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              >
+                + Thêm Khung Tranh
+              </button>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSaveStoryboard}
+                  disabled={isSavingStoryboard}
+                  className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  {isSavingStoryboard ? "Đang lưu..." : "Lưu Storyboard"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApproveStoryboard}
+                  disabled={isApprovingStoryboard || editablePanels.length === 0}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  {isApprovingStoryboard
+                    ? "Đang chốt..."
+                    : "Chốt Storyboard (Approve Panels)"}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Row 4: Stories List + Comics List */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-base font-semibold">
@@ -988,39 +1541,13 @@ export default function DashboardPage() {
                         }
                         className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                       >
-                        Xem Panels
+                        Mở Storyboard
                       </button>
                     </div>
                   );
                 })
               )}
             </div>
-
-            {selectedComicPanels.length > 0 && (
-              <div className="mt-6 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Khung Storyboard Khởi Tạo ({selectedComicPanels.length} Panels)
-                </h3>
-                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  {selectedComicPanels.map((panel) => (
-                    <div
-                      key={panel.id}
-                      className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950"
-                    >
-                      <div className="flex items-center justify-between font-semibold">
-                        <span>Panel #{panel.panelNumber}</span>
-                        <span className="font-mono text-[10px] text-zinc-400">
-                          {panel.cameraAngle}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-                        {panel.sceneDescription}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </section>
         </div>
       </main>

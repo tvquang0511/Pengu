@@ -2,9 +2,12 @@ import { Injectable, Logger } from "@nestjs/common";
 import type {
   LlmAdaptationOutput,
   LlmProvider,
+  LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryboardPromptInput,
 } from "./llm-provider.interface.js";
 import { buildStoryAdaptationPrompt } from "./prompts/story-adaptation.prompt.js";
+import { buildStoryboardPrompt } from "./prompts/storyboard.prompt.js";
 import { FallbackLlmProvider } from "./providers/fallback-llm.provider.js";
 import { GeminiLlmProvider } from "./providers/gemini-llm.provider.js";
 import { OpenAiLlmProvider } from "./providers/openai-llm.provider.js";
@@ -59,7 +62,6 @@ export class AiService {
       return this.fallbackProvider;
     }
 
-    // Priority: Gemini first -> OpenAI -> Fallback
     if (this.geminiProvider.isConfigured()) {
       return this.geminiProvider;
     }
@@ -71,6 +73,11 @@ export class AiService {
 
   buildManualBridgePrompt(input: StoryAdaptationPromptInput): string {
     const { systemInstruction, userPrompt } = buildStoryAdaptationPrompt(input);
+    return `${systemInstruction}\n\n---\n\n${userPrompt}`;
+  }
+
+  buildManualStoryboardPrompt(input: StoryboardPromptInput): string {
+    const { systemInstruction, userPrompt } = buildStoryboardPrompt(input);
     return `${systemInstruction}\n\n---\n\n${userPrompt}`;
   }
 
@@ -91,6 +98,28 @@ export class AiService {
           `Provider "${provider.name}" failed (${(error as Error).message}). Falling back to deterministic analyzer.`,
         );
         return this.fallbackProvider.adaptStory(input);
+      }
+      throw error;
+    }
+  }
+
+  async generateStoryboard(
+    input: StoryboardPromptInput,
+    requestedProvider: RequestedLlmProvider = "auto",
+  ): Promise<LlmStoryboardOutput> {
+    const provider = this.resolveProvider(requestedProvider);
+    this.logger.log(
+      `Generating ${input.targetPanelCount}-panel storyboard for "${input.title}" using provider "${provider.name}"`,
+    );
+
+    try {
+      return await provider.generateStoryboard(input);
+    } catch (error) {
+      if (provider.name !== "fallback") {
+        this.logger.warn(
+          `Provider "${provider.name}" failed (${(error as Error).message}). Falling back to deterministic storyboard.`,
+        );
+        return this.fallbackProvider.generateStoryboard(input);
       }
       throw error;
     }

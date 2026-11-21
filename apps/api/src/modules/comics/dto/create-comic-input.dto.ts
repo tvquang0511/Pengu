@@ -1,4 +1,6 @@
+import { Type } from "class-transformer";
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -43,8 +45,40 @@ export class CreateComicInputDto {
     maximum: 30,
   })
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(30)
   targetPanelCount?: number;
+
+  @ApiPropertyOptional({
+    enum: ["auto", "gemini", "openai", "fallback"],
+    default: "auto",
+  })
+  @IsOptional()
+  @IsIn(["auto", "gemini", "openai", "fallback"])
+  provider?: "auto" | "gemini" | "openai" | "fallback";
+}
+
+export class CreateComicVersionInputDto {
+  @ApiPropertyOptional({
+    description: "Số lượng panel cho version mới",
+    default: 12,
+    minimum: 1,
+    maximum: 30,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  targetPanelCount?: number;
+
+  @ApiPropertyOptional({
+    enum: ["auto", "gemini", "openai", "fallback"],
+    default: "auto",
+  })
+  @IsOptional()
+  @IsIn(["auto", "gemini", "openai", "fallback"])
+  provider?: "auto" | "gemini" | "openai" | "fallback";
 }
