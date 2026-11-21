@@ -37,14 +37,14 @@ export class CreateComicInputDto {
   title?: string;
 
   @ApiPropertyOptional({
-    description: "Số lượng panel mục tiêu (4 - 6 panels)",
-    default: 6,
+    description: "Số lượng panel mục tiêu (4 - 20 panels)",
+    default: 12,
     minimum: 1,
-    maximum: 12,
+    maximum: 30,
   })
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(12)
+  @Max(30)
   targetPanelCount?: number;
 }

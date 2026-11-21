@@ -4,6 +4,7 @@ import { AppController } from "./app.controller.js";
 import { AppService } from "./app.service.js";
 import { PrismaModule } from "./database/prisma.module.js";
 import { QueueModule } from "./queue/queue.module.js";
+import { AiModule } from "./modules/ai/ai.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { StoriesModule } from "./modules/stories/stories.module.js";
 import { ComicsModule } from "./modules/comics/comics.module.js";
@@ -15,6 +16,7 @@ import { WorkflowsModule } from "./modules/workflows/workflows.module.js";
       isGlobal: true,
     }),
     PrismaModule,
+    AiModule,
     QueueModule,
     HealthModule,
     StoriesModule,

@@ -5,7 +5,7 @@ export const CreateComicSchema = z.object({
   storyId: z.string().uuid(),
   artStyleId: z.string().uuid().optional(),
   title: z.string().min(1).max(500).optional(),
-  targetPanelCount: z.number().int().min(1).max(12).default(6),
+  targetPanelCount: z.number().int().min(1).max(30).default(6),
 });
 
 export type CreateComicDto = z.infer<typeof CreateComicSchema>;

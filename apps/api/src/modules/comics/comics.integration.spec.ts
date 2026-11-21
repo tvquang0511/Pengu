@@ -4,7 +4,9 @@ import request from "supertest";
 import { App } from "supertest/types.js";
 import { PrismaModule } from "../../database/prisma.module.js";
 import { PrismaService } from "../../database/prisma.service.js";
+import { AiModule } from "../ai/ai.module.js";
 import { ComicQueueService } from "../../queue/comic-queue.service.js";
+import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.service.js";
 import { ComicGenerationProcessor } from "../../queue/comic-generation.processor.js";
 import { HealthModule } from "../health/health.module.js";
 import { StoriesModule } from "../stories/stories.module.js";
@@ -194,7 +196,7 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
     await mockPrisma.ensureDefaultArtStyle();
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [PrismaModule, HealthModule, StoriesModule, WorkflowsModule],
+      imports: [PrismaModule, AiModule, HealthModule, StoriesModule, WorkflowsModule],
       controllers: [ComicsController],
       providers: [
         ComicsService,
@@ -204,6 +206,8 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
     })
       .overrideProvider(PrismaService)
       .useValue(mockPrisma)
+      .overrideProvider(StoryAdaptationQueueService)
+      .useValue({ enqueue: vi.fn() })
       .compile();
 
     app = moduleFixture.createNestApplication();
