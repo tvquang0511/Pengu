@@ -11,9 +11,9 @@
     "build:contracts": "pnpm --filter @storycanvas/contracts build",
     "build:web": "pnpm --filter @storycanvas/contracts build && pnpm --filter @storycanvas/web build",
     "build:api": "pnpm --filter @storycanvas/contracts build && pnpm --filter @storycanvas/api build",
-    "db:generate": "pnpm --filter @storycanvas/api prisma generate",
-    "db:migrate": "pnpm --filter @storycanvas/api prisma migrate dev",
-    "db:studio": "pnpm --filter @storycanvas/api prisma studio",
+    "db:generate": "pnpm --filter @storycanvas/api exec prisma generate",
+    "db:migrate": "pnpm --filter @storycanvas/api exec prisma migrate dev",
+    "db:studio": "pnpm --filter @storycanvas/api exec prisma studio",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "infra:logs": "docker compose logs -f"

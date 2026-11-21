@@ -1,0 +1,50 @@
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from "class-validator";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+
+export class CreateComicInputDto {
+  @ApiProperty({
+    description: "UUID của câu chuyện gốc (Story)",
+    example: "550e8400-e29b-41d4-a716-446655440000",
+  })
+  @IsUUID()
+  storyId!: string;
+
+  @ApiPropertyOptional({
+    description:
+      "UUID của ArtStyle (nếu bỏ trống sẽ tự động chọn ArtStyle mặc định)",
+    example: "550e8400-e29b-41d4-a716-446655440001",
+  })
+  @IsOptional()
+  @IsUUID()
+  artStyleId?: string;
+
+  @ApiPropertyOptional({
+    description: "Tiêu đề Comic (mặc định lấy theo tiêu đề Story)",
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  title?: string;
+
+  @ApiPropertyOptional({
+    description: "Số lượng panel mục tiêu (4 - 6 panels)",
+    default: 6,
+    minimum: 1,
+    maximum: 12,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  targetPanelCount?: number;
+}

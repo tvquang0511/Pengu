@@ -1,0 +1,281 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StoryStatus {
+  DRAFT
+  READY
+  ARCHIVED
+}
+
+enum ComicStatus {
+  DRAFT
+  QUEUED
+  GENERATING
+  NEEDS_REVIEW
+  APPROVED
+  FAILED
+}
+
+enum WorkflowStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum PanelStatus {
+  PENDING
+  GENERATING
+  GENERATED
+  APPROVED
+  FAILED
+}
+
+enum GenerationJobStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AssetType {
+  CHARACTER_REFERENCE
+  PANEL_IMAGE
+  COMIC_PAGE
+  COMIC_EXPORT
+}
+
+model Story {
+  id           String      @id @default(uuid()) @db.Uuid
+  title        String      @db.VarChar(500)
+  sourceUrl    String?     @db.Text
+  sourceTitle  String?     @db.Text
+  originalText String?     @db.Text
+  summary      String?     @db.Text
+  coreConflict String?     @db.Text
+  ending       String?     @db.Text
+  language     String      @default("vi") @db.VarChar(10)
+  status       StoryStatus @default(DRAFT)
+  metadata     Json        @default("{}")
+  characters   Character[]
+  comics       Comic[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([status, createdAt])
+  @@map("stories")
+}
+
+model ArtStyle {
+  id             String      @id @default(uuid()) @db.Uuid
+  name           String      @db.VarChar(255)
+  slug           String      @unique @db.VarChar(100)
+  description    String?     @db.Text
+  basePrompt     String      @db.Text
+  negativePrompt String?     @db.Text
+  colorPalette   Json        @default("{}")
+  visualRules    Json        @default("{}")
+  isDefault      Boolean     @default(false)
+  isActive       Boolean     @default(true)
+  characters     Character[]
+  comics         Comic[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@map("art_styles")
+}
+
+model Character {
+  id          String   @id @default(uuid()) @db.Uuid
+  storyId     String?  @db.Uuid
+  artStyleId  String?  @db.Uuid
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  appearance  Json
+  personality Json     @default("{}")
+  clothing    Json     @default("{}")
+
+  story      Story?               @relation(fields: [storyId], references: [id], onDelete: SetNull)
+  artStyle   ArtStyle?            @relation(fields: [artStyleId], references: [id], onDelete: SetNull)
+  references CharacterReference[]
+  panelLinks PanelCharacter[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([storyId])
+  @@map("characters")
+}
+
+model CharacterReference {
+  id            String   @id @default(uuid()) @db.Uuid
+  characterId   String   @db.Uuid
+  storageKey    String   @db.Text
+  referenceType String   @default("CHARACTER_SHEET")
+  isPrimary     Boolean  @default(false)
+  metadata      Json     @default("{}")
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([characterId])
+  @@map("character_references")
+}
+
+model Comic {
+  id         String      @id @default(uuid()) @db.Uuid
+  storyId    String      @db.Uuid
+  artStyleId String      @db.Uuid
+  title      String      @db.VarChar(500)
+  status     ComicStatus @default(DRAFT)
+
+  story     Story          @relation(fields: [storyId], references: [id], onDelete: Restrict)
+  artStyle  ArtStyle       @relation(fields: [artStyleId], references: [id], onDelete: Restrict)
+  versions  ComicVersion[]
+  workflows WorkflowRun[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@map("comics")
+}
+
+model ComicVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  comicId       String   @db.Uuid
+  versionNumber Int
+  layoutType    String   @default("VERTICAL")
+  outputFormat  String   @default("PNG")
+  totalPanels   Int      @default(0)
+  canvasWidth   Int      @default(1080)
+  canvasHeight  Int      @default(1350)
+
+  comic  Comic   @relation(fields: [comicId], references: [id], onDelete: Cascade)
+  panels Panel[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([comicId, versionNumber])
+  @@map("comic_versions")
+}
+
+model Panel {
+  id                    String      @id @default(uuid()) @db.Uuid
+  comicVersionId        String      @db.Uuid
+  panelNumber           Int
+  sceneDescription      String?     @db.Text
+  actionDescription     String?     @db.Text
+  expressionDescription String?     @db.Text
+  cameraAngle           String?     @db.VarChar(100)
+  background            String?     @db.Text
+  narration             String?     @db.Text
+  dialogue              Json        @default("[]")
+  imagePrompt           String?     @db.Text
+  status                PanelStatus @default(PENDING)
+
+  comicVersion   ComicVersion     @relation(fields: [comicVersionId], references: [id], onDelete: Cascade)
+  characters     PanelCharacter[]
+  assets         Asset[]
+  generationJobs GenerationJob[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([comicVersionId, panelNumber])
+  @@map("panels")
+}
+
+model PanelCharacter {
+  panelId     String  @db.Uuid
+  characterId String  @db.Uuid
+  action      String? @db.Text
+  expression  String? @db.Text
+
+  panel     Panel     @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@id([panelId, characterId])
+  @@map("panel_characters")
+}
+
+model Asset {
+  id         String    @id @default(uuid()) @db.Uuid
+  panelId    String?   @db.Uuid
+  type       AssetType
+  storageKey String    @unique @db.Text
+  mimeType   String?   @db.VarChar(100)
+  width      Int?
+  height     Int?
+  fileSize   BigInt?
+  checksum   String?   @db.VarChar(64)
+  isSelected Boolean   @default(false)
+  metadata   Json      @default("{}")
+
+  panel      Panel?          @relation(fields: [panelId], references: [id], onDelete: SetNull)
+  outputJobs GenerationJob[] @relation("JobOutput")
+
+  createdAt DateTime @default(now())
+
+  @@index([panelId, type])
+  @@map("assets")
+}
+
+model WorkflowRun {
+  id          String         @id @default(uuid()) @db.Uuid
+  comicId     String         @db.Uuid
+  status      WorkflowStatus @default(PENDING)
+  currentStep String?        @db.VarChar(100)
+  input       Json           @default("{}")
+  result      Json?
+  error       String?        @db.Text
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  comic Comic           @relation(fields: [comicId], references: [id], onDelete: Cascade)
+  jobs  GenerationJob[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@map("workflow_runs")
+}
+
+model GenerationJob {
+  id                String              @id @default(uuid()) @db.Uuid
+  workflowRunId     String?             @db.Uuid
+  panelId           String              @db.Uuid
+  outputAssetId     String?             @db.Uuid
+  provider          String              @db.VarChar(100)
+  modelName         String              @db.VarChar(150)
+  prompt            String              @db.Text
+  input             Json                @default("{}")
+  status            GenerationJobStatus @default(PENDING)
+  attemptNumber     Int                 @default(0)
+  maxAttempts       Int                 @default(3)
+  estimatedCost     Decimal?            @db.Decimal(12, 6)
+  actualCost        Decimal?            @db.Decimal(12, 6)
+  providerRequestId String?             @db.VarChar(255)
+  errorMessage      String?             @db.Text
+
+  workflowRun WorkflowRun? @relation(fields: [workflowRunId], references: [id], onDelete: SetNull)
+  panel       Panel        @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  outputAsset Asset?       @relation("JobOutput", fields: [outputAssetId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([status, createdAt])
+  @@index([panelId])
+  @@map("generation_jobs")
+}

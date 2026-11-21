@@ -1,9 +1,26 @@
-import { Module } from '@nestjs/common';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { Module } from "@nestjs/common";
+import { ConfigModule } from "@nestjs/config";
+import { AppController } from "./app.controller.js";
+import { AppService } from "./app.service.js";
+import { PrismaModule } from "./database/prisma.module.js";
+import { QueueModule } from "./queue/queue.module.js";
+import { HealthModule } from "./modules/health/health.module.js";
+import { StoriesModule } from "./modules/stories/stories.module.js";
+import { ComicsModule } from "./modules/comics/comics.module.js";
+import { WorkflowsModule } from "./modules/workflows/workflows.module.js";
 
 @Module({
-  imports: [],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+    PrismaModule,
+    QueueModule,
+    HealthModule,
+    StoriesModule,
+    ComicsModule,
+    WorkflowsModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

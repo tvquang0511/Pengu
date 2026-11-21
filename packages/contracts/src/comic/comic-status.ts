@@ -28,3 +28,18 @@ export enum PanelStatus {
   APPROVED = "APPROVED",
   FAILED = "FAILED",
 }
+
+export enum GenerationJobStatus {
+  PENDING = "PENDING",
+  ACTIVE = "ACTIVE",
+  COMPLETED = "COMPLETED",
+  FAILED = "FAILED",
+  CANCELLED = "CANCELLED",
+}
+
+export enum AssetType {
+  CHARACTER_REFERENCE = "CHARACTER_REFERENCE",
+  PANEL_IMAGE = "PANEL_IMAGE",
+  COMIC_PAGE = "COMIC_PAGE",
+  COMIC_EXPORT = "COMIC_EXPORT",
+}
