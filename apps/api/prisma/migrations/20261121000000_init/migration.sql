@@ -1,4 +1,4 @@
-﻿-- CreateEnum
+-- CreateEnum
 CREATE TYPE "StoryStatus" AS ENUM ('DRAFT', 'READY', 'ARCHIVED');
 
 -- CreateEnum
