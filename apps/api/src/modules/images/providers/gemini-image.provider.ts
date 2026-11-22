@@ -15,9 +15,7 @@ export class GeminiImageProvider implements ImageGenerationProvider {
   }
 
   private getModel(): string {
-    return (
-      process.env.GEMINI_IMAGE_MODEL ?? "imagen-3.0-generate-002"
-    ).trim();
+    return (process.env.GEMINI_IMAGE_MODEL ?? "gemini-2.5-flash-image").trim();
   }
 
   isConfigured(): boolean {
@@ -36,24 +34,77 @@ export class GeminiImageProvider implements ImageGenerationProvider {
     }
 
     const modelName = this.getModel();
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:predict?key=${encodeURIComponent(apiKey)}`;
+    const fullPrompt = request.negativePrompt
+      ? `${request.prompt}. Avoid: ${request.negativePrompt}`
+      : request.prompt;
+
+    // Support legacy Imagen :predict models if explicitly configured
+    if (modelName.startsWith("imagen-")) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:predict?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          instances: [{ prompt: fullPrompt }],
+          parameters: { sampleCount: 1, aspectRatio: "1:1" },
+        }),
+        signal: AbortSignal.timeout(60000),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "");
+        throw new Error(
+          `Gemini Image API error (${response.status}): ${errText || response.statusText}`,
+        );
+      }
+
+      const data = (await response.json()) as {
+        predictions?: Array<{
+          bytesBase64Encoded?: string;
+          mimeType?: string;
+        }>;
+      };
+      const prediction = data.predictions?.[0];
+      if (!prediction?.bytesBase64Encoded) {
+        throw new Error("Gemini Image API returned no image bytes");
+      }
+
+      return {
+        buffer: Buffer.from(prediction.bytesBase64Encoded, "base64"),
+        mimeType: prediction.mimeType ?? "image/png",
+        width: request.width ?? 1024,
+        height: request.height ?? 1024,
+        provider: this.name,
+        modelName,
+        estimatedCost: 0.03,
+        actualCost: 0.03,
+        providerRequestId: `gemini-img-${randomUUID()}`,
+      };
+    }
+
+    // Gemini native image generation (:generateContent)
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const parts: Array<Record<string, unknown>> = [];
+
+    if (request.referenceImageBuffers?.length) {
+      for (const buf of request.referenceImageBuffers) {
+        parts.push({
+          inlineData: {
+            mimeType: "image/png",
+            data: buf.toString("base64"),
+          },
+        });
+      }
+    }
+    parts.push({ text: fullPrompt });
 
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        instances: [
-          {
-            prompt: request.negativePrompt
-              ? `${request.prompt}. Avoid: ${request.negativePrompt}`
-              : request.prompt,
-          },
-        ],
-        parameters: {
-          sampleCount: 1,
-          aspectRatio: "1:1",
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          responseModalities: ["IMAGE"],
         },
       }),
       signal: AbortSignal.timeout(60000),
@@ -67,21 +118,26 @@ export class GeminiImageProvider implements ImageGenerationProvider {
     }
 
     const data = (await response.json()) as {
-      predictions?: Array<{
-        bytesBase64Encoded?: string;
-        mimeType?: string;
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{
+            inlineData?: { mimeType?: string; data?: string };
+          }>;
+        };
       }>;
     };
 
-    const prediction = data.predictions?.[0];
-    if (!prediction?.bytesBase64Encoded) {
-      throw new Error("Gemini Image API returned no image bytes");
+    const imagePart = data.candidates?.[0]?.content?.parts?.find(
+      (p) => p.inlineData?.data,
+    );
+
+    if (!imagePart?.inlineData?.data) {
+      throw new Error("Gemini Image API returned no inlineData image");
     }
 
-    const buffer = Buffer.from(prediction.bytesBase64Encoded, "base64");
     return {
-      buffer,
-      mimeType: prediction.mimeType ?? "image/png",
+      buffer: Buffer.from(imagePart.inlineData.data, "base64"),
+      mimeType: imagePart.inlineData.mimeType ?? "image/png",
       width: request.width ?? 1024,
       height: request.height ?? 1024,
       provider: this.name,
