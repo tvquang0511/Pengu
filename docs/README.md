@@ -21,6 +21,7 @@
 | **Sprint 1 Setup & DoD** | [SETUP_AND_SPRINT1_REVIEW.md](./SETUP_AND_SPRINT1_REVIEW.md) | Hướng dẫn cài đặt Docker, Prisma migration, chạy local & checklist Sprint 1 |
 | **Sprint 2 Plan** | [SPRINT_2_PLAN.md](./SPRINT_2_PLAN.md) | Đặc tả kỹ thuật chi tiết cho Story Adaptation Engine |
 | **E2E Test Scenario** | [E2E_TEST_SCENARIO_SPRINT1_TO_3.md](./E2E_TEST_SCENARIO_SPRINT1_TO_3.md) | Kịch bản kiểm thử tự động & kiểm thử thủ công trên trình duyệt |
+| **Benchmark & Upgrade Plan** | [AI_VIDEO_FACTORY_ANALYSIS_AND_UPGRADE_PLAN.md](./AI_VIDEO_FACTORY_ANALYSIS_AND_UPGRADE_PLAN.md) | Phân tích chi tiết `AI-Video-Factory`, so sánh & đề xuất cải tiến cho `StoryCanvas AI` |
 | **ADRs** | [ADR/](./ADR/) | Thư mục lưu các Architecture Decision Records trong tương lai |
 
 ---
@@ -51,5 +52,6 @@ docs/
 ├── ROADMAP.md                             # Lộ trình phát triển theo Sprint
 ├── SPRINT_2_PLAN.md                       # Kế hoạch chi tiết Sprint 2
 ├── SETUP_AND_SPRINT1_REVIEW.md            # Hướng dẫn setup & nghiệm thu Sprint 1
-└── E2E_TEST_SCENARIO_SPRINT1_TO_3.md      # Kịch bản test End-to-End
+├── E2E_TEST_SCENARIO_SPRINT1_TO_3.md      # Kịch bản test End-to-End
+└── AI_VIDEO_FACTORY_ANALYSIS_AND_UPGRADE_PLAN.md # Phân tích AI-Video-Factory & Đề xuất nâng cấp
 ```
