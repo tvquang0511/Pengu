@@ -1,0 +1,46 @@
+# StoryCanvas AI — Engineering Wiki
+
+> Trung tâm tài liệu kỹ thuật và nghiệp vụ chính thức của dự án **StoryCanvas AI** (Hybrid AI Comic Generation & Content Intelligence Platform).
+
+---
+
+## Mục Lục Wiki (Navigation)
+
+### 1. Tài Liệu Cốt Lõi (Core Documentation)
+| Chuyên mục | Đường dẫn | Nội dung chính |
+| :--- | :--- | :--- |
+| **Overview** | [overview/README.md](./overview/README.md) | Tổng quan sản phẩm, kiến trúc Monorepo, Tech Stack, Database ERD (10 bảng) |
+| **Pipeline** | [pipeline/README.md](./pipeline/README.md) | Pipeline sản xuất 5 chặng, 5 Human Checkpoints, chiến lược giữ nhất quán nhân vật & tách chữ |
+| **Flow** | [flow/README.md](./flow/README.md) | Sequence Diagrams chi tiết cho từng luồng xử lý bất đồng bộ (BullMQ, Redis, Polling, Fallback) |
+| **Features** | [features/README.md](./features/README.md) | Chi tiết tính năng từng module, Provider Modes, Google Pro Bridge & REST API Reference |
+
+### 2. Kế Hoạch, Vận Hành & Kiểm Thử (Planning & QA)
+| Tài liệu | Đường dẫn | Mô tả |
+| :--- | :--- | :--- |
+| **Roadmap** | [ROADMAP.md](./ROADMAP.md) | Lộ trình 6 Sprint từ Foundation → Content Intelligence → Comic Engine |
+| **Sprint 1 Setup & DoD** | [SETUP_AND_SPRINT1_REVIEW.md](./SETUP_AND_SPRINT1_REVIEW.md) | Hướng dẫn cài đặt Docker, Prisma migration, chạy local & checklist Sprint 1 |
+| **Sprint 2 Plan** | [SPRINT_2_PLAN.md](./SPRINT_2_PLAN.md) | Đặc tả kỹ thuật chi tiết cho Story Adaptation Engine |
+| **E2E Test Scenario** | [E2E_TEST_SCENARIO_SPRINT1_TO_3.md](./E2E_TEST_SCENARIO_SPRINT1_TO_3.md) | Kịch bản kiểm thử tự động & kiểm thử thủ công trên trình duyệt |
+| **ADRs** | [ADR/](./ADR/) | Thư mục lưu các Architecture Decision Records trong tương lai |
+
+---
+
+## Cấu Trúc Thư Mục `docs/`
+
+```text
+docs/
+├── README.md                              # Trang chủ Wiki (Mục lục điều hướng)
+├── overview/
+│   └── README.md                          # Tổng quan kiến trúc, Tech Stack & Database ERD
+├── pipeline/
+│   └── README.md                          # Pipeline nghiệp vụ & 5 Human Checkpoints
+├── flow/
+│   └── README.md                          # Luồng dữ liệu & Sequence Diagrams kỹ thuật
+├── features/
+│   └── README.md                          # Đặc tả tính năng từng module & API Reference
+├── ADR/                                   # Architecture Decision Records
+├── ROADMAP.md                             # Lộ trình phát triển theo Sprint
+├── SPRINT_2_PLAN.md                       # Kế hoạch chi tiết Sprint 2
+├── SETUP_AND_SPRINT1_REVIEW.md            # Hướng dẫn setup & nghiệm thu Sprint 1
+└── E2E_TEST_SCENARIO_SPRINT1_TO_3.md      # Kịch bản test End-to-End
+```
