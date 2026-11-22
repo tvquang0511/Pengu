@@ -17,7 +17,8 @@
 ### 2. Kế Hoạch, Vận Hành & Kiểm Thử (Planning & QA)
 | Tài liệu | Đường dẫn | Mô tả |
 | :--- | :--- | :--- |
-| **Roadmap** | [ROADMAP.md](./ROADMAP.md) | Lộ trình 6 Sprint từ Foundation → Content Intelligence → Comic Engine |
+| **Roadmap (Sprints 1–6)** | [ROADMAP.md](./ROADMAP.md) | Lộ trình 6 Sprint nền tảng (đã hoàn thành 100%) |
+| **Upgrade Roadmap (Sprints 7–9)** | [UPGRADE_ROADMAP.md](./UPGRADE_ROADMAP.md) | Lộ trình nâng cấp: n8n Automation Hub, Playwright Google Pro Image (0đ API), Publish Package & Cost Guard |
 | **Sprint 1 Setup & DoD** | [SETUP_AND_SPRINT1_REVIEW.md](./SETUP_AND_SPRINT1_REVIEW.md) | Hướng dẫn cài đặt Docker, Prisma migration, chạy local & checklist Sprint 1 |
 | **Sprint 2 Plan** | [SPRINT_2_PLAN.md](./SPRINT_2_PLAN.md) | Đặc tả kỹ thuật chi tiết cho Story Adaptation Engine |
 | **E2E Test Scenario** | [E2E_TEST_SCENARIO_SPRINT1_TO_3.md](./E2E_TEST_SCENARIO_SPRINT1_TO_3.md) | Kịch bản kiểm thử tự động & kiểm thử thủ công trên trình duyệt |
@@ -49,7 +50,8 @@ docs/
 │   ├── image-generation-and-rendering.md  # Prompt Builder, Image Providers & SVG/Sharp Export
 │   └── dashboard-and-system.md            # Health Check, Auto-Polling, ArtStyle Seed & Swagger
 ├── ADR/                                   # Architecture Decision Records
-├── ROADMAP.md                             # Lộ trình phát triển theo Sprint
+├── ROADMAP.md                             # Lộ trình cơ bản Sprints 1–6 (Đã hoàn thành)
+├── UPGRADE_ROADMAP.md                     # Lộ trình nâng cấp Sprints 7–9 (n8n, Playwright, Cost Guard)
 ├── SPRINT_2_PLAN.md                       # Kế hoạch chi tiết Sprint 2
 ├── SETUP_AND_SPRINT1_REVIEW.md            # Hướng dẫn setup & nghiệm thu Sprint 1
 ├── E2E_TEST_SCENARIO_SPRINT1_TO_3.md      # Kịch bản test End-to-End

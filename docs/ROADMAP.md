@@ -149,3 +149,14 @@ flowchart LR
 
 ### 2. Điểm kiểm duyệt của con người (Human Checkpoint #5)
 - Người dùng kiểm tra bản ghép cuối cùng (chính tả tiếng Việt, vị trí bong bóng thoại có che mặt nhân vật không), duyệt trạng thái `ComicStatus = APPROVED` và tải ảnh đăng mạng xã hội.
+
+---
+
+## Giai Đoạn Nâng Cấp Tiếp Theo (Phase 2 Upgrade: Sprints 7–9)
+
+Sau khi hoàn thành toàn bộ 6 Sprint cốt lõi ở trên, lộ trình nâng cấp hệ thống lên **Unattended Automation với n8n, Playwright Google Pro Image (0đ API), Publish Package và Cost Guard** được quy định chi tiết tại:
+
+👉 **[docs/UPGRADE_ROADMAP.md](./UPGRADE_ROADMAP.md)**
+- **Sprint 7 (~32h):** n8n Automation Hub (`/api/v1/automation/comics`), Channel Presets, Webhook & Publish Package.
+- **Sprint 8 (~36h):** Playwright Google Pro Image Engine (Persistent Browser Profile) & Manual Panel Image Upload.
+- **Sprint 9 (~26h):** Cost Guard, Dry-Run Mode, Granular Event Timeline & Cloudflare Workers AI (`FLUX.1 [schnell]` Free Tier).
