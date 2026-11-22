@@ -2,6 +2,9 @@
 
 [← Quay lại Trang chủ Wiki](../README.md)
 
+### Tài liệu chuyên sâu trong mục Flow
+* [Vòng Đời Hàng Đợi & Background Workers (BullMQ + Redis)](./queue-and-worker-lifecycle.md)
+
 ---
 
 ## 1. Luồng Thu Thập & Chấm Điểm Tự Động (Content Intelligence)

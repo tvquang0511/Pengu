@@ -1,0 +1,68 @@
+# Kiến Trúc Monorepo & Môi Trường Phát Triển
+
+[← Overview](./README.md) | [Trang chủ Wiki](../README.md)
+
+---
+
+## 1. Cấu Trúc Thư Mục Thực Tế
+
+```text
+StoryCanvas/
+├── apps/
+│   ├── api/                             # @storycanvas/api (NestJS 12, Port 4000)
+│   │   ├── prisma/
+│   │   │   ├── schema.prisma            # 10 bảng PostgreSQL + 6 Enums
+│   │   │   └── migrations/              # SQL migrations (20261121000000_init)
+│   │   ├── prisma.config.ts             # Prisma 7 datasource & migration config
+│   │   └── src/
+│   │       ├── database/                # PrismaModule & PrismaService (@prisma/adapter-pg)
+│   │       ├── modules/
+│   │       │   ├── ai/                  # AiService + Gemini/OpenAI/Fallback LLM + Prompts
+│   │       │   ├── discovery/           # Content Intelligence (RSS/URL, Normalizer, Inbox)
+│   │       │   ├── stories/             # Story CRUD + Adaptation + Approval
+│   │       │   ├── comics/              # Comic CRUD + Versioning + Storyboard Editor
+│   │       │   ├── images/              # StorageService + PromptBuilder + ImageProviders + Renderer
+│   │       │   ├── workflows/           # WorkflowRun status querying
+│   │       │   └── health/              # Health check endpoint
+│   │       └── queue/                   # BullMQ Queues & Worker Processors (4 queues)
+│   └── web/                             # @storycanvas/web (Next.js 16, Port 3000)
+│       └── src/
+│           ├── lib/api.ts               # Typed REST Client gọi /api/v1
+│           └── app/page.tsx             # Studio Dashboard (5 Checkpoints UI)
+├── packages/
+│   └── contracts/                       # @storycanvas/contracts (Shared Zod + DTOs)
+│       └── src/
+│           ├── comic/                   # comic-status, create-comic, storyboard DTOs
+│           ├── story/                   # story, adaptation, discovery DTOs
+│           └── generation/              # workflow DTOs
+├── docs/                                # Engineering Wiki & Planning
+├── docker-compose.yml                   # PostgreSQL 17 & Redis 7.4
+├── pnpm-workspace.yaml                  # Workspace mapping (apps/*, packages/*)
+└── package.json                         # Root orchestration scripts
+```
+
+---
+
+## 2. Phân Tách Biến Môi Trường (`.env`)
+
+| File | Phạm vi sử dụng | Biến quan trọng |
+| :--- | :--- | :--- |
+| **Root `.env`** | Docker Compose (`postgres`, `redis`) | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` |
+| **`apps/api/.env`** | Backend NestJS & Workers | `PORT=4000`, `DATABASE_URL`, `REDIS_HOST`, `REDIS_PORT`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_IMAGE_MODEL`, `OPENAI_API_KEY`, `STORAGE_LOCAL_PATH=./storage` |
+| **`apps/web/.env.local`** | Frontend Next.js (Client-safe) | `NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1` |
+
+> [!NOTE]
+> API keys (`GEMINI_API_KEY`, `OPENAI_API_KEY`) chỉ được đọc tại `@storycanvas/api`, tuyệt đối không đưa vào bundle của `@storycanvas/web`.
+
+---
+
+## 3. Dependency Graph Giữa Các Package
+
+```mermaid
+flowchart LR
+    WEB["@storycanvas/web<br/>(Next.js 16)"] -->|workspace:*| CTR["@storycanvas/contracts<br/>(Zod + TypeScript)"]
+    API["@storycanvas/api<br/>(NestJS 12 ESM)"] -->|workspace:*| CTR
+    API --> PRISMA["Prisma 7 Client<br/>(@prisma/adapter-pg)"]
+    API --> BULL["BullMQ v6 + ioredis"]
+    API --> SHARP["Sharp + SVG"]
+```

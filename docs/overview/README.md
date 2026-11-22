@@ -2,6 +2,10 @@
 
 [← Quay lại Trang chủ Wiki](../README.md)
 
+### Tài liệu chuyên sâu trong mục Overview
+* [Kiến Trúc Monorepo & Phân Tách Biến Môi Trường](./architecture-and-monorepo.md)
+* [Thiết Kế Cơ Sở Dữ Liệu (Prisma 7 & 10 Bảng PostgreSQL)](./database-schema.md)
+
 ---
 
 ## 1. Mục tiêu sản phẩm

@@ -31,13 +31,20 @@
 docs/
 ├── README.md                              # Trang chủ Wiki (Mục lục điều hướng)
 ├── overview/
-│   └── README.md                          # Tổng quan kiến trúc, Tech Stack & Database ERD
+│   ├── README.md                          # Tổng quan sản phẩm & Tech Stack
+│   ├── architecture-and-monorepo.md       # Cấu trúc Monorepo, .env & Dependency Graph
+│   └── database-schema.md                 # Chi tiết 10 bảng PostgreSQL, Enums & ERD
 ├── pipeline/
-│   └── README.md                          # Pipeline nghiệp vụ & 5 Human Checkpoints
+│   └── README.md                          # Pipeline nghiệp vụ 5 chặng & 5 Human Checkpoints
 ├── flow/
-│   └── README.md                          # Luồng dữ liệu & Sequence Diagrams kỹ thuật
+│   ├── README.md                          # Sequence Diagrams cho 4 luồng chính
+│   └── queue-and-worker-lifecycle.md      # Chi tiết 4 BullMQ Queues, Retry & Idempotency
 ├── features/
-│   └── README.md                          # Đặc tả tính năng từng module & API Reference
+│   ├── README.md                          # Tổng hợp tính năng & REST API Reference
+│   ├── content-intelligence.md            # RSS/URL Collectors, Deduplication & AI Scoring
+│   ├── story-adaptation.md                # LLM Adaptation, Dual-Mode & Google Pro Bridge
+│   ├── storyboard-engine.md               # Chia 4–24 Panels, Character Links & Versioning
+│   └── image-generation-and-rendering.md  # Prompt Builder, Image Providers & SVG/Sharp Export
 ├── ADR/                                   # Architecture Decision Records
 ├── ROADMAP.md                             # Lộ trình phát triển theo Sprint
 ├── SPRINT_2_PLAN.md                       # Kế hoạch chi tiết Sprint 2
