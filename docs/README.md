@@ -41,10 +41,12 @@ docs/
 │   └── queue-and-worker-lifecycle.md      # Chi tiết 4 BullMQ Queues, Retry & Idempotency
 ├── features/
 │   ├── README.md                          # Tổng hợp tính năng & REST API Reference
+│   ├── story-input-and-management.md      # Nhập truyện thủ công, Validation & Quản lý Story
 │   ├── content-intelligence.md            # RSS/URL Collectors, Deduplication & AI Scoring
 │   ├── story-adaptation.md                # LLM Adaptation, Dual-Mode & Google Pro Bridge
 │   ├── storyboard-engine.md               # Chia 4–24 Panels, Character Links & Versioning
-│   └── image-generation-and-rendering.md  # Prompt Builder, Image Providers & SVG/Sharp Export
+│   ├── image-generation-and-rendering.md  # Prompt Builder, Image Providers & SVG/Sharp Export
+│   └── dashboard-and-system.md            # Health Check, Auto-Polling, ArtStyle Seed & Swagger
 ├── ADR/                                   # Architecture Decision Records
 ├── ROADMAP.md                             # Lộ trình phát triển theo Sprint
 ├── SPRINT_2_PLAN.md                       # Kế hoạch chi tiết Sprint 2

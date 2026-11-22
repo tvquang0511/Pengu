@@ -3,10 +3,12 @@
 [← Quay lại Trang chủ Wiki](../README.md)
 
 ### Tài liệu chuyên sâu từng phân hệ
+* [Nhập Câu Chuyện Thủ Công & Quản Lý Story (User Input)](./story-input-and-management.md)
 * [Content Intelligence (RSS/URL Collectors, Deduplication & AI Scoring)](./content-intelligence.md)
 * [Story Adaptation Engine (LLM Kịch bản & Google Pro Bridge)](./story-adaptation.md)
 * [Storyboard Engine (4–24 Panels, Character Links & Versioning)](./storyboard-engine.md)
 * [Image Generation & Comic Rendering (SVG + Sharp 1080x1350)](./image-generation-and-rendering.md)
+* [Tính Năng Hệ Thống, Giám Sát & Studio Dashboard](./dashboard-and-system.md)
 
 ---
 
