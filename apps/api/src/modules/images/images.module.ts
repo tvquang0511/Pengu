@@ -1,5 +1,6 @@
 import { Global, Module, forwardRef } from "@nestjs/common";
 import { QueueModule } from "../../queue/queue.module.js";
+import { ComicRendererService } from "./comic-renderer.service.js";
 import { ImageGenerationService } from "./image-generation.service.js";
 import { ImagesController } from "./images.controller.js";
 import { PromptBuilderService } from "./prompt-builder.service.js";
@@ -19,11 +20,13 @@ import { StorageService } from "./storage.service.js";
     OpenAiImageProvider,
     FallbackSvgImageProvider,
     ImageGenerationService,
+    ComicRendererService,
   ],
   exports: [
     StorageService,
     PromptBuilderService,
     ImageGenerationService,
+    ComicRendererService,
   ],
 })
 export class ImagesModule {}

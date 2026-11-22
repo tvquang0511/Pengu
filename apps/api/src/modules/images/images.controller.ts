@@ -19,6 +19,10 @@ import {
   ImageGenerationService,
   type RequestedImageProvider,
 } from "./image-generation.service.js";
+import {
+  ComicRendererService,
+  type RenderLayoutMode,
+} from "./comic-renderer.service.js";
 import { StorageService } from "./storage.service.js";
 
 @ApiTags("Images & Assets")
@@ -29,6 +33,7 @@ export class ImagesController {
     private readonly storage: StorageService,
     private readonly imageService: ImageGenerationService,
     private readonly imageQueue: ImageQueueService,
+    private readonly comicRenderer: ComicRendererService,
   ) {}
 
   @Get("images/status")
@@ -52,6 +57,46 @@ export class ImagesController {
     res.setHeader("Content-Type", asset.mimeType ?? "image/png");
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.send(buffer);
+  }
+
+  @Get("assets/:id/download")
+  @ApiOperation({ summary: "Download rendered comic PNG file as attachment" })
+  async downloadAsset(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    const asset = await this.prisma.asset.findUnique({ where: { id } });
+    if (!asset) {
+      throw new NotFoundException(`Asset "${id}" not found`);
+    }
+
+    const buffer = await this.storage.readFileBuffer(asset.storageKey);
+    const meta = (asset.metadata as Record<string, unknown> | null) ?? {};
+    const pageNumber = meta.pageNumber ?? 1;
+    res.setHeader("Content-Type", asset.mimeType ?? "image/png");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="storycanvas-page-${pageNumber}.png"`,
+    );
+    res.send(buffer);
+  }
+
+  @Post("comics/:id/versions/:versionId/render")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Render complete comic pages (PNG 1080x1350) with SVG Vietnamese speech bubbles & narration via Sharp",
+  })
+  renderComicVersion(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+    @Body() body?: { layoutMode?: RenderLayoutMode },
+  ) {
+    return this.comicRenderer.renderComicVersion({
+      comicId: id,
+      versionId,
+      layoutMode: body?.layoutMode,
+    });
   }
 
   @Get("characters/references/:refId/content")

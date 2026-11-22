@@ -78,6 +78,12 @@ export default function DashboardPage() {
     "auto" | "gemini" | "openai" | "fallback"
   >("auto");
   const [isGeneratingImages, setIsGeneratingImages] = useState(false);
+  const [renderLayoutMode, setRenderLayoutMode] = useState<
+    "CAROUSEL" | "GRID" | "VERTICAL"
+  >("CAROUSEL");
+  const [renderedPages, setRenderedPages] = useState<PanelAssetDetail[]>([]);
+  const [isRenderingComic, setIsRenderingComic] = useState(false);
+  const [isApprovingFinalComic, setIsApprovingFinalComic] = useState(false);
 
   // Discovery Inbox states (Sprint 4 - Content Intelligence)
   const [candidates, setCandidates] = useState<StoryResponseDto[]>([]);
@@ -122,6 +128,12 @@ export default function DashboardPage() {
       const targetVersion: ComicVersionDetail =
         versions.find((v) => v.id === preferredVersionId) ?? versions[0];
       setSelectedVersionId(targetVersion.id);
+      const existingRendered = targetVersion.panels
+        .flatMap((p) => p.assets ?? [])
+        .filter((a) => a.type === "COMIC_PAGE");
+      if (existingRendered.length > 0) {
+        setRenderedPages(existingRendered);
+      }
       setEditablePanels(
         targetVersion.panels.map((p) => ({
           id: p.id,
@@ -363,6 +375,51 @@ export default function DashboardPage() {
       setErrorMessage(
         error instanceof Error ? error.message : "Không thể chọn ảnh panel",
       );
+    }
+  }
+
+  async function handleRenderComicPages() {
+    if (!selectedComicDetail || !selectedVersionId) return;
+    setIsRenderingComic(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const res = await apiClient.renderComicVersion(
+        selectedComicDetail.id,
+        selectedVersionId,
+        renderLayoutMode,
+      );
+      setRenderedPages(res.pages);
+      setStatusMessage(
+        `Đã ghép xong ${res.totalPages} trang Comic PNG (1080x1350) kèm khung & chữ tiếng Việt!`,
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi render Comic PNG",
+      );
+    } finally {
+      setIsRenderingComic(false);
+    }
+  }
+
+  async function handleApproveFinalComic() {
+    if (!selectedComicDetail) return;
+    setIsApprovingFinalComic(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const updated = await apiClient.approveComic(selectedComicDetail.id);
+      syncStoryboardEditor(updated, selectedVersionId);
+      setStatusMessage(
+        "Chúc mừng! Bộ Comic đã được duyệt hoàn chỉnh (APPROVED) và sẵn sàng đăng mạng xã hội!",
+      );
+      await loadDashboardData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi duyệt xuất bản Comic",
+      );
+    } finally {
+      setIsApprovingFinalComic(false);
     }
   }
 
@@ -1959,6 +2016,84 @@ export default function DashboardPage() {
                     : "Chốt Storyboard (Approve Panels)"}
                 </button>
               </div>
+            </div>
+
+            {/* Sprint 6: Comic Rendering & Social Export (Checkpoint #5) */}
+            <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/40 p-5 dark:border-emerald-900 dark:bg-emerald-950/20">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold">
+                    5. Ghép Trang Comic &amp; Xuất Bản Mạng Xã Hội (Checkpoint #5)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    Dùng SVG + Sharp đóng khung, vẽ bong bóng thoại tiếng Việt sắc nét lên ảnh panel (0đ AI, sửa chữ và render lại tức thì).
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={renderLayoutMode}
+                    onChange={(e) =>
+                      setRenderLayoutMode(
+                        e.target.value as "CAROUSEL" | "GRID" | "VERTICAL",
+                      )
+                    }
+                    className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                  >
+                    <option value="CAROUSEL">Carousel (1 panel / trang 1080x1350)</option>
+                    <option value="GRID">Grid 2x2 (4 panels / trang)</option>
+                    <option value="VERTICAL">Vertical (2 panels / trang)</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleRenderComicPages}
+                    disabled={isRenderingComic || editablePanels.length === 0}
+                    className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+                  >
+                    {isRenderingComic
+                      ? "Đang render PNG..."
+                      : "Render Comic PNG (SVG + Sharp)"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleApproveFinalComic}
+                    disabled={isApprovingFinalComic}
+                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    {isApprovingFinalComic
+                      ? "Đang duyệt..."
+                      : "Duyệt Xuất Bản (APPROVED)"}
+                  </button>
+                </div>
+              </div>
+
+              {renderedPages.length > 0 && (
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {renderedPages.map((pageAsset, idx) => (
+                    <div
+                      key={pageAsset.id}
+                      className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+                    >
+                      <img
+                        src={apiClient.getAssetContentUrl(pageAsset.id)}
+                        alt={`Comic Page ${idx + 1}`}
+                        className="w-full object-contain"
+                      />
+                      <div className="flex items-center justify-between border-t border-zinc-100 px-3 py-2 text-xs dark:border-zinc-800">
+                        <span className="font-mono font-medium">
+                          Trang {idx + 1} ({pageAsset.width}x{pageAsset.height})
+                        </span>
+                        <a
+                          href={apiClient.getAssetDownloadUrl(pageAsset.id)}
+                          className="rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-500"
+                        >
+                          Tải PNG
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         )}

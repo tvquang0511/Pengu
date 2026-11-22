@@ -313,4 +313,29 @@ export const apiClient = {
         body: JSON.stringify({ assetId }),
       },
     ),
+
+  // Comic Rendering & Social Export (Sprint 6)
+  getAssetDownloadUrl: (assetId: string) =>
+    `${API_BASE_URL}/assets/${assetId}/download`,
+
+  renderComicVersion: (
+    comicId: string,
+    versionId: string,
+    layoutMode?: "CAROUSEL" | "GRID" | "VERTICAL",
+  ) =>
+    request<{
+      comicId: string;
+      comicVersionId: string;
+      layoutMode: string;
+      totalPages: number;
+      pages: PanelAssetDetail[];
+    }>(`/comics/${comicId}/versions/${versionId}/render`, {
+      method: "POST",
+      body: JSON.stringify(layoutMode ? { layoutMode } : {}),
+    }),
+
+  approveComic: (comicId: string) =>
+    request<ComicDetailResponse>(`/comics/${comicId}/approve`, {
+      method: "POST",
+    }),
 };

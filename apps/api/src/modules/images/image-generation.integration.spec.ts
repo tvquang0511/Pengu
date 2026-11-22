@@ -12,6 +12,7 @@ import { FallbackSvgImageProvider } from "./providers/fallback-svg-image.provide
 import { GeminiImageProvider } from "./providers/gemini-image.provider.js";
 import { OpenAiImageProvider } from "./providers/openai-image.provider.js";
 import { ImageGenerationService } from "./image-generation.service.js";
+import { ComicRendererService } from "./comic-renderer.service.js";
 import { ImagesController } from "./images.controller.js";
 import { PromptBuilderService } from "./prompt-builder.service.js";
 import { StorageService } from "./storage.service.js";
@@ -204,6 +205,7 @@ describe("Character & Image Generation Engine Integration Flow (Sprint 5)", () =
         OpenAiImageProvider,
         FallbackSvgImageProvider,
         ImageGenerationService,
+        ComicRendererService,
         ImageGenerationProcessor,
         { provide: ImageQueueService, useValue: mockImageQueue },
       ],

@@ -370,6 +370,23 @@ export class ComicsService {
     return this.findOne(comicId);
   }
 
+  async approveComic(comicId: string) {
+    const comic = await this.prisma.comic.findUnique({
+      where: { id: comicId },
+    });
+
+    if (!comic) {
+      throw new NotFoundException(`Comic with ID "${comicId}" not found`);
+    }
+
+    await this.prisma.comic.update({
+      where: { id: comicId },
+      data: { status: "APPROVED" },
+    });
+
+    return this.findOne(comicId);
+  }
+
   async findAll() {
     return this.prisma.comic.findMany({
       orderBy: { createdAt: "desc" },

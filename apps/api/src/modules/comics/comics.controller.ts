@@ -103,4 +103,13 @@ export class ComicsController {
   ) {
     return this.comicsService.approveStoryboardVersion(id, versionId);
   }
+
+  @Post("comics/:id/approve")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Approve final rendered comic for publishing (Human Checkpoint #5)",
+  })
+  approveComic(@Param("id", new ParseUUIDPipe()) id: string) {
+    return this.comicsService.approveComic(id);
+  }
 }
