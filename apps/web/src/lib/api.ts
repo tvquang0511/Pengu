@@ -35,6 +35,28 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export interface PanelAssetDetail {
+  id: string;
+  type: string;
+  storageKey: string;
+  mimeType?: string | null;
+  width?: number | null;
+  height?: number | null;
+  isSelected: boolean;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface PanelGenerationJobDetail {
+  id: string;
+  provider: string;
+  modelName: string;
+  status: string;
+  attemptNumber: number;
+  estimatedCost?: string | number | null;
+  actualCost?: string | number | null;
+}
+
 export interface ComicPanelDetail {
   id: string;
   panelNumber: number;
@@ -45,7 +67,10 @@ export interface ComicPanelDetail {
   background?: string | null;
   narration?: string | null;
   dialogue?: DialogueLineDto[];
+  imagePrompt?: string | null;
   status: string;
+  assets?: PanelAssetDetail[];
+  generationJobs?: PanelGenerationJobDetail[];
   characters?: Array<{
     characterId: string;
     action?: string | null;
@@ -236,4 +261,56 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  // Images & Assets (Sprint 5)
+  getAssetContentUrl: (assetId: string) =>
+    `${API_BASE_URL}/assets/${assetId}/content`,
+
+  getCharacterReferenceUrl: (refId: string) =>
+    `${API_BASE_URL}/characters/references/${refId}/content`,
+
+  generateCharacterSheet: (characterId: string, provider = "auto") =>
+    request<{ characterId: string; status: string }>(
+      `/characters/${characterId}/reference-sheet`,
+      {
+        method: "POST",
+        body: JSON.stringify({ provider }),
+      },
+    ),
+
+  generateVersionImages: (
+    comicId: string,
+    versionId: string,
+    provider = "auto",
+  ) =>
+    request<{
+      comicId: string;
+      comicVersionId: string;
+      queuedPanels: number;
+      status: string;
+    }>(`/comics/${comicId}/versions/${versionId}/generate-images`, {
+      method: "POST",
+      body: JSON.stringify({ provider }),
+    }),
+
+  regeneratePanel: (
+    panelId: string,
+    payload?: { promptOverride?: string; provider?: string },
+  ) =>
+    request<{ panelId: string; status: string }>(
+      `/panels/${panelId}/regenerate`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      },
+    ),
+
+  selectPanelAsset: (panelId: string, assetId: string) =>
+    request<{ panelId: string; selectedAssetId: string }>(
+      `/panels/${panelId}/select-asset`,
+      {
+        method: "POST",
+        body: JSON.stringify({ assetId }),
+      },
+    ),
 };

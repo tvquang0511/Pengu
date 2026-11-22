@@ -1,0 +1,193 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Res,
+} from "@nestjs/common";
+import { ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { Response } from "express";
+import { PrismaService } from "../../database/prisma.service.js";
+import { ImageQueueService } from "../../queue/image-queue.service.js";
+import {
+  ImageGenerationService,
+  type RequestedImageProvider,
+} from "./image-generation.service.js";
+import { StorageService } from "./storage.service.js";
+
+@ApiTags("Images & Assets")
+@Controller()
+export class ImagesController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    private readonly imageService: ImageGenerationService,
+    private readonly imageQueue: ImageQueueService,
+  ) {}
+
+  @Get("images/status")
+  @ApiOperation({ summary: "Get configured image generation providers status" })
+  getImageStatus() {
+    return this.imageService.getProviderStatus();
+  }
+
+  @Get("assets/:id/content")
+  @ApiOperation({ summary: "Stream binary image file for an Asset" })
+  async getAssetContent(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    const asset = await this.prisma.asset.findUnique({ where: { id } });
+    if (!asset) {
+      throw new NotFoundException(`Asset "${id}" not found`);
+    }
+
+    const buffer = await this.storage.readFileBuffer(asset.storageKey);
+    res.setHeader("Content-Type", asset.mimeType ?? "image/png");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.send(buffer);
+  }
+
+  @Get("characters/references/:refId/content")
+  @ApiOperation({ summary: "Stream binary image file for a CharacterReference" })
+  async getCharacterReferenceContent(
+    @Param("refId", new ParseUUIDPipe()) refId: string,
+    @Res() res: Response,
+  ) {
+    const ref = await this.prisma.characterReference.findUnique({
+      where: { id: refId },
+    });
+    if (!ref) {
+      throw new NotFoundException(`CharacterReference "${refId}" not found`);
+    }
+
+    const buffer = await this.storage.readFileBuffer(ref.storageKey);
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.send(buffer);
+  }
+
+  @Post("characters/:id/reference-sheet")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: "Enqueue Character Reference Sheet generation (202 Accepted)",
+  })
+  async generateCharacterSheet(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body?: { provider?: RequestedImageProvider },
+  ) {
+    const character = await this.prisma.character.findUnique({ where: { id } });
+    if (!character) {
+      throw new NotFoundException(`Character "${id}" not found`);
+    }
+
+    await this.imageQueue.enqueueCharacterSheet(id, body?.provider ?? "auto");
+    return { characterId: id, status: "QUEUED" };
+  }
+
+  @Post("comics/:id/versions/:versionId/generate-images")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: "Enqueue per-panel image generation jobs for a ComicVersion",
+  })
+  async generateVersionImages(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+    @Body() body?: { provider?: RequestedImageProvider },
+  ) {
+    const version = await this.prisma.comicVersion.findUnique({
+      where: { id: versionId },
+      include: {
+        panels: {
+          orderBy: { panelNumber: "asc" },
+        },
+      },
+    });
+
+    if (!version || version.comicId !== id) {
+      throw new NotFoundException(
+        `ComicVersion "${versionId}" not found for Comic "${id}"`,
+      );
+    }
+
+    if (version.panels.length === 0) {
+      throw new BadRequestException("No panels found in this ComicVersion");
+    }
+
+    const provider = body?.provider ?? "auto";
+    for (const panel of version.panels) {
+      await this.imageQueue.enqueuePanelImage(panel.id, { provider });
+    }
+
+    return {
+      comicId: id,
+      comicVersionId: versionId,
+      queuedPanels: version.panels.length,
+      status: "QUEUED",
+    };
+  }
+
+  @Post("panels/:id/regenerate")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: "Regenerate image for a single panel without affecting other panels",
+  })
+  async regeneratePanel(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body?: { promptOverride?: string; provider?: RequestedImageProvider },
+  ) {
+    const panel = await this.prisma.panel.findUnique({ where: { id } });
+    if (!panel) {
+      throw new NotFoundException(`Panel "${id}" not found`);
+    }
+
+    await this.imageQueue.enqueuePanelImage(id, {
+      promptOverride: body?.promptOverride,
+      provider: body?.provider ?? "auto",
+    });
+
+    return { panelId: id, status: "QUEUED" };
+  }
+
+  @Post("panels/:id/select-asset")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Select a generated Asset as active for a panel",
+  })
+  async selectPanelAsset(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: { assetId: string },
+  ) {
+    if (!body?.assetId) {
+      throw new BadRequestException("assetId is required");
+    }
+
+    const asset = await this.prisma.asset.findUnique({
+      where: { id: body.assetId },
+    });
+    if (!asset || asset.panelId !== id) {
+      throw new NotFoundException(
+        `Asset "${body.assetId}" not found for Panel "${id}"`,
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.asset.updateMany({
+        where: { panelId: id, type: "PANEL_IMAGE" },
+        data: { isSelected: false },
+      }),
+      this.prisma.asset.update({
+        where: { id: asset.id },
+        data: { isSelected: true },
+      }),
+    ]);
+
+    return { panelId: id, selectedAssetId: asset.id };
+  }
+}

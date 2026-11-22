@@ -15,6 +15,8 @@ import {
   apiClient,
   type ComicDetailResponse,
   type ComicVersionDetail,
+  type PanelAssetDetail,
+  type PanelGenerationJobDetail,
 } from "@/lib/api";
 
 export default function DashboardPage() {
@@ -65,11 +67,17 @@ export default function DashboardPage() {
       StoryboardPanelDraftDto & {
         id?: string;
         status?: string;
+        assets?: PanelAssetDetail[];
+        generationJobs?: PanelGenerationJobDetail[];
       }
     >
   >([]);
   const [storyboardPrompt, setStoryboardPrompt] = useState<string | null>(null);
   const [storyboardJsonInput, setStoryboardJsonInput] = useState("");
+  const [imageProvider, setImageProvider] = useState<
+    "auto" | "gemini" | "openai" | "fallback"
+  >("auto");
+  const [isGeneratingImages, setIsGeneratingImages] = useState(false);
 
   // Discovery Inbox states (Sprint 4 - Content Intelligence)
   const [candidates, setCandidates] = useState<StoryResponseDto[]>([]);
@@ -126,6 +134,8 @@ export default function DashboardPage() {
           background: p.background ?? "",
           narration: p.narration ?? "",
           dialogue: Array.isArray(p.dialogue) ? p.dialogue : [],
+          assets: p.assets ?? [],
+          generationJobs: p.generationJobs ?? [],
           characters: (p.characters ?? []).map((pc) => ({
             characterId: pc.characterId,
             characterName: pc.character.name,
@@ -255,6 +265,106 @@ export default function DashboardPage() {
 
     return () => clearInterval(timer);
   }, [activeWorkflow, loadDashboardData, syncStoryboardEditor]);
+
+  // Poll comic details while generating panel images
+  useEffect(() => {
+    if (!selectedComicDetail || !isGeneratingImages) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const updated = await apiClient.getComicById(selectedComicDetail.id);
+        syncStoryboardEditor(updated, selectedVersionId);
+        const currentVer =
+          updated.versions?.find((v) => v.id === selectedVersionId) ??
+          updated.versions?.[0];
+        const stillGenerating = currentVer?.panels.some(
+          (p) => p.status === "GENERATING",
+        );
+        const allHaveAssets = currentVer?.panels.every(
+          (p) => (p.assets?.length ?? 0) > 0,
+        );
+        if (!stillGenerating && allHaveAssets) {
+          setIsGeneratingImages(false);
+        }
+      } catch {
+        // Ignore transient polling error
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [
+    selectedComicDetail,
+    selectedVersionId,
+    isGeneratingImages,
+    syncStoryboardEditor,
+  ]);
+
+  async function handleGenerateCharacterSheet(characterId: string) {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await apiClient.generateCharacterSheet(characterId, imageProvider);
+      setStatusMessage(
+        "Đã đẩy job tạo Character Reference Sheet vào hàng đợi! Bấm Làm mới sau vài giây để xem ảnh.",
+      );
+      setTimeout(() => void loadDashboardData(), 2500);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi tạo Character Sheet",
+      );
+    }
+  }
+
+  async function handleGenerateAllPanelImages() {
+    if (!selectedComicDetail || !selectedVersionId) return;
+    setIsGeneratingImages(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const res = await apiClient.generateVersionImages(
+        selectedComicDetail.id,
+        selectedVersionId,
+        imageProvider,
+      );
+      setStatusMessage(
+        `Đã đẩy ${res.queuedPanels} panel vào hàng đợi sinh ảnh (${imageProvider})...`,
+      );
+    } catch (error) {
+      setIsGeneratingImages(false);
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi sinh ảnh panels",
+      );
+    }
+  }
+
+  async function handleRegeneratePanel(panelId: string) {
+    setIsGeneratingImages(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await apiClient.regeneratePanel(panelId, { provider: imageProvider });
+      setStatusMessage("Đang vẽ lại riêng panel được chọn...");
+    } catch (error) {
+      setIsGeneratingImages(false);
+      setErrorMessage(
+        error instanceof Error ? error.message : "Lỗi khi vẽ lại panel",
+      );
+    }
+  }
+
+  async function handleSelectPanelAsset(panelId: string, assetId: string) {
+    if (!selectedComicDetail) return;
+    try {
+      await apiClient.selectPanelAsset(panelId, assetId);
+      const updated = await apiClient.getComicById(selectedComicDetail.id);
+      syncStoryboardEditor(updated, selectedVersionId);
+      setStatusMessage("Đã chọn ảnh hiển thị cho panel!");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Không thể chọn ảnh panel",
+      );
+    }
+  }
 
   async function handleSelectStory(id: string) {
     setSelectedStoryId(id);
@@ -1262,23 +1372,53 @@ export default function DashboardPage() {
                     </p>
                   ) : (
                     <div className="mt-3 space-y-2.5">
-                      {editCharacters.map((ch, idx) => (
-                        <div
-                          key={`${ch.name}-${idx}`}
-                          className="rounded-lg border border-zinc-200 bg-white p-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900"
-                        >
-                          <div className="font-semibold">{ch.name}</div>
-                          {ch.description && (
-                            <div className="mt-0.5 text-zinc-500">
-                              {ch.description}
+                      {editCharacters.map((ch, idx) => {
+                        const chAny = ch as CharacterDraftDto & {
+                          references?: Array<{ id: string; isPrimary: boolean }>;
+                        };
+                        const primaryRef = chAny.references?.[0];
+                        return (
+                          <div
+                            key={`${ch.name}-${idx}`}
+                            className="rounded-lg border border-zinc-200 bg-white p-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="font-semibold">{ch.name}</div>
+                              {ch.id && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleGenerateCharacterSheet(ch.id!)
+                                  }
+                                  className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                                >
+                                  Tạo Character Sheet
+                                </button>
+                              )}
                             </div>
-                          )}
-                          <div className="mt-1 font-mono text-[11px] text-zinc-400">
-                            Tóc: {ch.appearance?.hairStyle} • Màu:{" "}
-                            {ch.clothing?.colors}
+                            {ch.description && (
+                              <div className="mt-0.5 text-zinc-500">
+                                {ch.description}
+                              </div>
+                            )}
+                            <div className="mt-1 font-mono text-[11px] text-zinc-400">
+                              Tóc: {ch.appearance?.hairStyle} • Màu:{" "}
+                              {ch.clothing?.colors}
+                            </div>
+                            {primaryRef && (
+                              <div className="mt-2">
+                                <img
+                                  src={apiClient.getCharacterReferenceUrl(
+                                    primaryRef.id,
+                                  )}
+                                  alt={ch.name}
+                                  className="h-28 w-28 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700"
+                                />
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1475,6 +1615,30 @@ export default function DashboardPage() {
                 >
                   Copy Prompt (Google Pro)
                 </button>
+                <select
+                  value={imageProvider}
+                  onChange={(e) =>
+                    setImageProvider(
+                      e.target.value as "auto" | "gemini" | "openai" | "fallback",
+                    )
+                  }
+                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                >
+                  <option value="auto">Image: Auto</option>
+                  <option value="gemini">Imagen (Gemini)</option>
+                  <option value="openai">OpenAI Image</option>
+                  <option value="fallback">Doodle SVG (0đ)</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={handleGenerateAllPanelImages}
+                  disabled={isGeneratingImages || editablePanels.length === 0}
+                  className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-purple-500 disabled:opacity-50"
+                >
+                  {isGeneratingImages
+                    ? "Đang vẽ panels..."
+                    : "Sinh Ảnh Tất Cả Panels"}
+                </button>
               </div>
             </div>
 
@@ -1595,6 +1759,70 @@ export default function DashboardPage() {
                         className="mt-0.5 w-full rounded border border-zinc-300 bg-white p-2 text-xs dark:border-zinc-700 dark:bg-zinc-900"
                       />
                     </div>
+
+                    {/* Panel Image Preview & Regeneration (Sprint 5) */}
+                    {panel.id && (
+                      <div className="rounded-lg border border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-zinc-500">
+                            Artwork ({panel.assets?.length ?? 0} bản)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleRegeneratePanel(panel.id!)}
+                            className="rounded border border-purple-200 bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300"
+                          >
+                            Regenerate Panel
+                          </button>
+                        </div>
+                        {(() => {
+                          const selectedAsset =
+                            panel.assets?.find((a) => a.isSelected) ??
+                            panel.assets?.[0];
+                          if (!selectedAsset) {
+                            return (
+                              <div className="mt-2 flex h-32 items-center justify-center rounded border border-dashed border-zinc-200 text-[11px] text-zinc-400 dark:border-zinc-700">
+                                Chưa có ảnh. Bấm &quot;Sinh Ảnh&quot; hoặc &quot;Regenerate&quot;.
+                              </div>
+                            );
+                          }
+                          return (
+                            <div className="mt-2 space-y-1.5">
+                              <img
+                                src={apiClient.getAssetContentUrl(
+                                  selectedAsset.id,
+                                )}
+                                alt={`Panel #${pIdx + 1}`}
+                                className="w-full rounded border border-zinc-200 object-contain dark:border-zinc-700"
+                              />
+                              {panel.assets && panel.assets.length > 1 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {panel.assets.map((asset, aIdx) => (
+                                    <button
+                                      key={asset.id}
+                                      type="button"
+                                      onClick={() =>
+                                        void handleSelectPanelAsset(
+                                          panel.id!,
+                                          asset.id,
+                                        )
+                                      }
+                                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                                        asset.isSelected
+                                          ? "bg-purple-600 text-white"
+                                          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                                      }`}
+                                    >
+                                      v{panel.assets!.length - aIdx}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
 
                     <div>
                       <label className="block text-[11px] font-medium text-zinc-500">

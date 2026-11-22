@@ -10,6 +10,7 @@ import { StoriesModule } from "./modules/stories/stories.module.js";
 import { ComicsModule } from "./modules/comics/comics.module.js";
 import { WorkflowsModule } from "./modules/workflows/workflows.module.js";
 import { DiscoveryModule } from "./modules/discovery/discovery.module.js";
+import { ImagesModule } from "./modules/images/images.module.js";
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { DiscoveryModule } from "./modules/discovery/discovery.module.js";
     }),
     PrismaModule,
     AiModule,
+    ImagesModule,
     QueueModule,
     HealthModule,
     StoriesModule,

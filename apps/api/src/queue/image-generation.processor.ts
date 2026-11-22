@@ -1,0 +1,278 @@
+import { Logger } from "@nestjs/common";
+import { Processor, WorkerHost } from "@nestjs/bullmq";
+import { Job } from "bullmq";
+import { randomUUID } from "node:crypto";
+import { PrismaService } from "../database/prisma.service.js";
+import { ImageGenerationService } from "../modules/images/image-generation.service.js";
+import { PromptBuilderService } from "../modules/images/prompt-builder.service.js";
+import { StorageService } from "../modules/images/storage.service.js";
+import type { ImageJobPayload } from "./image-queue.service.js";
+
+@Processor("image-generation")
+export class ImageGenerationProcessor extends WorkerHost {
+  private readonly logger = new Logger(ImageGenerationProcessor.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly imageService: ImageGenerationService,
+    private readonly promptBuilder: PromptBuilderService,
+    private readonly storage: StorageService,
+  ) {
+    super();
+  }
+
+  async process(job: Job<ImageJobPayload>): Promise<unknown> {
+    if (job.data.type === "character-sheet") {
+      return this.processCharacterSheet(
+        job.data.characterId,
+        job.data.provider ?? "auto",
+      );
+    }
+
+    return this.processPanelImage(
+      job.data.panelId,
+      job.data.workflowRunId,
+      job.data.promptOverride,
+      job.data.provider ?? "auto",
+    );
+  }
+
+  private async processCharacterSheet(
+    characterId: string,
+    provider: "auto" | "gemini" | "openai" | "fallback",
+  ) {
+    const character = await this.prisma.character.findUnique({
+      where: { id: characterId },
+      include: {
+        artStyle: true,
+        references: true,
+      },
+    });
+
+    if (!character) {
+      throw new Error(`Character "${characterId}" not found`);
+    }
+
+    const { prompt, negativePrompt } =
+      this.promptBuilder.buildCharacterSheetPrompt({
+        character: {
+          name: character.name,
+          description: character.description,
+          appearance: (character.appearance as Record<string, unknown>) ?? {},
+          clothing: (character.clothing as Record<string, unknown>) ?? {},
+          personality: (character.personality as Record<string, unknown>) ?? {},
+        },
+        artStyle: character.artStyle,
+      });
+
+    const generated = await this.imageService.generate(
+      {
+        prompt,
+        negativePrompt,
+        width: 768,
+        height: 768,
+        title: `Character: ${character.name}`,
+        subtitle: "Character Reference Sheet",
+      },
+      provider,
+    );
+
+    const relativeKey = `characters/${character.id}/sheet-${randomUUID()}.png`;
+    const stored = await this.storage.saveImageBuffer(
+      relativeKey,
+      generated.buffer,
+      generated.mimeType,
+    );
+
+    const isFirst = character.references.length === 0;
+    const ref = await this.prisma.characterReference.create({
+      data: {
+        characterId: character.id,
+        storageKey: stored.storageKey,
+        referenceType: "CHARACTER_SHEET",
+        isPrimary: isFirst,
+        metadata: {
+          provider: generated.provider,
+          modelName: generated.modelName,
+          prompt,
+          width: stored.width,
+          height: stored.height,
+          checksum: stored.checksum,
+        },
+      },
+    });
+
+    this.logger.log(
+      `Generated CharacterReference ${ref.id} for character "${character.name}"`,
+    );
+    return { characterReferenceId: ref.id, storageKey: stored.storageKey };
+  }
+
+  private async processPanelImage(
+    panelId: string,
+    workflowRunId?: string,
+    promptOverride?: string,
+    provider: "auto" | "gemini" | "openai" | "fallback" = "auto",
+  ) {
+    const panel = await this.prisma.panel.findUnique({
+      where: { id: panelId },
+      include: {
+        comicVersion: {
+          include: {
+            comic: {
+              include: {
+                artStyle: true,
+              },
+            },
+          },
+        },
+        characters: {
+          include: {
+            character: true,
+          },
+        },
+        generationJobs: true,
+      },
+    });
+
+    if (!panel) {
+      throw new Error(`Panel "${panelId}" not found`);
+    }
+
+    const artStyle = panel.comicVersion.comic.artStyle;
+    const built = this.promptBuilder.buildPanelPrompt({
+      artStyle,
+      panel,
+      characters: panel.characters.map((pc) => ({
+        name: pc.character.name,
+        appearance: (pc.character.appearance as Record<string, unknown>) ?? {},
+        clothing: (pc.character.clothing as Record<string, unknown>) ?? {},
+        action: pc.action,
+        expression: pc.expression,
+      })),
+    });
+
+    const finalPrompt = promptOverride?.trim() || built.prompt;
+    const attemptNumber = panel.generationJobs.length + 1;
+
+    const genJob = await this.prisma.generationJob.create({
+      data: {
+        workflowRunId: workflowRunId ?? null,
+        panelId: panel.id,
+        provider: provider === "auto" ? "auto" : provider,
+        modelName: "pending",
+        prompt: finalPrompt,
+        input: {
+          negativePrompt: built.negativePrompt,
+          isRegeneration: attemptNumber > 1,
+        },
+        status: "ACTIVE",
+        attemptNumber,
+      },
+    });
+
+    await this.prisma.panel.update({
+      where: { id: panel.id },
+      data: {
+        status: "GENERATING",
+        imagePrompt: finalPrompt,
+      },
+    });
+
+    try {
+      const generated = await this.imageService.generate(
+        {
+          prompt: finalPrompt,
+          negativePrompt: built.negativePrompt,
+          width: 768,
+          height: 768,
+          title: `Panel #${panel.panelNumber} (${panel.cameraAngle ?? "SHOT"})`,
+          subtitle: panel.sceneDescription?.slice(0, 55) ?? "",
+        },
+        provider,
+      );
+
+      const relativeKey = `panels/${panel.comicVersion.comicId}/v${panel.comicVersion.versionNumber}/panel-${panel.panelNumber}-${randomUUID()}.png`;
+      const stored = await this.storage.saveImageBuffer(
+        relativeKey,
+        generated.buffer,
+        generated.mimeType,
+      );
+
+      const asset = await this.prisma.$transaction(async (tx) => {
+        await tx.asset.updateMany({
+          where: { panelId: panel.id, type: "PANEL_IMAGE" },
+          data: { isSelected: false },
+        });
+
+        const createdAsset = await tx.asset.create({
+          data: {
+            panelId: panel.id,
+            type: "PANEL_IMAGE",
+            storageKey: stored.storageKey,
+            mimeType: stored.mimeType,
+            width: stored.width,
+            height: stored.height,
+            fileSize: stored.fileSize,
+            checksum: stored.checksum,
+            isSelected: true,
+            metadata: {
+              provider: generated.provider,
+              modelName: generated.modelName,
+              attemptNumber,
+              isRegeneration: attemptNumber > 1,
+            },
+          },
+        });
+
+        await tx.generationJob.update({
+          where: { id: genJob.id },
+          data: {
+            provider: generated.provider,
+            modelName: generated.modelName,
+            outputAssetId: createdAsset.id,
+            status: "COMPLETED",
+            estimatedCost: generated.estimatedCost,
+            actualCost: generated.actualCost,
+            providerRequestId: generated.providerRequestId,
+            completedAt: new Date(),
+          },
+        });
+
+        await tx.panel.update({
+          where: { id: panel.id },
+          data: {
+            status: "GENERATED",
+          },
+        });
+
+        return createdAsset;
+      });
+
+      this.logger.log(
+        `Generated image asset ${asset.id} for panel #${panel.panelNumber} (attempt=${attemptNumber}, provider=${generated.provider})`,
+      );
+      return { panelId: panel.id, assetId: asset.id, jobId: genJob.id };
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Image generation failed";
+      await this.prisma.$transaction([
+        this.prisma.generationJob.update({
+          where: { id: genJob.id },
+          data: {
+            status: "FAILED",
+            errorMessage,
+            completedAt: new Date(),
+          },
+        }),
+        this.prisma.panel.update({
+          where: { id: panel.id },
+          data: {
+            status: "FAILED",
+          },
+        }),
+      ]);
+      throw error;
+    }
+  }
+}

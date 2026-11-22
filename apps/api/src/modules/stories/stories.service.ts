@@ -65,6 +65,11 @@ export class StoriesService {
       include: {
         characters: {
           orderBy: { createdAt: "asc" },
+          include: {
+            references: {
+              orderBy: { createdAt: "desc" },
+            },
+          },
         },
         comics: {
           orderBy: { createdAt: "desc" },
