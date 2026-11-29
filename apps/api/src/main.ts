@@ -47,7 +47,8 @@ async function bootstrap() {
     .addTag("Comics", "Tạo Comic, Storyboard & Duyệt phiên bản (Công đoạn 3)")
     .addTag("Images & Assets", "Vẽ ảnh nhân vật/panel & Render PNG 1080x1350 (Công đoạn 4 & 5)")
     .addTag("Workflows", "Theo dõi tiến độ job nền BullMQ")
-    .addTag("Health", "Kiểm tra trạng thái hệ thống & kết nối DB")
+    .addTag("Health", "Kiểm tra trạng thái hệ thống & kết nối DB/Redis/Storage")
+    .addTag("Maintenance", "Giám sát BullMQ queues, thống kê storage & xem cấu hình an toàn")
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup("api/docs", app, document, {
