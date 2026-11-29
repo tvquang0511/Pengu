@@ -229,6 +229,12 @@ export function CollectorInbox({
           return next;
         });
         await onActionDone("Đã xóa vĩnh viễn câu chuyện.");
+      } catch (err) {
+        await onActionDone(
+          err instanceof Error
+            ? err.message
+            : "Không thể xóa câu chuyện này.",
+        );
       } finally {
         setBusyId(null);
       }
@@ -311,8 +317,12 @@ export function CollectorInbox({
         autoAdapt: action === "APPROVE",
       });
       setCheckedIds(new Set());
+      const skippedNote =
+        action === "DELETE" && res.skippedLinkedCount
+          ? ` (giữ lại ${res.skippedLinkedCount} bài vì đã có Comic liên kết)`
+          : "";
       await onActionDone(
-        `Đã thực hiện ${action} cho ${res.processedCount} câu chuyện.`,
+        `Đã thực hiện ${action} cho ${res.processedCount} câu chuyện${skippedNote}.`,
       );
     } finally {
       setBulkBusy(false);

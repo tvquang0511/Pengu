@@ -378,13 +378,14 @@ export const apiClient = {
     action: "APPROVE" | "REJECT" | "DELETE" | "RESCORE";
     autoAdapt?: boolean;
   }) =>
-    request<{ action: string; processedCount: number }>(
-      "/discovery/candidates/bulk",
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      },
-    ),
+    request<{
+      action: string;
+      processedCount: number;
+      skippedLinkedCount?: number;
+    }>("/discovery/candidates/bulk", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   getCollectorSettings: () =>
     request<CollectorSettingsDto>("/discovery/settings"),

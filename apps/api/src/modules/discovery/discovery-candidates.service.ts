@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -216,15 +217,18 @@ export class DiscoveryCandidatesService {
   async deleteCandidate(storyId: string) {
     const story = await this.prisma.story.findUnique({
       where: { id: storyId },
+      include: { comics: { select: { id: true } } },
     });
     if (!story) {
       throw new NotFoundException(`Story "${storyId}" not found`);
     }
+    if (story.comics.length > 0) {
+      throw new ConflictException(
+        "Không thể xóa vĩnh viễn vì câu chuyện này đã có Comic liên kết.",
+      );
+    }
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.comic.deleteMany({ where: { storyId } });
-      await tx.story.delete({ where: { id: storyId } });
-    });
+    await this.prisma.story.delete({ where: { id: storyId } });
     return { deletedId: storyId };
   }
 
@@ -293,14 +297,31 @@ export class DiscoveryCandidatesService {
     let processedCount = 0;
 
     if (action === "DELETE") {
-      const deletedCount = await this.prisma.$transaction(async (tx) => {
-        await tx.comic.deleteMany({ where: { storyId: { in: ids } } });
-        const deleted = await tx.story.deleteMany({
-          where: { id: { in: ids } },
-        });
-        return deleted.count;
+      const stories = await this.prisma.story.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          comics: { select: { id: true } },
+        },
       });
-      return { action, processedCount: deletedCount };
+
+      const deletableIds = stories
+        .filter((s) => s.comics.length === 0)
+        .map((s) => s.id);
+      const skippedLinkedCount = stories.length - deletableIds.length;
+
+      const deleted =
+        deletableIds.length > 0
+          ? await this.prisma.story.deleteMany({
+              where: { id: { in: deletableIds } },
+            })
+          : { count: 0 };
+
+      return {
+        action,
+        processedCount: deleted.count,
+        skippedLinkedCount,
+      };
     }
 
     for (const id of ids) {
