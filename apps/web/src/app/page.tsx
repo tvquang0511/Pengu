@@ -11,6 +11,7 @@ import type {
   StoryboardPanelDraftDto,
   WorkflowResponseDto,
 } from "@storycanvas/contracts";
+import Link from "next/link";
 import {
   apiClient,
   type ComicDetailResponse,
@@ -1027,6 +1028,18 @@ export default function DashboardPage() {
                 Làm mới
               </button>
             </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 px-4 py-3 text-xs dark:border-indigo-900/50 dark:bg-indigo-950/20">
+            <span className="text-zinc-700 dark:text-zinc-300">
+              Muốn quản lý kho nguồn Tâm sự, quét hàng loạt và đọc trọn bài bóc bằng Readability gọn gàng hơn?
+            </span>
+            <Link
+              href="/collector"
+              className="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700"
+            >
+              Mở trang Content Collector →
+            </Link>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

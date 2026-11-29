@@ -6,6 +6,7 @@ import type {
   CreateComicResponseDto,
   CreateStoryDto,
   DialogueLineDto,
+  DiscoverySourceResponseDto,
   StoryResponseDto,
   UpdateStoryAdaptationDto,
   UpdateStoryboardPanelsDto,
@@ -199,6 +200,72 @@ export const apiClient = {
 
   getWorkflow: (id: string) =>
     request<WorkflowResponseDto>(`/workflows/${id}`),
+
+  // Discovery Sources (Stage 1 - Managed Content Sources)
+  getDiscoverySources: () =>
+    request<DiscoverySourceResponseDto[]>("/discovery/sources"),
+
+  createDiscoverySource: (payload: {
+    name: string;
+    type: "RSS" | "URLS";
+    config: Record<string, unknown>;
+    category?: string;
+    language?: string;
+    autoScore?: boolean;
+    fetchFullArticle?: boolean;
+  }) =>
+    request<DiscoverySourceResponseDto>("/discovery/sources", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateDiscoverySource: (
+    id: string,
+    payload: Partial<{
+      name: string;
+      isEnabled: boolean;
+      autoScore: boolean;
+      fetchFullArticle: boolean;
+    }>,
+  ) =>
+    request<DiscoverySourceResponseDto>(`/discovery/sources/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteDiscoverySource: (id: string) =>
+    request<{ deletedId: string }>(`/discovery/sources/${id}`, {
+      method: "DELETE",
+    }),
+
+  runDiscoverySource: (id: string) =>
+    request<{
+      sourceId: string;
+      sourceName: string;
+      collectedCount: number;
+      skippedDuplicates: number;
+      filteredOutCount: number;
+    }>(`/discovery/sources/${id}/run`, {
+      method: "POST",
+    }),
+
+  runAllDiscoverySources: () =>
+    request<{
+      sourcesRun: number;
+      totalCollected: number;
+      totalSkippedDuplicates: number;
+      summaries: Array<{
+        sourceId: string;
+        sourceName: string;
+        status: "OK" | "FAILED";
+        collectedCount: number;
+        skippedDuplicates: number;
+        filteredOutCount: number;
+        error?: string;
+      }>;
+    }>("/discovery/sources/run-all", {
+      method: "POST",
+    }),
 
   // Discovery (Content Intelligence - Sprint 4)
   getDiscoveryCandidates: (params?: {
