@@ -5,7 +5,7 @@ import {
   deduplicateItems,
   type CollectedItem,
   type PreFilterOptions,
-} from "@storycanvas/content-collector";
+} from "./engine/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { StoryScoringQueueService } from "../../queue/story-scoring-queue.service.js";
 

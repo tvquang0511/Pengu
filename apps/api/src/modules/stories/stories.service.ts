@@ -8,7 +8,7 @@ import {
 import {
   UpdateStoryAdaptationSchema,
   type UpdateStoryAdaptationDto,
-} from "@storycanvas/contracts";
+} from "../../schemas/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.service.js";
 import { AiService } from "../ai/ai.service.js";

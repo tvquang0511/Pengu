@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { StoryResponseDto } from "@storycanvas/contracts";
+import type { StoryResponseDto } from "@/types/api";
 import { CollectorInbox } from "@/components/discovery/CollectorInbox";
 import { QuickCollectBar } from "@/components/discovery/QuickCollectBar";
 import { SourcesManager } from "@/components/discovery/SourcesManager";

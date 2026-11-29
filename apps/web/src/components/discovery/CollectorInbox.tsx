@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { StoryResponseDto } from "@storycanvas/contracts";
+import type { StoryResponseDto } from "@/types/api";
 import { apiClient } from "@/lib/api";
 
 interface CollectorInboxProps {

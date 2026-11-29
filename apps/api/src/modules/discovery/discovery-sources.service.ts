@@ -4,11 +4,11 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
-import { CollectorRegistry } from "@storycanvas/content-collector";
+import { CollectorRegistry } from "./engine/index.js";
 import {
   CreateDiscoverySourceSchema,
   UpdateDiscoverySourceSchema,
-} from "@storycanvas/contracts";
+} from "../../schemas/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { DiscoveryIngestService } from "./discovery-ingest.service.js";
 

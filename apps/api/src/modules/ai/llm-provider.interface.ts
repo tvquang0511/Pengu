@@ -3,7 +3,7 @@ import type {
   StoryAdaptationResult,
   StoryScoreResultDto,
   StoryboardResultDto,
-} from "@storycanvas/contracts";
+} from "../../schemas/index.js";
 
 export type LlmProviderName = "gemini" | "openai" | "fallback";
 

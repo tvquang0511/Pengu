@@ -10,7 +10,7 @@ import type {
   StoryResponseDto,
   StoryboardPanelDraftDto,
   WorkflowResponseDto,
-} from "@storycanvas/contracts";
+} from "@/types/api";
 import Link from "next/link";
 import {
   apiClient,

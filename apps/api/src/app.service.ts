@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ComicStatus } from '@storycanvas/contracts';
+import { ComicStatus } from "./schemas/index.js";
 
 @Injectable()
 export class AppService {

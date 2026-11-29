@@ -3,7 +3,7 @@ import {
   StoryAdaptationResultSchema,
   StoryScoreResultSchema,
   StoryboardResultSchema,
-} from "@storycanvas/contracts";
+} from "../../../schemas/index.js";
 import type {
   LlmAdaptationOutput,
   LlmProvider,

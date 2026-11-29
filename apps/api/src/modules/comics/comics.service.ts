@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
-import { UpdateStoryboardPanelsSchema } from "@storycanvas/contracts";
+import { UpdateStoryboardPanelsSchema } from "../../schemas/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { ComicQueueService } from "../../queue/comic-queue.service.js";
 import { AiService } from "../ai/ai.service.js";

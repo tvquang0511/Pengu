@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { DiscoverySourceResponseDto } from "@storycanvas/contracts";
+import type { DiscoverySourceResponseDto } from "@/types/api";
 import { apiClient } from "@/lib/api";
 
 interface SourcesManagerProps {

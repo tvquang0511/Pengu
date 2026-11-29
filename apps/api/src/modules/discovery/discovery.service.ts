@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { CollectorRegistry } from "@storycanvas/content-collector";
+import { CollectorRegistry } from "./engine/index.js";
 import {
   CollectFromRssSchema,
   CollectFromUrlsSchema,
-} from "@storycanvas/contracts";
+} from "../../schemas/index.js";
 import { DiscoveryCandidatesService } from "./discovery-candidates.service.js";
 import { DiscoveryIngestService } from "./discovery-ingest.service.js";
 

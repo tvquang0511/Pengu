@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { CandidateDecisionSchema } from "@storycanvas/contracts";
+import { CandidateDecisionSchema } from "../../schemas/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.service.js";
 import { StoryScoringQueueService } from "../../queue/story-scoring-queue.service.js";
