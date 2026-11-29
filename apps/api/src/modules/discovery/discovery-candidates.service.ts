@@ -221,7 +221,10 @@ export class DiscoveryCandidatesService {
       throw new NotFoundException(`Story "${storyId}" not found`);
     }
 
-    await this.prisma.story.delete({ where: { id: storyId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.comic.deleteMany({ where: { storyId } });
+      await tx.story.delete({ where: { id: storyId } });
+    });
     return { deletedId: storyId };
   }
 
@@ -290,10 +293,14 @@ export class DiscoveryCandidatesService {
     let processedCount = 0;
 
     if (action === "DELETE") {
-      const deleted = await this.prisma.story.deleteMany({
-        where: { id: { in: ids } },
+      const deletedCount = await this.prisma.$transaction(async (tx) => {
+        await tx.comic.deleteMany({ where: { storyId: { in: ids } } });
+        const deleted = await tx.story.deleteMany({
+          where: { id: { in: ids } },
+        });
+        return deleted.count;
       });
-      return { action, processedCount: deleted.count };
+      return { action, processedCount: deletedCount };
     }
 
     for (const id of ids) {

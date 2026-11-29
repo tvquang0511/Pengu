@@ -26,6 +26,12 @@ function mapPrismaError(error: unknown): {
         errorCode: "DB_UNIQUE_CONFLICT",
         message: "Dữ liệu bị trùng khóa duy nhất trong cơ sở dữ liệu.",
       };
+    case "P2003":
+      return {
+        status: HttpStatus.CONFLICT,
+        errorCode: "DB_FOREIGN_KEY_CONFLICT",
+        message: "Không thể xóa hoặc sửa bản ghi vì đang được dữ liệu khác tham chiếu.",
+      };
     case "P2025":
       return {
         status: HttpStatus.NOT_FOUND,
