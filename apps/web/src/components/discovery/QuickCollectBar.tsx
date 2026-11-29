@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 
 interface QuickCollectBarProps {
-  onCollected: (message: string) => void | Promise<void>;
+  onCollected: () => void | Promise<void>;
 }
 
 export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
+  const toast = useToast();
   const [mode, setMode] = useState<"rss" | "url" | "manual">("rss");
   const [rssUrl, setRssUrl] = useState("https://vnexpress.net/rss/tam-su.rss");
   const [singleUrl, setSingleUrl] = useState("");
@@ -15,12 +17,10 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
   const [manualText, setManualText] = useState("");
   const [manualSource, setManualSource] = useState("Nhập thủ công");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    setError(null);
     try {
       if (mode === "rss") {
         if (!rssUrl.trim()) return;
@@ -29,9 +29,18 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
           limit: 5,
           autoScore: true,
         });
-        await onCollected(
-          `Test RSS xong: thêm ${res.collectedCount} bài mới, bỏ qua ${res.skippedDuplicates} bài trùng.`,
-        );
+        if (res.collectedCount > 0) {
+          toast.success(
+            `Thu thập RSS thành công: +${res.collectedCount} bài mới`,
+            `Bỏ qua ${res.skippedDuplicates} bài trùng`,
+          );
+        } else {
+          toast.info(
+            "Không có bài mới từ RSS này",
+            `Bỏ qua ${res.skippedDuplicates} bài đã tồn tại`,
+          );
+        }
+        await onCollected();
       } else if (mode === "url") {
         const urls = singleUrl
           .split(/[\n,]+/)
@@ -44,9 +53,18 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
           autoScore: true,
         });
         setSingleUrl("");
-        await onCollected(
-          `Test URL xong: thêm ${res.collectedCount} bài mới, bỏ qua ${res.skippedDuplicates} bài trùng.`,
-        );
+        if (res.collectedCount > 0) {
+          toast.success(
+            `Đã bóc bài thành công: +${res.collectedCount} bài mới`,
+            `Bỏ qua ${res.skippedDuplicates} bài trùng`,
+          );
+        } else {
+          toast.warning(
+            "Không thêm được bài mới",
+            `Bỏ qua ${res.skippedDuplicates} bài trùng`,
+          );
+        }
+        await onCollected();
       } else {
         if (!manualTitle.trim() || !manualText.trim()) return;
         await apiClient.createManualCandidate({
@@ -58,12 +76,14 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
         });
         setManualTitle("");
         setManualText("");
-        await onCollected(
-          "Đã lưu câu chuyện nhập tay vào Discovery Inbox và đẩy sang AI chấm điểm.",
+        toast.success(
+          "Đã lưu câu chuyện nhập tay",
+          "Bài viết đã được đẩy sang hàng đợi AI chấm điểm",
         );
+        await onCollected();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Thu thập thất bại");
+      toast.fromError(err, "Thu thập thất bại");
     } finally {
       setSubmitting(false);
     }
@@ -193,10 +213,6 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
           </div>
         )}
       </form>
-
-      {error && (
-        <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>
-      )}
     </div>
   );
 }

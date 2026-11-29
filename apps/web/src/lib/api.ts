@@ -19,6 +19,28 @@ import type {
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
 
+export class ApiError extends Error {
+  readonly statusCode: number;
+  readonly errorCode?: string;
+  readonly requestId?: string;
+  readonly details?: unknown;
+
+  constructor(params: {
+    statusCode: number;
+    message: string;
+    errorCode?: string;
+    requestId?: string;
+    details?: unknown;
+  }) {
+    super(params.message);
+    this.name = "ApiError";
+    this.statusCode = params.statusCode;
+    this.errorCode = params.errorCode;
+    this.requestId = params.requestId;
+    this.details = params.details;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
@@ -30,10 +52,32 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    const errorBody = await response.text().catch(() => "");
-    throw new Error(
-      `API Error (${response.status}): ${errorBody || response.statusText}`,
-    );
+    const rawText = await response.text().catch(() => "");
+    let parsed: Record<string, unknown> | null = null;
+    try {
+      parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+    } catch {
+      parsed = null;
+    }
+
+    const rawMessage = parsed?.message;
+    const message = Array.isArray(rawMessage)
+      ? rawMessage.join(", ")
+      : typeof rawMessage === "string" && rawMessage.trim().length > 0
+        ? rawMessage
+        : rawText || response.statusText || "Yêu cầu thất bại";
+
+    throw new ApiError({
+      statusCode: response.status,
+      message,
+      errorCode:
+        typeof parsed?.errorCode === "string" ? parsed.errorCode : undefined,
+      requestId:
+        typeof parsed?.requestId === "string"
+          ? parsed.requestId
+          : (response.headers.get("x-request-id") ?? undefined),
+      details: parsed?.details ?? parsed?.issues,
+    });
   }
 
   return response.json() as Promise<T>;

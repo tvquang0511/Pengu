@@ -7,32 +7,27 @@ import { CollectorSettingsPanel } from "@/components/discovery/CollectorSettings
 import { QueueHealthBar } from "@/components/discovery/QueueHealthBar";
 import { QuickCollectBar } from "@/components/discovery/QuickCollectBar";
 import { SourcesManager } from "@/components/discovery/SourcesManager";
+import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 
 export default function CollectorPage() {
+  const toast = useToast();
   const [candidates, setCandidates] = useState<StoryResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
-  const [banner, setBanner] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const loadCandidates = useCallback(async () => {
     try {
-      setError(null);
       const data = await apiClient.getDiscoveryCandidates({
         decision: "ALL",
         minScore: 0,
       });
       setCandidates(data);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Không thể tải danh sách bài đã thu thập",
-      );
+      toast.fromError(err, "Không thể tải danh sách bài đã thu thập");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void loadCandidates();
@@ -75,8 +70,7 @@ export default function CollectorPage() {
     };
   }, [candidates]);
 
-  const handleCollected = async (message: string) => {
-    setBanner(message);
+  const handleCollected = async () => {
     await loadCandidates();
   };
 
@@ -122,25 +116,6 @@ export default function CollectorPage() {
         </div>
       </div>
 
-      {banner && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-          <span>{banner}</span>
-          <button
-            type="button"
-            onClick={() => setBanner(null)}
-            className="text-emerald-600 hover:underline"
-          >
-            Đóng
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </div>
-      )}
-
       {/* 0. Mini System Health & Queue Status */}
       <QueueHealthBar onRetried={loadCandidates} />
 
@@ -148,12 +123,12 @@ export default function CollectorPage() {
       <SourcesManager onCollected={handleCollected} />
 
       {/* 2. Pre-Filter & Keyword Settings */}
-      <CollectorSettingsPanel onSaved={(msg) => setBanner(msg)} />
+      <CollectorSettingsPanel />
 
       {/* 3. Quick Ad-hoc Test & Manual Story Bar */}
       <QuickCollectBar onCollected={handleCollected} />
 
-      {/* 3. Master-Detail Inbox & Full Text Reader */}
+      {/* 4. Master-Detail Inbox & Full Text Reader */}
       <CollectorInbox
         candidates={candidates}
         loading={loading}

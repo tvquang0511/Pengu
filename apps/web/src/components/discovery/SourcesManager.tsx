@@ -1,20 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 import type { DiscoverySourceResponseDto } from "@/types/api";
 import { apiClient } from "@/lib/api";
 
 interface SourcesManagerProps {
-  onCollected?: (summaryMessage: string) => void | Promise<void>;
+  onCollected?: () => void | Promise<void>;
 }
 
 export function SourcesManager({ onCollected }: SourcesManagerProps) {
+  const toast = useToast();
   const [sources, setSources] = useState<DiscoverySourceResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [runningAll, setRunningAll] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Add new source form
   const [newName, setNewName] = useState("");
@@ -34,15 +34,14 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
 
   const loadSources = useCallback(async () => {
     try {
-      setError(null);
       const data = await apiClient.getDiscoverySources();
       setSources(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể tải danh sách nguồn");
+      toast.fromError(err, "Không thể tải danh sách nguồn");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void loadSources();
@@ -64,7 +63,6 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
 
   const handleSaveEdit = async (source: DiscoverySourceResponseDto) => {
     setSavingEdit(true);
-    setError(null);
     try {
       const updated = await apiClient.updateDiscoverySource(source.id, {
         name: editName.trim() || source.name,
@@ -81,9 +79,9 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
         prev.map((item) => (item.id === source.id ? updated : item)),
       );
       setEditingId(null);
-      setNotice(`Đã cập nhật nguồn "${updated.name}".`);
+      toast.success(`Đã cập nhật nguồn "${updated.name}"`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lỗi lưu cấu hình nguồn");
+      toast.fromError(err, "Lỗi lưu cấu hình nguồn");
     } finally {
       setSavingEdit(false);
     }
@@ -91,30 +89,36 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
 
   const handleToggleEnabled = async (source: DiscoverySourceResponseDto) => {
     try {
-      setError(null);
       const updated = await apiClient.updateDiscoverySource(source.id, {
         isEnabled: !source.isEnabled,
       });
       setSources((prev) =>
         prev.map((item) => (item.id === source.id ? updated : item)),
       );
+      toast.info(
+        updated.isEnabled
+          ? `Đã bật nguồn "${updated.name}"`
+          : `Đã tắt nguồn "${updated.name}"`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lỗi cập nhật nguồn");
+      toast.fromError(err, "Lỗi cập nhật nguồn");
     }
   };
 
   const handleRunSource = async (source: DiscoverySourceResponseDto) => {
     setRunningId(source.id);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiClient.runDiscoverySource(source.id);
-      const msg = `Quét "${source.name}": thêm ${res.collectedCount} bài mới, bỏ qua ${res.skippedDuplicates} trùng, lọc ${res.filteredOutCount} bài rác.`;
-      setNotice(msg);
+      const desc = `Bỏ qua ${res.skippedDuplicates} trùng • Lọc ${res.filteredOutCount} bài rác`;
+      if (res.collectedCount > 0) {
+        toast.success(`Quét "${source.name}": +${res.collectedCount} bài mới`, desc);
+      } else {
+        toast.info(`Quét "${source.name}": không có bài mới`, desc);
+      }
       await loadSources();
-      await onCollected?.(msg);
+      await onCollected?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Quét nguồn thất bại");
+      toast.fromError(err, `Quét nguồn "${source.name}" thất bại`);
     } finally {
       setRunningId(null);
     }
@@ -122,16 +126,29 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
 
   const handleRunAll = async () => {
     setRunningAll(true);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiClient.runAllDiscoverySources();
-      const msg = `Đã quét ${res.sourcesRun} nguồn: thêm ${res.totalCollected} bài tâm sự mới (${res.totalSkippedDuplicates} bài trùng).`;
-      setNotice(msg);
+      const failedCount = res.summaries.filter((s) => s.status === "FAILED").length;
+      if (failedCount > 0) {
+        toast.warning(
+          `Đã quét ${res.sourcesRun} nguồn: +${res.totalCollected} bài mới (${failedCount} nguồn lỗi)`,
+          `Bỏ qua ${res.totalSkippedDuplicates} bài trùng`,
+        );
+      } else if (res.totalCollected > 0) {
+        toast.success(
+          `Đã quét ${res.sourcesRun} nguồn: +${res.totalCollected} bài mới`,
+          `Bỏ qua ${res.totalSkippedDuplicates} bài trùng`,
+        );
+      } else {
+        toast.info(
+          `Đã quét ${res.sourcesRun} nguồn: không có bài mới`,
+          `Bỏ qua ${res.totalSkippedDuplicates} bài trùng`,
+        );
+      }
       await loadSources();
-      await onCollected?.(msg);
+      await onCollected?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Quét tất cả nguồn thất bại");
+      toast.fromError(err, "Quét tất cả nguồn thất bại");
     } finally {
       setRunningAll(false);
     }
@@ -141,10 +158,10 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
     e.preventDefault();
     if (!newName.trim() || !newFeedUrl.trim()) return;
     setCreating(true);
-    setError(null);
     try {
+      const name = newName.trim();
       await apiClient.createDiscoverySource({
-        name: newName.trim(),
+        name,
         type: "RSS",
         category: newCategory,
         fetchFullArticle: true,
@@ -156,10 +173,10 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
       });
       setNewName("");
       setNewFeedUrl("");
-      setNotice(`Đã thêm nguồn "${newName.trim()}".`);
+      toast.success(`Đã thêm nguồn "${name}"`);
       await loadSources();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể thêm nguồn mới");
+      toast.fromError(err, "Không thể thêm nguồn mới");
     } finally {
       setCreating(false);
     }
@@ -168,11 +185,11 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
   const handleDeleteSource = async (source: DiscoverySourceResponseDto) => {
     if (!window.confirm(`Xóa nguồn "${source.name}"?`)) return;
     try {
-      setError(null);
       await apiClient.deleteDiscoverySource(source.id);
       setSources((prev) => prev.filter((s) => s.id !== source.id));
+      toast.success(`Đã xóa nguồn "${source.name}"`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể xóa nguồn");
+      toast.fromError(err, "Không thể xóa nguồn");
     }
   };
 
@@ -196,17 +213,6 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
           {runningAll ? "Đang quét tất cả..." : "Quét tất cả nguồn đang bật"}
         </button>
       </div>
-
-      {error && (
-        <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-          {notice}
-        </div>
-      )}
 
       {loading ? (
         <p className="mt-3 text-xs text-zinc-500">Đang tải danh sách nguồn...</p>

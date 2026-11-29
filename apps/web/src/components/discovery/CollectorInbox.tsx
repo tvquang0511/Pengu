@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 import type { StoryResponseDto } from "@/types/api";
 import { CandidateDetailPane } from "./CandidateDetailPane";
@@ -17,7 +18,7 @@ interface CollectorInboxProps {
   candidates: StoryResponseDto[];
   loading: boolean;
   onRefresh: () => void | Promise<void>;
-  onActionDone: (message: string) => void | Promise<void>;
+  onActionDone: () => void | Promise<void>;
 }
 
 const PAGE_SIZE = 20;
@@ -28,6 +29,7 @@ export function CollectorInbox({
   onRefresh,
   onActionDone,
 }: CollectorInboxProps) {
+  const toast = useToast();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -186,12 +188,15 @@ export function CollectorInbox({
       setBusyId(storyId);
       try {
         await apiClient.scoreCandidate(storyId);
-        await onActionDone("Đã đẩy bài vào hàng đợi AI chấm điểm.");
+        toast.info("Đã đẩy bài vào hàng đợi AI chấm điểm");
+        await onActionDone();
+      } catch (err) {
+        toast.fromError(err, "Không thể đẩy chấm điểm AI");
       } finally {
         setBusyId(null);
       }
     },
-    [onActionDone],
+    [onActionDone, toast],
   );
 
   const handleDecision = useCallback(
@@ -203,16 +208,22 @@ export function CollectorInbox({
       setBusyId(storyId);
       try {
         await apiClient.decideCandidate(storyId, { decision, autoAdapt });
-        await onActionDone(
-          decision === "APPROVED"
-            ? "Đã duyệt bài và chuyển sang Công đoạn 2 (Xưởng Comic)."
-            : "Đã bỏ qua bài viết.",
-        );
+        if (decision === "APPROVED") {
+          toast.success(
+            "Đã duyệt câu chuyện",
+            "Đã tự động đẩy sang Công đoạn 2 (Xưởng Comic)",
+          );
+        } else {
+          toast.info("Đã bỏ qua bài viết");
+        }
+        await onActionDone();
+      } catch (err) {
+        toast.fromError(err, "Không thể cập nhật quyết định");
       } finally {
         setBusyId(null);
       }
     },
-    [onActionDone],
+    [onActionDone, toast],
   );
 
   const handleDelete = useCallback(
@@ -228,18 +239,15 @@ export function CollectorInbox({
           next.delete(storyId);
           return next;
         });
-        await onActionDone("Đã xóa vĩnh viễn câu chuyện.");
+        toast.success("Đã xóa vĩnh viễn câu chuyện");
+        await onActionDone();
       } catch (err) {
-        await onActionDone(
-          err instanceof Error
-            ? err.message
-            : "Không thể xóa câu chuyện này.",
-        );
+        toast.fromError(err, "Không thể xóa câu chuyện này");
       } finally {
         setBusyId(null);
       }
     },
-    [onActionDone],
+    [onActionDone, toast],
   );
 
   // Keyboard shortcuts: Up/Down navigate, A approve, R reject, Delete delete
@@ -317,13 +325,17 @@ export function CollectorInbox({
         autoAdapt: action === "APPROVE",
       });
       setCheckedIds(new Set());
-      const skippedNote =
-        action === "DELETE" && res.skippedLinkedCount
-          ? ` (giữ lại ${res.skippedLinkedCount} bài vì đã có Comic liên kết)`
-          : "";
-      await onActionDone(
-        `Đã thực hiện ${action} cho ${res.processedCount} câu chuyện${skippedNote}.`,
-      );
+      if (action === "DELETE" && res.skippedLinkedCount) {
+        toast.warning(
+          `Đã xóa ${res.processedCount} câu chuyện`,
+          `Giữ lại ${res.skippedLinkedCount} bài vì đã có Comic liên kết`,
+        );
+      } else {
+        toast.success(`Đã thực hiện ${action} cho ${res.processedCount} câu chuyện`);
+      }
+      await onActionDone();
+    } catch (err) {
+      toast.fromError(err, "Thao tác hàng loạt thất bại");
     } finally {
       setBulkBusy(false);
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 import type { StoryResponseDto } from "@/types/api";
 
@@ -14,7 +15,7 @@ interface CandidateDetailPaneProps {
     autoAdapt: boolean,
   ) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onActionDone: (message: string) => void | Promise<void>;
+  onActionDone: () => void | Promise<void>;
 }
 
 export function CandidateDetailPane({
@@ -25,6 +26,7 @@ export function CandidateDetailPane({
   onDelete,
   onActionDone,
 }: CandidateDetailPaneProps) {
+  const toast = useToast();
   const disc = (story.metadata as Record<string, any> | undefined)?.discovery;
 
   const [editing, setEditing] = useState(false);
@@ -33,14 +35,12 @@ export function CandidateDetailPane({
   const [editorNote, setEditorNote] = useState<string>(disc?.editorNote ?? "");
   const [saving, setSaving] = useState(false);
   const [reExtracting, setReExtracting] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
     setEditing(false);
     setEditTitle(story.title);
     setEditText(story.originalText ?? "");
     setEditorNote(disc?.editorNote ?? "");
-    setLocalError(null);
   }, [story.id, story.title, story.originalText, disc?.editorNote]);
 
   const handleToggleBookmark = async () => {
@@ -49,11 +49,14 @@ export function CandidateDetailPane({
       await apiClient.updateCandidate(story.id, {
         isBookmarked: !disc?.isBookmarked,
       });
-      await onActionDone(
+      toast.info(
         !disc?.isBookmarked
-          ? "Đã gắn sao yêu thích (★) cho câu chuyện."
-          : "Đã bỏ dấu sao yêu thích.",
+          ? "Đã gắn sao yêu thích (★)"
+          : "Đã bỏ dấu sao yêu thích",
       );
+      await onActionDone();
+    } catch (err) {
+      toast.fromError(err, "Không thể cập nhật dấu sao");
     } finally {
       setSaving(false);
     }
@@ -61,7 +64,6 @@ export function CandidateDetailPane({
 
   const handleSaveEdit = async () => {
     setSaving(true);
-    setLocalError(null);
     try {
       await apiClient.updateCandidate(story.id, {
         title: editTitle.trim(),
@@ -69,9 +71,10 @@ export function CandidateDetailPane({
         editorNote: editorNote.trim(),
       });
       setEditing(false);
-      await onActionDone("Đã lưu chỉnh sửa câu chuyện & ghi chú biên tập.");
+      toast.success("Đã lưu chỉnh sửa câu chuyện");
+      await onActionDone();
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : "Lưu chỉnh sửa lỗi");
+      toast.fromError(err, "Lưu chỉnh sửa thất bại");
     } finally {
       setSaving(false);
     }
@@ -83,7 +86,10 @@ export function CandidateDetailPane({
       await apiClient.updateCandidate(story.id, {
         editorNote: editorNote.trim(),
       });
-      await onActionDone("Đã lưu ghi chú biên tập.");
+      toast.success("Đã lưu ghi chú biên tập");
+      await onActionDone();
+    } catch (err) {
+      toast.fromError(err, "Lưu ghi chú thất bại");
     } finally {
       setSaving(false);
     }
@@ -91,16 +97,16 @@ export function CandidateDetailPane({
 
   const handleReExtract = async (forceJina: boolean) => {
     setReExtracting(true);
-    setLocalError(null);
     try {
       await apiClient.reExtractCandidate(story.id, forceJina);
-      await onActionDone(
+      toast.success(
         forceJina
-          ? "Đã bóc lại trọn bài bằng Jina Reader."
-          : "Đã bóc lại trọn bài bằng Readability.",
+          ? "Đã bóc lại trọn bài bằng Jina Reader"
+          : "Đã bóc lại trọn bài bằng Readability",
       );
+      await onActionDone();
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : "Bóc lại bài thất bại");
+      toast.fromError(err, "Bóc lại bài thất bại");
     } finally {
       setReExtracting(false);
     }
@@ -222,12 +228,6 @@ export function CandidateDetailPane({
           </button>
         </div>
       </div>
-
-      {localError && (
-        <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-          {localError}
-        </div>
-      )}
 
       {/* AI Score Breakdown */}
       {disc?.score && (

@@ -1,21 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 
-interface CollectorSettingsPanelProps {
-  onSaved?: (message: string) => void;
-}
-
-export function CollectorSettingsPanel({
-  onSaved,
-}: CollectorSettingsPanelProps) {
+export function CollectorSettingsPanel() {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [minLength, setMinLength] = useState(120);
   const [blacklistText, setBlacklistText] = useState("");
   const [includeText, setIncludeText] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -26,17 +21,14 @@ export function CollectorSettingsPanel({
         setBlacklistText(data.blacklistKeywords.join(", "));
         setIncludeText(data.includeKeywords.join(", "));
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Không thể tải cài đặt bộ lọc",
-        );
+        toast.fromError(err, "Không thể tải cài đặt bộ lọc");
       }
     })();
-  }, [open]);
+  }, [open, toast]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError(null);
     try {
       const blacklistKeywords = blacklistText
         .split(/[,\n]+/)
@@ -52,12 +44,13 @@ export function CollectorSettingsPanel({
         blacklistKeywords,
         includeKeywords,
       });
-      onSaved?.(
-        `Đã lưu bộ lọc: tối thiểu ${minLength} ký tự, ${blacklistKeywords.length} từ khóa cấm, ${includeKeywords.length} từ khóa ưu tiên.`,
+      toast.success(
+        "Đã lưu cài đặt bộ lọc",
+        `Tối thiểu ${minLength} ký tự • ${blacklistKeywords.length} từ cấm • ${includeKeywords.length} từ ưu tiên`,
       );
       setOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lưu cài đặt thất bại");
+      toast.fromError(err, "Lưu cài đặt thất bại");
     } finally {
       setSaving(false);
     }
@@ -126,8 +119,6 @@ export function CollectorSettingsPanel({
               />
             </div>
           </div>
-
-          {error && <p className="text-xs text-red-600">{error}</p>}
 
           <div className="flex justify-end">
             <button
