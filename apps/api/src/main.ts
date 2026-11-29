@@ -7,7 +7,11 @@ import { AppModule } from "./app.module.js";
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+    }),
+  );
   app.enableCors({
     origin: true,
     credentials: true,
@@ -29,14 +33,32 @@ async function bootstrap() {
   );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("StoryCanvas AI API")
+    .setTitle("StoryCanvas AI — API Documentation")
     .setDescription(
-      "REST API cho hệ thống tự động hóa chuyển thể câu chuyện thành Comic",
+      "Tài liệu REST API đầy đủ cho StoryCanvas AI: Thu thập nội dung (Discovery & Sources), Chuyển thể kịch bản (Stories), Storyboard (Comics), Vẽ ảnh & Render PNG (Images), và Theo dõi tiến độ (Workflows).",
     )
-    .setVersion("1.0.0")
+    .setVersion("1.1.0")
+    .addTag("Discovery Sources", "Quản lý kho nguồn tin & quét tự động (Stage 1)")
+    .addTag(
+      "Discovery (Content Intelligence)",
+      "Hộp duyệt ứng viên, thu thập nhanh RSS/URL & chấm điểm AI",
+    )
+    .addTag("Stories", "Quản lý truyện & Chuyển thể kịch bản (Công đoạn 2)")
+    .addTag("Comics", "Tạo Comic, Storyboard & Duyệt phiên bản (Công đoạn 3)")
+    .addTag("Images & Assets", "Vẽ ảnh nhân vật/panel & Render PNG 1080x1350 (Công đoạn 4 & 5)")
+    .addTag("Workflows", "Theo dõi tiến độ job nền BullMQ")
+    .addTag("Health", "Kiểm tra trạng thái hệ thống & kết nối DB")
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup("api/docs", app, document);
+  SwaggerModule.setup("api/docs", app, document, {
+    swaggerOptions: {
+      persistAuthorization: true,
+      docExpansion: "list",
+      filter: true,
+      displayRequestDuration: true,
+    },
+    customSiteTitle: "StoryCanvas AI — Swagger API Docs",
+  });
 
   const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
   await app.listen(port);

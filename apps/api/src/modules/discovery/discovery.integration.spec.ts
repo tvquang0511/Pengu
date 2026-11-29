@@ -8,17 +8,23 @@ import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.
 import { StoryScoringQueueService } from "../../queue/story-scoring-queue.service.js";
 import { StoryScoringProcessor } from "../../queue/story-scoring.processor.js";
 import { AiModule } from "../ai/ai.module.js";
+import { DiscoveryCandidatesService } from "./discovery-candidates.service.js";
 import { DiscoveryController } from "./discovery.controller.js";
+import { DiscoveryIngestService } from "./discovery-ingest.service.js";
 import { DiscoveryService } from "./discovery.service.js";
+import { DiscoverySourcesController } from "./discovery-sources.controller.js";
+import { DiscoverySourcesService } from "./discovery-sources.service.js";
 
-describe("Content Intelligence / Discovery Integration Flow (Sprint 4)", () => {
+describe("Content Intelligence / Discovery Integration Flow (Sprint 4 + Stage 1)", () => {
   let app: INestApplication<App>;
   let processor: StoryScoringProcessor;
 
   const db = {
     stories: new Map<string, any>(),
+    sources: new Map<string, any>(),
   };
   let idCounter = 1;
+  let sourceIdCounter = 1;
   const scoringJobs: any[] = [];
   const adaptationJobs: any[] = [];
 
@@ -44,6 +50,67 @@ describe("Content Intelligence / Discovery Integration Flow (Sprint 4)", () => {
         const updated = { ...existing, ...data, updatedAt: new Date() };
         db.stories.set(where.id, updated);
         return updated;
+      }),
+    },
+    discoverySource: {
+      count: vi.fn(async () => db.sources.size),
+      findMany: vi.fn(async ({ where }: any = {}) => {
+        const all = Array.from(db.sources.values());
+        if (where?.isEnabled !== undefined) {
+          return all.filter((s) => s.isEnabled === where.isEnabled);
+        }
+        return all;
+      }),
+      findUnique: vi.fn(async ({ where }: any) => db.sources.get(where.id) ?? null),
+      createMany: vi.fn(async ({ data }: any) => {
+        for (const item of data) {
+          const id = `660e8400-e29b-41d4-a716-44665544010${sourceIdCounter++}`;
+          db.sources.set(id, {
+            id,
+            totalCollected: 0,
+            lastFetchedAt: null,
+            lastError: null,
+            ...item,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          });
+        }
+        return { count: data.length };
+      }),
+      create: vi.fn(async ({ data }: any) => {
+        const id = `660e8400-e29b-41d4-a716-44665544010${sourceIdCounter++}`;
+        const created = {
+          id,
+          totalCollected: 0,
+          lastFetchedAt: null,
+          lastError: null,
+          ...data,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        db.sources.set(id, created);
+        return created;
+      }),
+      update: vi.fn(async ({ where, data }: any) => {
+        const existing = db.sources.get(where.id);
+        const nextTotal =
+          typeof data.totalCollected === "object" &&
+          data.totalCollected?.increment !== undefined
+            ? (existing.totalCollected ?? 0) + data.totalCollected.increment
+            : (data.totalCollected ?? existing.totalCollected);
+        const updated = {
+          ...existing,
+          ...data,
+          totalCollected: nextTotal,
+          updatedAt: new Date(),
+        };
+        db.sources.set(where.id, updated);
+        return updated;
+      }),
+      delete: vi.fn(async ({ where }: any) => {
+        const existing = db.sources.get(where.id);
+        db.sources.delete(where.id);
+        return existing;
       }),
     },
   };
@@ -81,9 +148,11 @@ describe("Content Intelligence / Discovery Integration Flow (Sprint 4)", () => {
 
   beforeEach(async () => {
     db.stories.clear();
+    db.sources.clear();
     scoringJobs.length = 0;
     adaptationJobs.length = 0;
     idCounter = 1;
+    sourceIdCounter = 1;
 
     vi.spyOn(globalThis, "fetch").mockImplementation(
       async () =>
@@ -95,8 +164,11 @@ describe("Content Intelligence / Discovery Integration Flow (Sprint 4)", () => {
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [PrismaModule, AiModule],
-      controllers: [DiscoveryController],
+      controllers: [DiscoveryController, DiscoverySourcesController],
       providers: [
+        DiscoveryIngestService,
+        DiscoveryCandidatesService,
+        DiscoverySourcesService,
         DiscoveryService,
         StoryScoringProcessor,
         { provide: StoryScoringQueueService, useValue: mockScoringQueue },
@@ -181,5 +253,38 @@ describe("Content Intelligence / Discovery Integration Flow (Sprint 4)", () => {
     expect(approveRes.body.metadata.discovery.decision).toBe("APPROVED");
     expect(adaptationJobs).toHaveLength(1);
     expect(adaptationJobs[0].storyId).toBe(topCandidateId);
+  });
+
+  it("Auto-seeds default Vietnamese Tam su RSS sources, supports CRUD, and runs all enabled sources", async () => {
+    const listRes = await request(app.getHttpServer())
+      .get("/api/v1/discovery/sources")
+      .expect(200);
+
+    expect(listRes.body).toHaveLength(3);
+    expect(listRes.body[0].name).toContain("VnExpress");
+
+    const createRes = await request(app.getHttpServer())
+      .post("/api/v1/discovery/sources")
+      .send({
+        name: "Custom Tam Su Feed",
+        type: "RSS",
+        category: "tinh-yeu",
+        config: { feedUrl: "https://example.com/custom.rss", limit: 5 },
+      })
+      .expect(201);
+
+    expect(createRes.body.name).toBe("Custom Tam Su Feed");
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/discovery/sources/${createRes.body.id}`)
+      .send({ isEnabled: false })
+      .expect(200);
+
+    const runAllRes = await request(app.getHttpServer())
+      .post("/api/v1/discovery/sources/run-all")
+      .expect(200);
+
+    expect(runAllRes.body.sourcesRun).toBe(3);
+    expect(runAllRes.body.summaries).toHaveLength(3);
   });
 });

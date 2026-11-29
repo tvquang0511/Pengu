@@ -279,3 +279,32 @@ model GenerationJob {
   @@index([panelId])
   @@map("generation_jobs")
 }
+
+enum DiscoverySourceType {
+  RSS
+  URLS
+  REDDIT
+  YOUTUBE_COMMENTS
+  YOUTUBE_TRANSCRIPT
+  SEED_MATRIX
+}
+
+model DiscoverySource {
+  id               String              @id @default(uuid()) @db.Uuid
+  name             String              @db.VarChar(150)
+  type             DiscoverySourceType
+  config           Json                @default("{}")
+  category         String              @default("tinh-yeu") @db.VarChar(80)
+  language         String              @default("vi") @db.VarChar(10)
+  isEnabled        Boolean             @default(true)
+  autoScore        Boolean             @default(true)
+  fetchFullArticle Boolean             @default(true)
+  lastFetchedAt    DateTime?
+  lastError        String?             @db.Text
+  totalCollected   Int                 @default(0)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([isEnabled, type])
+  @@map("discovery_sources")
+}
