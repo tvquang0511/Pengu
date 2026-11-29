@@ -2,15 +2,15 @@
 
 [← Content Intelligence](./content-intelligence.md) | [← Kế hoạch Công đoạn 1](../plans/stage-1-content-discovery-plan.md) | [← Trang chủ Wiki](../README.md)
 
-> **Tài liệu kỹ thuật chi tiết** cho toàn bộ hệ thống thu thập nội dung (`@storycanvas/content-collector`), lớp điều phối Backend (`apps/api/src/modules/discovery/`) và giao diện kiểm duyệt chuyên biệt (`/collector` trên Next.js).
+> **Tài liệu kỹ thuật chi tiết** cho toàn bộ hệ thống thu thập nội dung (`apps/api/src/modules/discovery/engine/`), lớp điều phối Backend (`apps/api/src/modules/discovery/`) và giao diện kiểm duyệt chuyên biệt (`/collector` trên Next.js).
 
 ---
 
-## 1. Bức Tranh Tổng Thể & Lý Do Tách Package
+## 1. Bức Tranh Tổng Thể & Kiến Trúc Modular Trong `apps/api`
 
-Thay vì viết dính code cào web vào NestJS/Prisma, hệ thống được tách thành **3 lớp độc lập**:
+Toàn bộ logic nằm gọn trong `apps/api` (không cần build package trung gian), nhưng vẫn tách bạch rõ **3 lớp độc lập**:
 
-1. **`packages/content-collector` (`@storycanvas/content-collector`):** Thư viện **TypeScript thuần** (0% NestJS, 0% Prisma). Đảm nhiệm việc gọi nguồn tin, bóc trọn bài báo, làm sạch URL, lọc rác và khử trùng. Có thể mang sang bất kỳ dự án Node.js nào khác để tái sử dụng 100%.
+1. **`apps/api/src/modules/discovery/engine/`:** Lõi thu thập **TypeScript thuần** (0% NestJS, 0% Prisma). Đảm nhiệm việc gọi nguồn tin, bóc trọn bài báo, làm sạch URL, lọc rác và khử trùng. Sau này muốn mang sang dự án Node.js khác chỉ cần copy đúng thư mục `engine/` này.
 2. **`apps/api/src/modules/discovery/`:** Lớp điều phối mỏng chia làm **3 service nhỏ** (`Sources` — `Ingest` — `Candidates`), lưu dữ liệu vào PostgreSQL (`discovery_sources` & `stories`) và đẩy job sang BullMQ (`story-scoring`).
 3. **`apps/web/src/app/collector/` & `apps/web/src/components/discovery/`:** Màn hình chuyên biệt để quản lý nguồn, test nhanh 1 link và đọc toàn bộ nội dung bài đã bóc theo bố cục 2 cột.
 
@@ -45,18 +45,18 @@ sequenceDiagram
 
 ---
 
-## 2. Chi Tiết Từng File Trong `packages/content-collector/`
+## 2. Chi Tiết Từng File Trong `apps/api/src/modules/discovery/engine/`
 
 | File | Vai trò chính | Hàm / Class cốt lõi |
 | :--- | :--- | :--- |
-| `src/types.ts` | Hợp đồng dữ liệu dùng chung cho mọi collector | `CollectedItem`, `ContentCollector<TConfig>`, `RssCollectorConfig`, `UrlBatchCollectorConfig`, `PreFilterResult`, `DeduplicationResult` |
-| `src/collectors/collector-registry.ts` | Đăng ký & điều phối collector theo Strategy Pattern | `CollectorRegistry.register()`, `CollectorRegistry.collect(type, config)` |
-| `src/collectors/rss.collector.ts` | Đọc RSS 2.0 / Atom và tự động mở link lấy trọn bài dài | `parseRssOrAtomXml()`, `RssCollector.collect()` |
-| `src/collectors/url-batch.collector.ts` | Thu thập trực tiếp từ danh sách URL bài viết | `UrlBatchCollector.collect()` |
-| `src/extractors/article-extractor.ts` | Bóc nội dung bài báo sạch theo cơ chế 3 tầng | `extractArticleFromHtml()`, `fetchAndExtractArticle()`, `stripHtml()` |
-| `src/utils/url-cleaner.ts` | Chuẩn hóa URL & xóa tham số tracking | `cleanUrl()` |
-| `src/utils/pre-filter.ts` | Lọc rác / bài quá ngắn trước khi gọi AI | `applyPreFilter()`, `DEFAULT_BLACKLIST_KEYWORDS` |
-| `src/utils/deduplicator.ts` | Khử trùng 3 lớp (URL + SHA-256 + Tiêu đề gần đúng) | `computeContentHash()`, `computeTitleSimilarity()`, `deduplicateItems()` |
+| `engine/types.ts` | Hợp đồng dữ liệu dùng chung cho mọi collector | `CollectedItem`, `ContentCollector<TConfig>`, `RssCollectorConfig`, `UrlBatchCollectorConfig`, `PreFilterResult`, `DeduplicationResult` |
+| `engine/collectors/collector-registry.ts` | Đăng ký & điều phối collector theo Strategy Pattern | `CollectorRegistry.register()`, `CollectorRegistry.collect(type, config)` |
+| `engine/collectors/rss.collector.ts` | Đọc RSS 2.0 / Atom và tự động mở link lấy trọn bài dài | `parseRssOrAtomXml()`, `RssCollector.collect()` |
+| `engine/collectors/url-batch.collector.ts` | Thu thập trực tiếp từ danh sách URL bài viết | `UrlBatchCollector.collect()` |
+| `engine/extractors/article-extractor.ts` | Bóc nội dung bài báo sạch theo cơ chế 3 tầng | `extractArticleFromHtml()`, `fetchAndExtractArticle()`, `stripHtml()` |
+| `engine/utils/url-cleaner.ts` | Chuẩn hóa URL & xóa tham số tracking | `cleanUrl()` |
+| `engine/utils/pre-filter.ts` | Lọc rác / bài quá ngắn trước khi gọi AI | `applyPreFilter()`, `DEFAULT_BLACKLIST_KEYWORDS` |
+| `engine/utils/deduplicator.ts` | Khử trùng 3 lớp (URL + SHA-256 + Tiêu đề gần đúng) | `computeContentHash()`, `computeTitleSimilarity()`, `deduplicateItems()` |
 
 ---
 
@@ -160,7 +160,7 @@ Mỗi `CollectedItem` được kiểm tra tuần tự qua 3 lớp (so với cả
 
 Để cắm thêm một nguồn mới (ví dụ `RedditCollector`) mà không làm rối code hiện có, bạn chỉ cần làm đúng **3 bước**:
 
-1. **Tạo 1 file mới** trong `packages/content-collector/src/collectors/reddit.collector.ts`:
+1. **Tạo 1 file mới** trong `apps/api/src/modules/discovery/engine/collectors/reddit.collector.ts`:
    ```ts
    export class RedditCollector implements ContentCollector<RedditCollectorConfig> {
      readonly type = "REDDIT" as const;
@@ -169,25 +169,21 @@ Mỗi `CollectedItem` được kiểm tra tuần tự qua 3 lớp (so với cả
      }
    }
    ```
-2. **Đăng ký vào `CollectorRegistry`** (`packages/content-collector/src/collectors/collector-registry.ts`):
+2. **Đăng ký vào `CollectorRegistry`** (`apps/api/src/modules/discovery/engine/collectors/collector-registry.ts`):
    ```ts
    this.register(new RedditCollector(fetchImpl));
    ```
-3. **Build package:** Chạy `pnpm build:collector`. Toàn bộ cơ chế `Pre-Filter`, `Deduplicator 3 lớp`, lưu DB, AI Scoring và giao diện `/collector` sẽ **tự động chạy luôn** cho nguồn mới!
+3. **Chạy ngay:** NestJS watch mode tự nhận ngay không cần build package trung gian. Toàn bộ cơ chế `Pre-Filter`, `Deduplicator 3 lớp`, lưu DB, AI Scoring và giao diện `/collector` sẽ **tự động chạy luôn** cho nguồn mới!
 
 ---
 
 ## 6. Lệnh Kiểm Thử & Build Nhanh
 
 ```powershell
-# 1. Build và chạy unit tests cho thư viện content-collector
-pnpm build:collector
-pnpm --filter @storycanvas/content-collector test
-
-# 2. Build và chạy integration tests cho API (gồm Discovery & Sources)
+# 1. Build và chạy toàn bộ unit + integration tests của API (gồm cả engine/collector.spec.ts)
 pnpm build:api
 pnpm --filter @storycanvas/api test
 
-# 3. Build kiểm tra TypeScript Frontend
+# 2. Build kiểm tra TypeScript Frontend
 pnpm build:web
 ```

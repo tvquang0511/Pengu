@@ -25,15 +25,11 @@
 ```mermaid
 flowchart TB
     subgraph Client["Frontend (Port 3000)"]
-        WEB["@storycanvas/web<br/>(Next.js + Tailwind CSS)"]
-    end
-
-    subgraph Shared["Shared Workspace"]
-        CTR["@storycanvas/contracts<br/>(Zod Schemas, DTOs, Enums)"]
+        WEB["@storycanvas/web<br/>(Next.js + Tailwind CSS + src/types)"]
     end
 
     subgraph Backend["Backend & Workers (Port 4000)"]
-        API["@storycanvas/api<br/>(NestJS REST /api/v1)"]
+        API["@storycanvas/api<br/>(NestJS REST /api/v1 + src/schemas)"]
         AI["AiService & ImageService<br/>(Gemini / OpenAI / SVG Fallback)"]
         RENDER["ComicRendererService<br/>(SVG + Sharp PNG Compositor)"]
         WORKERS["BullMQ Workers<br/>(4 Background Queues)"]
@@ -45,8 +41,6 @@ flowchart TB
         FS[("Local Storage ./storage<br/>(PNG Assets)")]
     end
 
-    WEB --> CTR
-    API --> CTR
     WEB -->|HTTP JSON & Polling| API
     API --> PG
     API --> RD
@@ -64,10 +58,10 @@ flowchart TB
 
 | Tầng (Layer) | Công nghệ sử dụng | Vai trò trong hệ thống |
 | :--- | :--- | :--- |
-| **Monorepo** | `pnpm workspaces` | Quản lý đa package (`apps/*`, `packages/*`) |
-| **Frontend** | Next.js 16, React 19, TypeScript, Tailwind CSS v4 | Studio Dashboard cho 5 Human Checkpoints |
-| **Backend** | NestJS 12, TypeScript (ESM), Swagger, Helmet | REST API `/api/v1`, Business Logic, Validation |
-| **Contracts** | Zod v4 (`@storycanvas/contracts`) | Chia sẻ validation schemas & types giữa Web và API |
+| **Monorepo** | `pnpm workspaces` | Quản lý 2 app gọn nhẹ (`apps/api`, `apps/web`) |
+| **Frontend** | Next.js 16, React 19, TypeScript, Tailwind CSS v4 | Studio Dashboard (`/`) & Content Collector Workbench (`/collector`) |
+| **Backend** | NestJS 12, TypeScript (ESM), Swagger, Helmet | REST API `/api/v1`, Modular Monolith, Business Logic & Discovery Engine |
+| **Validation** | Zod v4 (`apps/api/src/schemas/`) | Validate payload đầu vào ở Backend; `apps/web/src/types/` giữ interface thuần cho UI |
 | **Database** | PostgreSQL 17 + Prisma 7 (`@prisma/adapter-pg`) | Lưu dữ liệu nghiệp vụ, trạng thái workflow & chi phí AI |
 | **Queue** | Redis 7.4 + BullMQ v6 (`ioredis`) | Xử lý tác vụ AI bất đồng bộ có retry & backoff |
 | **Graphics** | `Sharp` + SVG | Xử lý ảnh, tạo bản nháp SVG, ghép trang & chèn chữ tiếng Việt |

@@ -7,18 +7,19 @@
 ## 1. Cấu Trúc Thư Mục Thực Tế
 
 ```text
-StoryCanvas/
+story-canvas/
 ├── apps/
 │   ├── api/                             # @storycanvas/api (NestJS 12, Port 4000)
 │   │   ├── prisma/
-│   │   │   ├── schema.prisma            # 10 bảng PostgreSQL + 6 Enums
-│   │   │   └── migrations/              # SQL migrations (20261121000000_init)
+│   │   │   ├── schema.prisma            # 11 bảng PostgreSQL + 7 Enums
+│   │   │   └── migrations/              # SQL migrations
 │   │   ├── prisma.config.ts             # Prisma 7 datasource & migration config
 │   │   └── src/
+│   │       ├── schemas/                 # Zod Schemas & DTOs (comic, story, discovery, workflow)
 │   │       ├── database/                # PrismaModule & PrismaService (@prisma/adapter-pg)
 │   │       ├── modules/
 │   │       │   ├── ai/                  # AiService + Gemini/OpenAI/Fallback LLM + Prompts
-│   │       │   ├── discovery/           # Content Intelligence (RSS/URL, Normalizer, Inbox)
+│   │       │   ├── discovery/           # Content Intelligence + engine/ (Readability, Dedup, Collectors)
 │   │       │   ├── stories/             # Story CRUD + Adaptation + Approval
 │   │       │   ├── comics/              # Comic CRUD + Versioning + Storyboard Editor
 │   │       │   ├── images/              # StorageService + PromptBuilder + ImageProviders + Renderer
@@ -27,17 +28,15 @@ StoryCanvas/
 │   │       └── queue/                   # BullMQ Queues & Worker Processors (4 queues)
 │   └── web/                             # @storycanvas/web (Next.js 16, Port 3000)
 │       └── src/
+│           ├── types/api.ts             # Pure TypeScript API response interfaces
 │           ├── lib/api.ts               # Typed REST Client gọi /api/v1
-│           └── app/page.tsx             # Studio Dashboard (5 Checkpoints UI)
-├── packages/
-│   └── contracts/                       # @storycanvas/contracts (Shared Zod + DTOs)
-│       └── src/
-│           ├── comic/                   # comic-status, create-comic, storyboard DTOs
-│           ├── story/                   # story, adaptation, discovery DTOs
-│           └── generation/              # workflow DTOs
+│           ├── components/              # TopNav, SourcesManager, QuickCollectBar, CollectorInbox
+│           └── app/
+│               ├── collector/page.tsx   # Content Collector Workbench (Công đoạn 1)
+│               └── page.tsx             # Studio Dashboard (5 Checkpoints UI)
 ├── docs/                                # Engineering Wiki & Planning
-├── docker-compose.yml                   # PostgreSQL 17 & Redis 7.4
-├── pnpm-workspace.yaml                  # Workspace mapping (apps/*, packages/*)
+├── docker-compose.yml                   # PostgreSQL 17 & Redis 7.4 (name: storycanvas)
+├── pnpm-workspace.yaml                  # Workspace mapping (apps/*)
 └── package.json                         # Root orchestration scripts
 ```
 
@@ -60,8 +59,8 @@ StoryCanvas/
 
 ```mermaid
 flowchart LR
-    WEB["@storycanvas/web<br/>(Next.js 16)"] -->|workspace:*| CTR["@storycanvas/contracts<br/>(Zod + TypeScript)"]
-    API["@storycanvas/api<br/>(NestJS 12 ESM)"] -->|workspace:*| CTR
+    WEB["@storycanvas/web<br/>(Next.js 16 + src/types)"] -->|REST /api/v1| API["@storycanvas/api<br/>(NestJS 12 ESM + src/schemas)"]
+    API --> ENGINE["discovery/engine/<br/>(Readability + Dedup + Collectors)"]
     API --> PRISMA["Prisma 7 Client<br/>(@prisma/adapter-pg)"]
     API --> BULL["BullMQ v6 + ioredis"]
     API --> SHARP["Sharp + SVG"]

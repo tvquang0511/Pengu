@@ -47,7 +47,7 @@ docs/
 │   ├── README.md                          # Tổng hợp tính năng & REST API Reference
 │   ├── story-input-and-management.md      # Nhập truyện thủ công, Validation & Quản lý Story
 │   ├── content-intelligence.md            # RSS/URL Collectors, Deduplication & AI Scoring
-│   ├── content-collector-architecture.md  # Kiến trúc chi tiết @storycanvas/content-collector & /collector UI
+│   ├── content-collector-architecture.md  # Kiến trúc chi tiết discovery/engine & /collector UI
 │   ├── story-adaptation.md                # LLM Adaptation, Dual-Mode & Google Pro Bridge
 │   ├── storyboard-engine.md               # Chia 4–24 Panels, Character Links & Versioning
 │   ├── image-generation-and-rendering.md  # Prompt Builder, Image Providers & SVG/Sharp Export

@@ -7,21 +7,21 @@
 
 ---
 
-## 1. Quyết Định Kiến Trúc: Có Nên Tách Riêng Thành 1 Service Để Tái Sử Dụng?
+## 1. Quyết Định Kiến Trúc: Modular Monolith Trong `apps/api` (Không Cần Thư Mục `packages/`)
 
-### Khuyến nghị: **KHÔNG tách Microservice chạy riêng lúc này — HÃY tách thành Package độc lập `packages/content-collector`**
+### Kiến trúc đã chọn: **Tách lõi thu thập thuần TypeScript tại `apps/api/src/modules/discovery/engine/`**
 
 | Phương án | Ưu điểm | Nhược điểm | Đánh giá cho hiện tại |
 | :--- | :--- | :--- | :---: |
-| **1. Viết dính chặt trong `apps/api/src/modules/discovery`** | Nhanh lúc đầu | Dính chặt NestJS + Prisma + logic Comic, muốn mang sang dự án khác phải cắt gọt lại từ đầu | Không tối ưu |
-| **2. Tách hẳn Microservice riêng (chạy server/port/DB riêng)** | Độc lập hoàn toàn về hạ tầng | Phải nuôi 2 server, 2 DB/env, gọi API nội bộ rườm rà, tốn gấp đôi công debug khi làm 1 mình | Quá nặng lúc này |
-| **3. Tách thành thư viện `packages/content-collector` trong Monorepo** *(Khuyên dùng)* | • **Code TypeScript thuần** (không dính NestJS, không dính Prisma).<br/>• Mang sang dự án khác (làm Video TikTok, Podcast AI, Web đọc truyện...) chỉ cần copy/import package.<br/>• Tương lai muốn biến thành Microservice riêng chỉ mất 30 phút bọc Fastify/NestJS bên ngoài. | Gần như không có (vì `pnpm-workspace.yaml` đã hỗ trợ sẵn `packages/*`) | **Tối ưu nhất** |
+| **1. Viết dính chặt trong 1 file `discovery.service.ts`** | Nhanh lúc đầu | Dễ phình to, dính chặt NestJS + Prisma, khó bảo trì & khó mang sang dự án khác | Không tối ưu |
+| **2. Tách Microservice hoặc Workspace Package riêng** | Độc lập về hạ tầng/package | Phải chạy thêm bước build package trung gian hoặc vận hành 2 server khi làm 1 mình | Dư thừa lúc này |
+| **3. Lõi thuần TS tại `apps/api/src/modules/discovery/engine/`** *(Đang áp dụng)* | • **Code TypeScript thuần** (0% NestJS, 0% Prisma) ngay trong `apps/api`.<br/>• Sửa code là NestJS watch tự reload ngay, không cần build trung gian.<br/>• Muốn tái sử dụng sang dự án khác chỉ cần copy đúng thư mục `engine/`. | Không có | **Tối ưu nhất** |
 
 ### Sơ đồ phân tách để tái sử dụng 100%
 
 ```mermaid
 flowchart TB
-    subgraph ReusablePkg["packages/content-collector (Thư viện độc lập - Tái sử dụng mọi dự án)"]
+    subgraph ReusablePkg["apps/api/src/modules/discovery/engine/ (Lõi thuần TS - Tái sử dụng mọi dự án)"]
         C1["Tính năng 1: Báo Tâm sự VN<br/>(RSS + Mozilla Readability)"]
         C2["Tính năng 2: Reddit Tâm sự Quốc tế<br/>(Reddit JSON Collector)"]
         C3["Tính năng 3: Ngân hàng Motif<br/>(Story Seed Matrix Builder)"]
@@ -53,12 +53,12 @@ flowchart TB
 
 | Nhóm việc | Công cụ / Thư viện cụ thể | Cài ở đâu | Chi phí | Vai trò chính |
 | :--- | :--- | :--- | :---: | :--- |
-| **Bóc sạch nội dung bài báo** | `@mozilla/readability` + `linkedom` | `packages/content-collector` | 0đ | Mở link bài báo lấy trọn vẹn câu chuyện tâm sự dài, loại sạch quảng cáo/menu/rác HTML (nhẹ hơn JSDOM rất nhiều). |
+| **Bóc sạch nội dung bài báo** | `@mozilla/readability` + `linkedom` | `apps/api` (`discovery/engine`) | 0đ | Mở link bài báo lấy trọn vẹn câu chuyện tâm sự dài, loại sạch quảng cáo/menu/rác HTML (nhẹ hơn JSDOM rất nhiều). |
 | **Fallback đọc web động** | **Jina Reader** (`https://r.jina.ai/<url>`) | Gọi HTTP `fetch` | 0đ (gói cơ bản) | Dự phòng khi gặp trang báo chặn fetch thường hoặc render bằng JS. |
-| **Đọc RSS / Atom XML** | `fast-xml-parser` *(hoặc parser sẵn có)* | `packages/content-collector` | 0đ | Đọc chuẩn xác mọi định dạng RSS 2.0 / Atom và thẻ `<content:encoded>`. |
-| **Lấy chuyện Reddit** | **Reddit Public JSON Endpoint** (`fetch` chuẩn) | `packages/content-collector` | 0đ | Lấy top bài tâm sự tình cảm quốc tế mà không cần đăng ký OAuth phức tạp. |
-| **Lấy bình luận nhạc buồn** | **YouTube Data API v3** (`commentThreads.list`) | `packages/content-collector` | 0đ (10.000 quota/ngày) | Hút những câu chuyện tình thật cực ngắn, cực chạm dưới các MV nhạc buồn Việt Nam. |
-| **Lấy phụ đề Radio kể chuyện** | `youtube-transcript` *(npm)* | `packages/content-collector` | 0đ | Bóc toàn bộ lời kể từ các video Blog Radio / Podcast tâm sự trên YouTube. |
+| **Đọc RSS / Atom XML** | `fast-xml-parser` *(hoặc parser sẵn có)* | `apps/api` (`discovery/engine`) | 0đ | Đọc chuẩn xác mọi định dạng RSS 2.0 / Atom và thẻ `<content:encoded>`. |
+| **Lấy chuyện Reddit** | **Reddit Public JSON Endpoint** (`fetch` chuẩn) | `apps/api` (`discovery/engine`) | 0đ | Lấy top bài tâm sự tình cảm quốc tế mà không cần đăng ký OAuth phức tạp. |
+| **Lấy bình luận nhạc buồn** | **YouTube Data API v3** (`commentThreads.list`) | `apps/api` (`discovery/engine`) | 0đ (10.000 quota/ngày) | Hút những câu chuyện tình thật cực ngắn, cực chạm dưới các MV nhạc buồn Việt Nam. |
+| **Lấy phụ đề Radio kể chuyện** | `youtube-transcript` *(npm)* | `apps/api` (`discovery/engine`) | 0đ | Bóc toàn bộ lời kể từ các video Blog Radio / Podcast tâm sự trên YouTube. |
 | **Mở rộng MXH không có RSS** | **RSSHub** (`diygod/rsshub` Docker) | `docker-compose.yml` *(tùy chọn)* | 0đ | Biến kênh Telegram sưu tầm tản văn, Threads... thành link RSS chuẩn. |
 | **Gom bài thủ công & FB/Threads** | **n8n** (`n8nio/n8n` Docker) + **Telegram Bot** + **Apify** | Ngoài / Docker riêng | 0đ (free tier) | Cào Facebook Confession/Threads định kỳ hoặc nhận tin nhắn bạn forward từ điện thoại đẩy vào StoryCanvas. |
 | **Dịch / Việt hóa & Chấm điểm** | `AiService` sẵn có (Gemini Free Tier / OpenAI) | `apps/api` | 0đ (với Gemini Flash free) | Bản địa hóa chuyện ngoại sang bối cảnh Việt Nam + chấm điểm độ chạm cảm xúc. |
@@ -71,12 +71,12 @@ flowchart TB
 
 ---
 
-### Tính năng 0: Dựng Khung `packages/content-collector` & Quản Lý Nguồn Tin (~4 giờ)
-**Mục tiêu:** Tạo thư viện độc lập `@storycanvas/content-collector`, bộ khử trùng thông minh và bảng quản lý danh sách nguồn tin (`DiscoverySource`) để không phải nhập lại link bằng tay mỗi lần quét.
+### Tính năng 0: Dựng Khung `discovery/engine/` & Quản Lý Nguồn Tin (~4 giờ)
+**Mục tiêu:** Tạo lõi thu thập thuần TypeScript tại `apps/api/src/modules/discovery/engine/`, bộ khử trùng thông minh và bảng quản lý danh sách nguồn tin (`DiscoverySource`) để không phải nhập lại link bằng tay mỗi lần quét.
 
 - **Công cụ sử dụng:** TypeScript, `zod` (đã có), `node:crypto` (đã có), Prisma 7 (đã có).
 - **Những gì sẽ xây dựng:**
-  1. Khởi tạo `packages/content-collector` với chuẩn đầu ra chung `CollectedItem` (`title`, `rawText`, `cleanUrl`, `contentHash`, `sourceType`, `sourceName`, `author?`, `engagementScore?`, `language`).
+  1. Khởi tạo `apps/api/src/modules/discovery/engine/` với chuẩn đầu ra chung `CollectedItem` (`title`, `originalText`, `cleanUrl`, `contentHash`, `sourceType`, `sourceName`, `author?`, `engagementScore?`, `language`).
   2. Bộ lọc dùng chung (`normalizer & deduplicator`):
      - Cắt đuôi tracking URL (`utm_*`, `fbclid`, `ref`...).
      - Khử trùng 3 lớp: trùng `cleanUrl` + trùng `SHA-256` + trùng tiêu đề gần đúng (`Jaccard similarity >= 0.8`).
@@ -91,7 +91,7 @@ flowchart TB
 
 - **Công cụ cần cài thêm:**
   ```bash
-  pnpm --filter @storycanvas/content-collector add @mozilla/readability linkedom fast-xml-parser
+  pnpm --filter @storycanvas/api add @mozilla/readability linkedom fast-xml-parser
   ```
 - **Nguồn thực tế cấu hình sẵn (Seed mặc định):**
   - **VnExpress Tâm sự:** `https://vnexpress.net/rss/tam-su.rss` *(nguồn chất lượng số 1 về chuyện tình cảm & hoàn cảnh éo le)*.
@@ -126,7 +126,7 @@ flowchart TB
 **Mục tiêu:** Chủ động 100% nguồn truyện bất cứ lúc nào mà không phụ thuộc trang web ngoài; đảm bảo câu chuyện luôn có **hình ảnh đắt giá** dễ vẽ thành khung tranh.
 
 - **Công cụ sử dụng:**
-  - Bộ `StoryMatrixBuilder` viết trong `packages/content-collector` + `AiService` (Gemini/OpenAI) trong `apps/api`.
+  - Bộ `StoryMatrixBuilder` viết trong `apps/api/src/modules/discovery/engine/` + `AiService` (Gemini/OpenAI) trong `apps/api`.
 - **Thiết kế Ma trận Hạt giống (4 trục kết hợp):**
   1. **Nhân vật & Hoàn cảnh (`characterPair`):** Chàng trai nghèo chạy xe công nghệ & cô sinh viên nhạc viện; Đôi trẻ cùng quê lên thành phố ở trọ; Chàng thợ sửa đồng hồ câm & cô gái bán hoa tươi...
   2. **Nghịch cảnh / Bất hạnh (`adversity`):** Phát hiện bệnh nặng nên cố tình đóng vai kẻ tệ bạc để người yêu rời đi; Gia đình lâm nợ buộc phải chia tay; Khoảng cách giàu nghèo bị gia đình sỉ nhục; Chờ đợi nhau qua năm tháng nhưng lỡ hẹn ngày trở về...
@@ -146,7 +146,7 @@ flowchart TB
   2. **Cổng Webhook Ingest:** `POST /api/v1/discovery/ingest` (bảo vệ bằng `x-api-key`).
   3. **n8n** (`docker run` hoặc Docker Compose) + **Telegram Bot API** (tạo miễn phí qua `@BotFather` trong 1 phút) + *(tùy chọn)* **RSSHub** / **Apify** cho FB Confession & Threads.
 - **Cách hoạt động thực tế:**
-  - **Nhánh 4A — YouTube Sad Song Comments Collector (`packages/content-collector`):** Nhập ID/URL các MV nhạc buồn tâm sự Việt Nam → gọi `commentThreads.list(order="relevance")` → lọc các bình luận kể chuyện dài `>= 120` ký tự và có nhiều lượt Like (`likeCount >= 20`) → gom thành hạt giống chuyện tình đời thực cực "chạm".
+  - **Nhánh 4A — YouTube Sad Song Comments Collector (`discovery/engine/collectors/`):** Nhập ID/URL các MV nhạc buồn tâm sự Việt Nam → gọi `commentThreads.list(order="relevance")` → lọc các bình luận kể chuyện dài `>= 120` ký tự và có nhiều lượt Like (`likeCount >= 20`) → gom thành hạt giống chuyện tình đời thực cực "chạm".
   - **Nhánh 4B — Con Bot Telegram "Thấy Hay Là Lưu" + n8n:** Bạn lướt Facebook/Threads/TikTok trên điện thoại thấy 1 câu chuyện buồn quá hay → chỉ cần Copy hoặc Forward vào Bot Telegram cá nhân → n8n bắt tin nhắn bắn thẳng vào `POST /api/v1/discovery/ingest` → về mở máy tính là truyện đã được AI chấm điểm nằm chờ sẵn trong Inbox!
 
 ---
@@ -156,7 +156,7 @@ flowchart TB
 
 - **Công cụ cần cài thêm:**
   ```bash
-  pnpm --filter @storycanvas/content-collector add youtube-transcript
+  pnpm --filter @storycanvas/api add youtube-transcript
   ```
 - **Cách hoạt động (Input → Output):**
   - **Input:** Link video YouTube (Blog Radio, Podcast tâm sự, hoạt hình tâm sự có phụ đề tiếng Việt/Anh/Trung).
@@ -182,7 +182,7 @@ flowchart TB
 
 | Thứ tự | Tính năng | Công cụ chính | Ước lượng | Trạng thái |
 | :---: | :--- | :--- | :---: | :---: |
-| **0** | Khung `packages/content-collector` + Dedup + Quản lý `DiscoverySource` | TypeScript, Prisma, Zod | ~4.0h | ✅ Đã xong |
+| **0** | Khung `discovery/engine/` + Dedup + Quản lý `DiscoverySource` | TypeScript, Prisma, Zod | ~4.0h | ✅ Đã xong |
 | **1** | **Cách 1:** Báo Tâm sự Việt Nam + Bóc full bài dài | `@mozilla/readability`, `linkedom`, `fast-xml-parser`, Jina Reader | ~4.0h | ✅ Đã xong |
 | **2** | **Cách 2:** Reddit Chuyện tình buồn/Thư chưa gửi + AI Việt hóa | Reddit JSON API, `AiService` | ~5.0h | ⬜ Chưa làm |
 | **3** | **Cách 3:** Ngân hàng Motif & Công thức Nước mắt (Story Seeds) | `StoryMatrixBuilder`, `AiService` | ~4.5h | ⬜ Chưa làm |

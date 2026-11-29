@@ -25,7 +25,7 @@ flowchart LR
 | Thứ tự | File | Hàm / Thành phần cần đọc | Vai trò & Input / Output |
 | :---: | :--- | :--- | :--- |
 | 1 | `apps/api/prisma/schema.prisma` | Toàn bộ 10 `model` & 6 `enum` | Nắm quan hệ cốt lõi: `Story` → `Character` / `CharacterReference` → `Comic` → `ComicVersion` → `Panel` → `Asset`, cùng `WorkflowRun` & `GenerationJob`. |
-| 2 | `packages/contracts/src/index.ts` | Các file `*.dto.ts` export ra | Hợp đồng Zod Schema & TypeScript DTO dùng chung cho cả API và Web. |
+| 2 | `apps/api/src/schemas/index.ts` & `apps/web/src/types/api.ts` | Các file `*.dto.ts` export ra | Zod Schema validation (API) & TypeScript interfaces (Web). |
 | 3 | `apps/api/src/app.module.ts` | `AppModule` | Bản đồ toàn bộ NestJS modules: `PrismaModule`, `AiModule`, `ImagesModule`, `QueueModule`, `HealthModule`, `StoriesModule`, `ComicsModule`, `WorkflowsModule`, `DiscoveryModule`. |
 | 4 | `apps/api/src/queue/queue.module.ts` | `QueueModule` | Đăng ký kết nối Redis và 4 BullMQ queues: `story-scoring`, `story-adaptation`, `comic-generation`, `image-generation`. |
 
