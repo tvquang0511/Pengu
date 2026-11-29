@@ -1,0 +1,49 @@
+import { z } from "zod";
+
+export const EnvSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+
+  DATABASE_URL: z.string().min(1).optional(),
+  REDIS_HOST: z.string().min(1).default("localhost"),
+  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
+
+  LLM_PROVIDER: z
+    .enum(["auto", "gemini", "openai", "fallback", ""])
+    .optional()
+    .default("auto"),
+  IMAGE_PROVIDER: z
+    .enum(["auto", "gemini", "openai", "fallback", ""])
+    .optional()
+    .default("auto"),
+
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().optional().default("gemini-2.5-flash"),
+  GEMINI_IMAGE_MODEL: z.string().optional(),
+
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_MODEL: z.string().optional().default("gpt-4o-mini"),
+
+  STORAGE_LOCAL_PATH: z.string().min(1).default("./storage"),
+  LOG_DIR: z.string().min(1).default("./logs"),
+  LOG_LEVEL: z
+    .enum(["debug", "info", "warn", "error"])
+    .optional()
+    .default("info"),
+});
+
+export type AppEnv = z.infer<typeof EnvSchema>;
+
+export function validateEnv(rawEnv: Record<string, unknown>): AppEnv {
+  const parsed = EnvSchema.safeParse(rawEnv);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((i) => `${i.path.join(".")}: ${i.message}`)
+      .join("; ");
+    throw new Error(`Invalid environment configuration: ${details}`);
+  }
+  return parsed.data;
+}
