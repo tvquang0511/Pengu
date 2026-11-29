@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { StoryResponseDto } from "@/types/api";
 import { CollectorInbox } from "@/components/discovery/CollectorInbox";
+import { CollectorSettingsPanel } from "@/components/discovery/CollectorSettingsPanel";
+import { QueueHealthBar } from "@/components/discovery/QueueHealthBar";
 import { QuickCollectBar } from "@/components/discovery/QuickCollectBar";
 import { SourcesManager } from "@/components/discovery/SourcesManager";
 import { apiClient } from "@/lib/api";
@@ -139,10 +141,16 @@ export default function CollectorPage() {
         </div>
       )}
 
+      {/* 0. Mini System Health & Queue Status */}
+      <QueueHealthBar onRetried={loadCandidates} />
+
       {/* 1. Saved Sources Manager */}
       <SourcesManager onCollected={handleCollected} />
 
-      {/* 2. Quick Ad-hoc Test Bar */}
+      {/* 2. Pre-Filter & Keyword Settings */}
+      <CollectorSettingsPanel onSaved={(msg) => setBanner(msg)} />
+
+      {/* 3. Quick Ad-hoc Test & Manual Story Bar */}
       <QuickCollectBar onCollected={handleCollected} />
 
       {/* 3. Master-Detail Inbox & Full Text Reader */}
