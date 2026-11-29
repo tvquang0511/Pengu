@@ -1,12 +1,15 @@
 import type {
   AdaptStoryRequestDto,
   ArtStyleResponseDto,
+  CollectorSettingsDto,
   ComicResponseDto,
   CreateComicDto,
   CreateComicResponseDto,
   CreateStoryDto,
   DialogueLineDto,
   DiscoverySourceResponseDto,
+  HealthDetailsResponseDto,
+  MaintenanceQueuesResponseDto,
   StoryResponseDto,
   UpdateStoryAdaptationDto,
   UpdateStoryboardPanelsDto,
@@ -223,6 +226,9 @@ export const apiClient = {
     id: string,
     payload: Partial<{
       name: string;
+      config: Record<string, unknown>;
+      category: string;
+      language: string;
       isEnabled: boolean;
       autoScore: boolean;
       fetchFullArticle: boolean;
@@ -328,6 +334,78 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  createManualCandidate: (payload: {
+    title: string;
+    originalText: string;
+    sourceUrl?: string;
+    sourceName?: string;
+    category?: string;
+    autoScore?: boolean;
+  }) =>
+    request<StoryResponseDto>("/discovery/candidates/manual", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateCandidate: (
+    id: string,
+    payload: Partial<{
+      title: string;
+      originalText: string;
+      isBookmarked: boolean;
+      editorNote: string;
+    }>,
+  ) =>
+    request<StoryResponseDto>(`/discovery/candidates/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCandidate: (id: string) =>
+    request<{ deletedId: string }>(`/discovery/candidates/${id}`, {
+      method: "DELETE",
+    }),
+
+  reExtractCandidate: (id: string, forceJina = false) =>
+    request<StoryResponseDto>(`/discovery/candidates/${id}/re-extract`, {
+      method: "POST",
+      body: JSON.stringify({ forceJina }),
+    }),
+
+  bulkCandidateAction: (payload: {
+    ids: string[];
+    action: "APPROVE" | "REJECT" | "DELETE" | "RESCORE";
+    autoAdapt?: boolean;
+  }) =>
+    request<{ action: string; processedCount: number }>(
+      "/discovery/candidates/bulk",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  getCollectorSettings: () =>
+    request<CollectorSettingsDto>("/discovery/settings"),
+
+  updateCollectorSettings: (payload: Partial<CollectorSettingsDto>) =>
+    request<CollectorSettingsDto>("/discovery/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  getHealthDetails: () =>
+    request<HealthDetailsResponseDto>("/health/details"),
+
+  getMaintenanceQueues: () =>
+    request<MaintenanceQueuesResponseDto>("/maintenance/queues"),
+
+  retryFailedQueueJobs: (queueName: string) =>
+    request<{ queue: string; retriedCount: number }>(
+      `/maintenance/queues/${queueName}/retry-failed`,
+      { method: "POST" },
+    ),
 
   // Images & Assets (Sprint 5)
   getAssetContentUrl: (assetId: string) =>

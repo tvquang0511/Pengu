@@ -64,9 +64,43 @@ export interface StoryDiscoveryMetadataDto {
   scoringStatus: "IDLE" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
   score?: StoryScoreResultDto;
   decision: "PENDING" | "APPROVED" | "REJECTED";
+  isBookmarked?: boolean;
+  editorNote?: string;
   collectedAt: string;
   scoredAt?: string;
+  reExtractedAt?: string;
   error?: string;
+}
+
+export interface CollectorSettingsDto {
+  minContentLength: number;
+  maxContentLength: number;
+  blacklistKeywords: string[];
+  includeKeywords: string[];
+}
+
+export interface MaintenanceQueuesResponseDto {
+  timestamp: string;
+  queues: Array<{
+    name: string;
+    counts: {
+      waiting?: number;
+      active?: number;
+      completed?: number;
+      failed?: number;
+      delayed?: number;
+    };
+  }>;
+}
+
+export interface HealthDetailsResponseDto {
+  status: string;
+  uptimeSeconds: number;
+  checks: {
+    database: { status: string; latencyMs: number };
+    redis: { status: string; latencyMs: number };
+    storage: { status: string; path: string };
+  };
 }
 
 export interface EmotionalBeatDto {
