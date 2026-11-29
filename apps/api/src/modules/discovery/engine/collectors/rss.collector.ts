@@ -47,6 +47,19 @@ function extractAtomLink(linkField: unknown): string {
 }
 
 export function parseRssOrAtomXml(xml: string, limit = 15): ParsedRssEntry[] {
+  const trimmed = xml.trimStart().toLowerCase();
+  if (
+    trimmed.startsWith("<!doctype html") ||
+    trimmed.startsWith("<html") ||
+    (!trimmed.includes("<rss") &&
+      !trimmed.includes("<feed") &&
+      !trimmed.includes("<channel"))
+  ) {
+    throw new Error(
+      "URL này là trang bài viết HTML chứ không phải RSS/Atom XML feed. Hãy dùng tab 'Test Link bài viết' (POST /api/v1/discovery/collect/urls) để lấy bài lẻ.",
+    );
+  }
+
   const parser = new XMLParser({
     ignoreAttributes: false,
     attributeNamePrefix: "@_",
@@ -54,7 +67,14 @@ export function parseRssOrAtomXml(xml: string, limit = 15): ParsedRssEntry[] {
     trimValues: true,
   });
 
-  const parsed = parser.parse(xml) as Record<string, any>;
+  let parsed: Record<string, any>;
+  try {
+    parsed = parser.parse(xml) as Record<string, any>;
+  } catch (error) {
+    throw new Error(
+      `Không thể đọc XML RSS/Atom hợp lệ (${error instanceof Error ? error.message : "invalid XML"}). Hãy kiểm tra lại link RSS.`,
+    );
+  }
   const entries: ParsedRssEntry[] = [];
 
   // RSS 2.0
