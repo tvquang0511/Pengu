@@ -1,6 +1,6 @@
 # Content Intelligence — Thu Thập & Chấm Điểm Nội Dung
 
-[← Features](./README.md) | [Trang chủ Wiki](../README.md)
+[← Features](./README.md) | [Trang chủ Wiki](../README.md) | [Kiến trúc Content Collector chi tiết →](./content-collector-architecture.md)
 
 ---
 

@@ -19,6 +19,7 @@
 | :--- | :--- | :--- |
 | **Roadmap (Sprints 1–6)** | [ROADMAP.md](./ROADMAP.md) | Lộ trình 6 Sprint nền tảng (đã hoàn thành 100%) |
 | **Upgrade Roadmap (Sprints 7–9)** | [UPGRADE_ROADMAP.md](./UPGRADE_ROADMAP.md) | Lộ trình nâng cấp: n8n Automation Hub, Playwright Google Pro Image (0đ API), Publish Package & Cost Guard |
+| **Kế hoạch Công đoạn 1 (Discovery)** | [plans/stage-1-content-discovery-plan.md](./plans/stage-1-content-discovery-plan.md) | Kế hoạch chi tiết nâng cấp Tìm kiếm & Thu thập nội dung (Sources, Reddit/News, n8n Ingest, Pre-Filter, AI Scoring v2) |
 | **Sprint 1 Setup & DoD** | [SETUP_AND_SPRINT1_REVIEW.md](./SETUP_AND_SPRINT1_REVIEW.md) | Hướng dẫn cài đặt Docker, Prisma migration, chạy local & checklist Sprint 1 |
 | **Sprint 2 Plan** | [SPRINT_2_PLAN.md](./SPRINT_2_PLAN.md) | Đặc tả kỹ thuật chi tiết cho Story Adaptation Engine |
 | **E2E Test Scenario** | [E2E_TEST_SCENARIO_SPRINT1_TO_3.md](./E2E_TEST_SCENARIO_SPRINT1_TO_3.md) | Kịch bản kiểm thử tự động & kiểm thử thủ công trên trình duyệt |
@@ -46,6 +47,7 @@ docs/
 │   ├── README.md                          # Tổng hợp tính năng & REST API Reference
 │   ├── story-input-and-management.md      # Nhập truyện thủ công, Validation & Quản lý Story
 │   ├── content-intelligence.md            # RSS/URL Collectors, Deduplication & AI Scoring
+│   ├── content-collector-architecture.md  # Kiến trúc chi tiết @storycanvas/content-collector & /collector UI
 │   ├── story-adaptation.md                # LLM Adaptation, Dual-Mode & Google Pro Bridge
 │   ├── storyboard-engine.md               # Chia 4–24 Panels, Character Links & Versioning
 │   ├── image-generation-and-rendering.md  # Prompt Builder, Image Providers & SVG/Sharp Export
