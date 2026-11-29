@@ -1,0 +1,74 @@
+export type CollectorSourceType =
+  | "RSS"
+  | "URLS"
+  | "REDDIT"
+  | "YOUTUBE_COMMENTS"
+  | "YOUTUBE_TRANSCRIPT"
+  | "SEED_MATRIX"
+  | "INGEST";
+
+export interface CollectedItem {
+  title: string;
+  originalText: string;
+  sourceUrl: string | null;
+  cleanUrl: string | null;
+  sourceName: string;
+  sourceType: CollectorSourceType;
+  language: string;
+  category?: string;
+  author?: string;
+  publishedAt?: string;
+  engagementScore?: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PreFilterOptions {
+  minContentLength?: number;
+  maxContentLength?: number;
+  blacklistKeywords?: string[];
+}
+
+export interface PreFilterRejection {
+  item: CollectedItem;
+  reason: string;
+}
+
+export interface PreFilterResult {
+  accepted: CollectedItem[];
+  rejected: PreFilterRejection[];
+}
+
+export interface DeduplicationCandidate {
+  cleanUrl?: string | null;
+  contentHash?: string | null;
+  title?: string | null;
+}
+
+export interface DeduplicationResult {
+  unique: Array<CollectedItem & { contentHash: string }>;
+  duplicates: Array<{ item: CollectedItem; reason: "url" | "hash" | "title" }>;
+}
+
+export interface RssCollectorConfig {
+  feedUrl: string;
+  sourceName?: string;
+  limit?: number;
+  language?: string;
+  category?: string;
+  fetchFullArticle?: boolean;
+  fullArticleThreshold?: number;
+  maxConcurrency?: number;
+}
+
+export interface UrlBatchCollectorConfig {
+  urls: string[];
+  sourceName?: string;
+  language?: string;
+  category?: string;
+  maxConcurrency?: number;
+}
+
+export interface ContentCollector<TConfig = Record<string, unknown>> {
+  readonly type: CollectorSourceType;
+  collect(config: TConfig): Promise<CollectedItem[]>;
+}
