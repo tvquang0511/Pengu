@@ -5,6 +5,7 @@
 ### Tài liệu chuyên sâu trong mục Overview
 * [Kiến Trúc Monorepo & Phân Tách Biến Môi Trường](./architecture-and-monorepo.md)
 * [Thiết Kế Cơ Sở Dữ Liệu (Prisma 7 & 10 Bảng PostgreSQL)](./database-schema.md)
+* [Hướng Dẫn Đọc Code Theo Luồng Chính (Code Reading Guide)](./code-reading-guide.md)
 
 ---
 

@@ -35,7 +35,8 @@ docs/
 ├── overview/
 │   ├── README.md                          # Tổng quan sản phẩm & Tech Stack
 │   ├── architecture-and-monorepo.md       # Cấu trúc Monorepo, .env & Dependency Graph
-│   └── database-schema.md                 # Chi tiết 10 bảng PostgreSQL, Enums & ERD
+│   ├── database-schema.md                 # Chi tiết 10 bảng PostgreSQL, Enums & ERD
+│   └── code-reading-guide.md              # Hướng dẫn đọc code từng file, hàm & Input/Output
 ├── pipeline/
 │   └── README.md                          # Pipeline nghiệp vụ 5 chặng & 5 Human Checkpoints
 ├── flow/
