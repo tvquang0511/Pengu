@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { QueueModule } from "../../queue/queue.module.js";
+import { CollectorSettingsService } from "./collector-settings.service.js";
 import { DiscoveryCandidatesService } from "./discovery-candidates.service.js";
 import { DiscoveryController } from "./discovery.controller.js";
 import { DiscoveryIngestService } from "./discovery-ingest.service.js";
@@ -11,12 +12,14 @@ import { DiscoverySourcesService } from "./discovery-sources.service.js";
   imports: [QueueModule],
   controllers: [DiscoveryController, DiscoverySourcesController],
   providers: [
+    CollectorSettingsService,
     DiscoveryIngestService,
     DiscoveryCandidatesService,
     DiscoverySourcesService,
     DiscoveryService,
   ],
   exports: [
+    CollectorSettingsService,
     DiscoveryService,
     DiscoveryIngestService,
     DiscoveryCandidatesService,

@@ -3,10 +3,38 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { CandidateDecisionSchema } from "../../schemas/index.js";
+import { z } from "zod";
 import { PrismaService } from "../../database/prisma.service.js";
 import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.service.js";
 import { StoryScoringQueueService } from "../../queue/story-scoring-queue.service.js";
+import { CandidateDecisionSchema } from "../../schemas/index.js";
+import {
+  cleanUrl,
+  computeContentHash,
+  fetchAndExtractArticle,
+} from "./engine/index.js";
+
+const UpdateCandidateSchema = z.object({
+  title: z.string().min(1).max(500).optional(),
+  originalText: z.string().min(1).max(12000).optional(),
+  isBookmarked: z.boolean().optional(),
+  editorNote: z.string().max(1000).optional(),
+});
+
+const BulkCandidateActionSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+  action: z.enum(["APPROVE", "REJECT", "DELETE", "RESCORE"]),
+  autoAdapt: z.boolean().optional().default(true),
+});
+
+const CreateManualCandidateSchema = z.object({
+  title: z.string().min(2).max(500),
+  originalText: z.string().min(20).max(12000),
+  sourceUrl: z.string().url().optional().or(z.literal("")),
+  sourceName: z.string().max(150).optional().default("Nhập thủ công"),
+  category: z.string().max(80).optional().default("tinh-yeu"),
+  autoScore: z.boolean().optional().default(true),
+});
 
 @Injectable()
 export class DiscoveryCandidatesService {
@@ -91,6 +119,199 @@ export class DiscoveryCandidatesService {
       if (scoreB !== scoreA) return scoreB - scoreA;
       return b.createdAt.getTime() - a.createdAt.getTime();
     });
+  }
+
+  async createManualCandidate(rawBody: unknown) {
+    const parsed = CreateManualCandidateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid manual story payload",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const dto = parsed.data;
+    const normalizedUrl = cleanUrl(dto.sourceUrl || null);
+    const contentHash = computeContentHash(dto.originalText);
+
+    const story = await this.prisma.story.create({
+      data: {
+        title: dto.title.trim(),
+        originalText: dto.originalText.trim(),
+        sourceUrl: normalizedUrl,
+        sourceTitle: dto.sourceName,
+        language: "vi",
+        status: "DRAFT",
+        metadata: {
+          discovery: {
+            isCandidate: true,
+            sourceType: "manual",
+            sourceName: dto.sourceName,
+            category: dto.category,
+            cleanUrl: normalizedUrl,
+            contentHash,
+            extractor: "manual",
+            scoringStatus: dto.autoScore ? "QUEUED" : "IDLE",
+            decision: "PENDING",
+            isBookmarked: false,
+            collectedAt: new Date().toISOString(),
+          },
+        } as any,
+      },
+    });
+
+    if (dto.autoScore) {
+      await this.scoringQueue.enqueue(story.id, "auto");
+    }
+
+    return story;
+  }
+
+  async updateCandidate(storyId: string, rawBody: unknown) {
+    const parsed = UpdateCandidateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid candidate update payload",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+    });
+    if (!story) {
+      throw new NotFoundException(`Story "${storyId}" not found`);
+    }
+
+    const dto = parsed.data;
+    const currentMeta = (story.metadata as Record<string, any> | null) ?? {};
+    const currentDiscovery = currentMeta.discovery ?? {};
+
+    return this.prisma.story.update({
+      where: { id: storyId },
+      data: {
+        ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+        ...(dto.originalText !== undefined
+          ? { originalText: dto.originalText.trim() }
+          : {}),
+        metadata: {
+          ...currentMeta,
+          discovery: {
+            ...currentDiscovery,
+            ...(dto.originalText !== undefined
+              ? { contentHash: computeContentHash(dto.originalText.trim()) }
+              : {}),
+            ...(dto.isBookmarked !== undefined
+              ? { isBookmarked: dto.isBookmarked }
+              : {}),
+            ...(dto.editorNote !== undefined
+              ? { editorNote: dto.editorNote }
+              : {}),
+          },
+        } as any,
+      },
+    });
+  }
+
+  async deleteCandidate(storyId: string) {
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+    });
+    if (!story) {
+      throw new NotFoundException(`Story "${storyId}" not found`);
+    }
+
+    await this.prisma.story.delete({ where: { id: storyId } });
+    return { deletedId: storyId };
+  }
+
+  async reExtractCandidate(storyId: string, forceJina = false) {
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+    });
+    if (!story) {
+      throw new NotFoundException(`Story "${storyId}" not found`);
+    }
+    if (!story.sourceUrl) {
+      throw new BadRequestException("Story does not have a sourceUrl to re-extract");
+    }
+
+    const extracted = await fetchAndExtractArticle(story.sourceUrl, {
+      enableJinaFallback: true,
+      ...(forceJina
+        ? {
+            fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+              const urlStr = String(input);
+              if (!urlStr.startsWith("https://r.jina.ai/")) {
+                return new Response("", { status: 403 });
+              }
+              return fetch(input, init);
+            }) as typeof fetch,
+          }
+        : {}),
+    });
+
+    if (!extracted || extracted.content.length < 80) {
+      throw new BadRequestException(
+        "Không thể bóc thêm nội dung từ đường dẫn bài gốc.",
+      );
+    }
+
+    const currentMeta = (story.metadata as Record<string, any> | null) ?? {};
+    const currentDiscovery = currentMeta.discovery ?? {};
+
+    return this.prisma.story.update({
+      where: { id: storyId },
+      data: {
+        originalText: extracted.content,
+        metadata: {
+          ...currentMeta,
+          discovery: {
+            ...currentDiscovery,
+            extractor: extracted.extractor,
+            contentHash: computeContentHash(extracted.content),
+            reExtractedAt: new Date().toISOString(),
+          },
+        } as any,
+      },
+    });
+  }
+
+  async bulkAction(rawBody: unknown) {
+    const parsed = BulkCandidateActionSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid bulk action payload",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const { ids, action, autoAdapt } = parsed.data;
+    let processedCount = 0;
+
+    if (action === "DELETE") {
+      const deleted = await this.prisma.story.deleteMany({
+        where: { id: { in: ids } },
+      });
+      return { action, processedCount: deleted.count };
+    }
+
+    for (const id of ids) {
+      try {
+        if (action === "APPROVE") {
+          await this.decideCandidate(id, { decision: "APPROVED", autoAdapt });
+        } else if (action === "REJECT") {
+          await this.decideCandidate(id, { decision: "REJECTED", autoAdapt: false });
+        } else if (action === "RESCORE") {
+          await this.triggerScore(id);
+        }
+        processedCount++;
+      } catch {
+        // Continue remaining items in bulk batch
+      }
+    }
+
+    return { action, processedCount };
   }
 
   async triggerScore(storyId: string) {

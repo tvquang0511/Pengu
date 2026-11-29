@@ -1,12 +1,15 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
+  Optional,
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from "@nestjs/common";
@@ -18,17 +21,25 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { CollectorSettingsService } from "./collector-settings.service.js";
 import { DiscoveryService } from "./discovery.service.js";
 import {
+  BulkCandidateActionSwaggerDto,
   CandidateDecisionSwaggerDto,
   CollectFromRssSwaggerDto,
   CollectFromUrlsSwaggerDto,
+  CreateManualCandidateSwaggerDto,
+  UpdateCandidateSwaggerDto,
+  UpdateCollectorSettingsSwaggerDto,
 } from "./dto/discovery-swagger.dto.js";
 
 @ApiTags("Discovery (Content Intelligence)")
 @Controller("discovery")
 export class DiscoveryController {
-  constructor(private readonly discoveryService: DiscoveryService) {}
+  constructor(
+    private readonly discoveryService: DiscoveryService,
+    @Optional() private readonly settingsService?: CollectorSettingsService,
+  ) {}
 
   @Get("candidates")
   @ApiOperation({
@@ -137,5 +148,75 @@ export class DiscoveryController {
     @Body() body: Record<string, unknown>,
   ) {
     return this.discoveryService.decideCandidate(id, body);
+  }
+
+  @Post("candidates/manual")
+  @ApiOperation({
+    summary: "Nhập nhanh 1 câu chuyện thủ công trực tiếp vào Discovery Inbox",
+  })
+  @ApiBody({ type: CreateManualCandidateSwaggerDto })
+  @ApiResponse({ status: 201, description: "Đã lưu ứng viên thủ công" })
+  createManualCandidate(@Body() body: Record<string, unknown>) {
+    return this.discoveryService.createManualCandidate(body);
+  }
+
+  @Post("candidates/bulk")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Thao tác hàng loạt (APPROVE / REJECT / DELETE / RESCORE)",
+  })
+  @ApiBody({ type: BulkCandidateActionSwaggerDto })
+  bulkAction(@Body() body: Record<string, unknown>) {
+    return this.discoveryService.bulkAction(body);
+  }
+
+  @Patch("candidates/:id")
+  @ApiOperation({
+    summary: "Sửa nhanh tiêu đề, nội dung, bookmark sao hoặc ghi chú biên tập",
+  })
+  @ApiParam({ name: "id", description: "UUID của Story ứng viên" })
+  @ApiBody({ type: UpdateCandidateSwaggerDto })
+  updateCandidate(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.discoveryService.updateCandidate(id, body);
+  }
+
+  @Delete("candidates/:id")
+  @ApiOperation({ summary: "Xóa vĩnh viễn 1 câu chuyện khỏi cơ sở dữ liệu" })
+  @ApiParam({ name: "id", description: "UUID của Story ứng viên" })
+  deleteCandidate(@Param("id", new ParseUUIDPipe()) id: string) {
+    return this.discoveryService.deleteCandidate(id);
+  }
+
+  @Post("candidates/:id/re-extract")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Bóc lại toàn bộ nội dung từ link bài gốc (Readability hoặc ép Jina Reader)",
+  })
+  @ApiParam({ name: "id", description: "UUID của Story ứng viên" })
+  reExtractCandidate(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body?: { forceJina?: boolean },
+  ) {
+    return this.discoveryService.reExtractCandidate(id, Boolean(body?.forceJina));
+  }
+
+  @Get("settings")
+  @ApiOperation({
+    summary: "Lấy cấu hình bộ lọc rác & từ khóa ưu tiên của Content Collector",
+  })
+  getSettings() {
+    return this.settingsService?.getSettings();
+  }
+
+  @Patch("settings")
+  @ApiOperation({
+    summary: "Cập nhật bộ lọc độ dài tối thiểu, từ khóa cấm & từ khóa ưu tiên",
+  })
+  @ApiBody({ type: UpdateCollectorSettingsSwaggerDto })
+  updateSettings(@Body() body: Record<string, unknown>) {
+    return this.settingsService?.updateSettings(body);
   }
 }

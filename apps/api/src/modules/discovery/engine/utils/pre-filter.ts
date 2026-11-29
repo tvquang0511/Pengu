@@ -30,6 +30,9 @@ export function applyPreFilter(
   const blacklist = (options.blacklistKeywords ?? DEFAULT_BLACKLIST_KEYWORDS)
     .map((k) => k.trim().toLowerCase())
     .filter(Boolean);
+  const includes = (options.includeKeywords ?? [])
+    .map((k) => k.trim().toLowerCase())
+    .filter(Boolean);
 
   const accepted: CollectedItem[] = [];
   const rejected: PreFilterResult["rejected"] = [];
@@ -57,6 +60,14 @@ export function applyPreFilter(
       rejected.push({
         item,
         reason: `blacklist_keyword:${matchedKeyword}`,
+      });
+      continue;
+    }
+
+    if (includes.length > 0 && !includes.some((kw) => combined.includes(kw))) {
+      rejected.push({
+        item,
+        reason: "missing_include_keyword",
       });
       continue;
     }

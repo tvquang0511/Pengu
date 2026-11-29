@@ -26,6 +26,7 @@ export interface PreFilterOptions {
   minContentLength?: number;
   maxContentLength?: number;
   blacklistKeywords?: string[];
+  includeKeywords?: string[];
 }
 
 export interface PreFilterRejection {

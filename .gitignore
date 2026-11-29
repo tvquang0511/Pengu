@@ -16,6 +16,7 @@ apps/api/src/generated/
 
 # Storage & generated assets
 storage/
+apps/api/data/
 
 # Logs & OS
 logs/

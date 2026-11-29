@@ -93,4 +93,24 @@ export class DiscoveryService {
   decideCandidate(storyId: string, rawBody: unknown) {
     return this.candidatesService.decideCandidate(storyId, rawBody);
   }
+
+  createManualCandidate(rawBody: unknown) {
+    return this.candidatesService.createManualCandidate(rawBody);
+  }
+
+  updateCandidate(storyId: string, rawBody: unknown) {
+    return this.candidatesService.updateCandidate(storyId, rawBody);
+  }
+
+  deleteCandidate(storyId: string) {
+    return this.candidatesService.deleteCandidate(storyId);
+  }
+
+  reExtractCandidate(storyId: string, forceJina = false) {
+    return this.candidatesService.reExtractCandidate(storyId, forceJina);
+  }
+
+  bulkAction(rawBody: unknown) {
+    return this.candidatesService.bulkAction(rawBody);
+  }
 }

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
   applyPreFilter,
   cleanUrl,
@@ -8,11 +8,13 @@ import {
 } from "./engine/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { StoryScoringQueueService } from "../../queue/story-scoring-queue.service.js";
+import { CollectorSettingsService } from "./collector-settings.service.js";
 
 export interface IngestOptions {
   autoScore: boolean;
   sourceId?: string;
   preFilter?: PreFilterOptions;
+  skipSavedSettings?: boolean;
 }
 
 @Injectable()
@@ -22,13 +24,28 @@ export class DiscoveryIngestService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly scoringQueue: StoryScoringQueueService,
+    @Optional() private readonly settingsService?: CollectorSettingsService,
   ) {}
 
   async ingestCollectedItems(items: CollectedItem[], options: IngestOptions) {
+    const savedSettings =
+      !options.skipSavedSettings && this.settingsService
+        ? await this.settingsService.getSettings()
+        : null;
+
     const preFiltered = applyPreFilter(items, {
-      minContentLength: options.preFilter?.minContentLength ?? 40,
-      maxContentLength: options.preFilter?.maxContentLength ?? 8000,
-      blacklistKeywords: options.preFilter?.blacklistKeywords,
+      minContentLength:
+        options.preFilter?.minContentLength ??
+        savedSettings?.minContentLength ??
+        40,
+      maxContentLength:
+        options.preFilter?.maxContentLength ??
+        savedSettings?.maxContentLength ??
+        8000,
+      blacklistKeywords:
+        options.preFilter?.blacklistKeywords ?? savedSettings?.blacklistKeywords,
+      includeKeywords:
+        options.preFilter?.includeKeywords ?? savedSettings?.includeKeywords,
     });
 
     if (preFiltered.rejected.length > 0) {

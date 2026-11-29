@@ -148,3 +148,67 @@ export class CandidateDecisionSwaggerDto {
   })
   autoAdapt?: boolean;
 }
+
+export class UpdateCandidateSwaggerDto {
+  @ApiPropertyOptional({ example: "Tiêu đề đã biên tập gọn lại" })
+  title?: string;
+
+  @ApiPropertyOptional({ example: "Nội dung câu chuyện đã chỉnh sửa sạch..." })
+  originalText?: string;
+
+  @ApiPropertyOptional({ example: true })
+  isBookmarked?: boolean;
+
+  @ApiPropertyOptional({ example: "Ý tưởng: vẽ cảnh mưa chiều rất đắt giá" })
+  editorNote?: string;
+}
+
+export class BulkCandidateActionSwaggerDto {
+  @ApiProperty({ type: [String], example: ["550e8400-e29b-41d4-a716-446655440000"] })
+  ids!: string[];
+
+  @ApiProperty({ enum: ["APPROVE", "REJECT", "DELETE", "RESCORE"], example: "DELETE" })
+  action!: "APPROVE" | "REJECT" | "DELETE" | "RESCORE";
+
+  @ApiPropertyOptional({ example: true, default: true })
+  autoAdapt?: boolean;
+}
+
+export class CreateManualCandidateSwaggerDto {
+  @ApiProperty({ example: "Chiếc ô rách dưới cơn mưa chiều" })
+  title!: string;
+
+  @ApiProperty({
+    example: "Anh và em quen nhau từ những năm đại học nghèo khó...",
+  })
+  originalText!: string;
+
+  @ApiPropertyOptional({ example: "Facebook Confession" })
+  sourceName?: string;
+
+  @ApiPropertyOptional({ example: "tinh-yeu" })
+  category?: string;
+
+  @ApiPropertyOptional({ example: true, default: true })
+  autoScore?: boolean;
+}
+
+export class UpdateCollectorSettingsSwaggerDto {
+  @ApiPropertyOptional({ example: 120 })
+  minContentLength?: number;
+
+  @ApiPropertyOptional({ example: 8000 })
+  maxContentLength?: number;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ["tuyển dụng", "quảng cáo", "khuyến mãi"],
+  })
+  blacklistKeywords?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ["tình yêu", "người yêu", "chia tay", "vợ chồng"],
+  })
+  includeKeywords?: string[];
+}
