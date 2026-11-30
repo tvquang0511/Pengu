@@ -7,11 +7,12 @@ import {
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
 } from "@nestjs/common";
-import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { ApiBody, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ComicsService } from "./comics.service.js";
 import {
   CreateComicInputDto,
@@ -24,9 +25,40 @@ export class ComicsController {
   constructor(private readonly comicsService: ComicsService) {}
 
   @Get("art-styles")
-  @ApiOperation({ summary: "Get active art styles" })
+  @ApiOperation({ summary: "Lấy danh sách các ArtStyle đang bật (data-driven)" })
   findArtStyles() {
     return this.comicsService.findArtStyles();
+  }
+
+  @Post("art-styles")
+  @ApiOperation({ summary: "Tạo ArtStyle mới (tự cấu hình basePrompt, colorPalette & visualRules)" })
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["name", "slug", "basePrompt"],
+      properties: {
+        name: { type: "string", example: "Màu Nước Buồn" },
+        slug: { type: "string", example: "sad-watercolor" },
+        description: { type: "string" },
+        basePrompt: { type: "string" },
+        negativePrompt: { type: "string" },
+        colorPalette: { type: "object" },
+        visualRules: { type: "object" },
+        isDefault: { type: "boolean", example: false },
+      },
+    },
+  })
+  createArtStyle(@Body() body: Record<string, unknown>) {
+    return this.comicsService.createArtStyle(body);
+  }
+
+  @Patch("art-styles/:id")
+  @ApiOperation({ summary: "Cập nhật ArtStyle (đổi màu, viền, hộp chữ, prompt không cần sửa code)" })
+  updateArtStyle(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.comicsService.updateArtStyle(id, body);
   }
 
   @Post("comics")

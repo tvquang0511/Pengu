@@ -39,40 +39,109 @@ export class PrismaService
   }
 
   async ensureDefaultArtStyle() {
-    try {
-      const existing = await this.artStyle.findUnique({
-        where: { slug: "hand-drawn-daily-comic" },
-      });
+    const defaultStyles = [
+      {
+        name: "Đen Trắng Bút Mực Tối Giản (TikTok)",
+        slug: "bw-sketchy-ink",
+        description:
+          "Phong cách truyện tranh đen-trắng nét mực vẽ tay tối giản trên nền trắng tinh, mắt chấm tròn, hộp chữ viền mực nguệch ngoạc chuẩn TikTok Photo Mode.",
+        basePrompt:
+          "Minimalist black-and-white sketchy ink doodle webcomic illustration on pure white background, simple round head, tiny black dot eyes, straight simple mouth, messy sketchy black hair, loose rough pen hatching shading, simple black and white clothing, generous empty white space at the top third of the frame, strictly NO text, NO words, NO letters, NO speech bubbles, NO frame border",
+        negativePrompt:
+          "color, colorful, gradient, text, words, Vietnamese text, speech bubble, watermark, border, frame, 3d render, photorealistic, complex background, busy background",
+        colorPalette: {
+          canvasBg: "#FFFFFF",
+          borderColor: "#111111",
+          boxFill: "#FFFFFF",
+          boxStroke: "#111111",
+          textColor: "#111111",
+        },
+        visualRules: {
+          borderStyle: "sketchy-ink",
+          boxStyle: "sketchy-rect",
+          narrationPosition: "top-center",
+          showFooter: false,
+          fontSize: 32,
+          artworkFit: "contain",
+          topReserveRatio: 0.22,
+          noTextInArtwork: true,
+        },
+        isDefault: true,
+        isActive: true,
+      },
+      {
+        name: "Nét vẽ tay đời thường (Pastel)",
+        slug: "hand-drawn-daily-comic",
+        description:
+          "Phong cách comic kể chuyện đời thường bằng nét vẽ tay đơn giản, màu pastel ấm áp, gần gũi.",
+        basePrompt:
+          "Simple hand-drawn 2D webcomic illustration, minimalist expressive characters, clean ink outlines, soft warm pastel colors, slice-of-life Vietnamese daily comic style, no text, no speech bubbles",
+        negativePrompt:
+          "text, watermark, speech bubble, letters, realistic 3d, photorealistic, complex shading",
+        colorPalette: {
+          canvasBg: "#FFFDF9",
+          borderColor: "#1E1E1E",
+          boxFill: "#FFFFFF",
+          boxStroke: "#1E1E1E",
+          textColor: "#111827",
+        },
+        visualRules: {
+          borderStyle: "clean-solid",
+          boxStyle: "clean-double",
+          narrationPosition: "top-center",
+          showFooter: false,
+          fontSize: 28,
+          artworkFit: "contain",
+          topReserveRatio: 0.16,
+          noTextInArtwork: true,
+        },
+        isDefault: false,
+        isActive: true,
+      },
+      {
+        name: "Anime Điện Ảnh Mưa Buồn",
+        slug: "cinematic-rainy-anime",
+        description:
+          "Phong cách anime cảm xúc điện ảnh tràn khung, tông màu lạnh buồn, phụ đề tối nổi bật cho truyện tình buồn.",
+        basePrompt:
+          "Emotional cinematic 2D anime illustration, soft moody lighting, rainy evening atmosphere, expressive melancholic characters, clean anime lineart, Makoto Shinkai inspired background, strictly NO text, NO subtitles, NO speech bubbles",
+        negativePrompt:
+          "text, subtitles, speech bubble, watermark, 3d, chibi, cartoon doodle, bright neon",
+        colorPalette: {
+          canvasBg: "#0F172A",
+          borderColor: "#0F172A",
+          boxFill: "rgba(15,23,42,0.82)",
+          boxStroke: "rgba(255,255,255,0.22)",
+          textColor: "#F8FAFC",
+        },
+        visualRules: {
+          borderStyle: "none",
+          boxStyle: "subtitle-bar",
+          narrationPosition: "bottom-center",
+          showFooter: false,
+          fontSize: 30,
+          artworkFit: "cover",
+          topReserveRatio: 0,
+          noTextInArtwork: true,
+        },
+        isDefault: false,
+        isActive: true,
+      },
+    ];
 
-      if (!existing) {
-        await this.artStyle.create({
-          data: {
-            name: "Nét vẽ tay đời thường (Default)",
-            slug: "hand-drawn-daily-comic",
-            description:
-              "Phong cách comic kể chuyện đời thường bằng nét vẽ tay đơn giản, nhân vật tối giản, gần gũi.",
-            basePrompt:
-              "Simple hand-drawn 2D webcomic illustration, minimalist expressive characters, clean ink outlines, soft warm pastel colors, slice-of-life Vietnamese daily comic style, no text, no speech bubbles",
-            negativePrompt:
-              "text, watermark, speech bubble, letters, realistic 3d, photorealistic, complex shading",
-            colorPalette: {
-              background: "#FFFDF9",
-              outline: "#1E1E1E",
-              accent: "#F59E0B",
-            },
-            visualRules: {
-              noTextInArtwork: true,
-              consistentCharacterOutlines: true,
-            },
-            isDefault: true,
-            isActive: true,
-          },
+    try {
+      for (const style of defaultStyles) {
+        const existing = await this.artStyle.findUnique({
+          where: { slug: style.slug },
         });
-        this.logger.log("Seeded default ArtStyle: hand-drawn-daily-comic");
+        if (!existing) {
+          await this.artStyle.create({ data: style });
+          this.logger.log(`Seeded ArtStyle: ${style.slug}`);
+        }
       }
     } catch (error) {
       this.logger.warn(
-        `Could not seed default ArtStyle on startup: ${(error as Error).message}`,
+        `Could not seed default ArtStyles on startup: ${(error as Error).message}`,
       );
     }
   }
