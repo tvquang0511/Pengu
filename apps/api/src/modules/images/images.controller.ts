@@ -102,6 +102,34 @@ export class ImagesController {
     });
   }
 
+  @Get("comics/:id/publish-package")
+  @ApiOperation({
+    summary:
+      "Đóng gói sẵn Tiêu đề + Caption + Hashtags TikTok + danh sách trang PNG đã render",
+  })
+  getPublishPackage(@Param("id", new ParseUUIDPipe()) id: string) {
+    return this.comicRenderer.getPublishPackage(id);
+  }
+
+  @Get("comics/:id/versions/:versionId/export-zip")
+  @ApiOperation({
+    summary:
+      "Tải trọn bộ slide PNG (slide-01.png...) + caption-tiktok.txt trong 1 file .zip",
+  })
+  async exportVersionZip(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+    @Res() res: Response,
+  ) {
+    const exported = await this.comicRenderer.exportVersionZip(id, versionId);
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${exported.fileName}"`,
+    );
+    res.send(exported.buffer);
+  }
+
   @Get("characters/references/:refId/content")
   @ApiOperation({ summary: "Stream binary image file for a CharacterReference" })
   async getCharacterReferenceContent(

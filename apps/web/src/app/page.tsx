@@ -20,6 +20,7 @@ import {
   type PanelGenerationJobDetail,
 } from "@/lib/api";
 import { PanelUploadControls } from "@/components/studio/PanelUploadControls";
+import { TikTokExportBar } from "@/components/studio/TikTokExportBar";
 
 export default function DashboardPage() {
   const [health, setHealth] = useState<{
@@ -2097,6 +2098,16 @@ export default function DashboardPage() {
                   </button>
                 </div>
               </div>
+
+              {renderedPages.length > 0 &&
+                selectedComicDetail &&
+                selectedVersionId && (
+                  <TikTokExportBar
+                    comicId={selectedComicDetail.id}
+                    versionId={selectedVersionId}
+                    totalPages={renderedPages.length}
+                  />
+                )}
 
               {renderedPages.length > 0 && (
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

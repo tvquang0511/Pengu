@@ -528,6 +528,27 @@ export const apiClient = {
   getAssetDownloadUrl: (assetId: string) =>
     `${API_BASE_URL}/assets/${assetId}/download`,
 
+  getVersionExportZipUrl: (comicId: string, versionId: string) =>
+    `${API_BASE_URL}/comics/${comicId}/versions/${versionId}/export-zip`,
+
+  getPublishPackage: (comicId: string) =>
+    request<{
+      comicId: string;
+      comicVersionId: string;
+      versionNumber: number;
+      title: string;
+      caption: string;
+      hashtags: string[];
+      totalPages: number;
+      publishable: boolean;
+      pages: Array<{
+        id: string;
+        pageNumber: number;
+        width?: number | null;
+        height?: number | null;
+      }>;
+    }>(`/comics/${comicId}/publish-package`),
+
   renderComicVersion: (
     comicId: string,
     versionId: string,
