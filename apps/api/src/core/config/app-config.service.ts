@@ -78,6 +78,15 @@ export class AppConfigService {
           this.config.get("OPENAI_API_KEY", { infer: true }),
         ),
         openaiModel: this.config.get("OPENAI_MODEL", { infer: true }),
+        cloudflareAccountId: maskSecret(
+          this.config.get("CLOUDFLARE_ACCOUNT_ID", { infer: true }),
+        ),
+        cloudflareApiToken: maskSecret(
+          this.config.get("CLOUDFLARE_API_TOKEN", { infer: true }),
+        ),
+        cloudflareImageModel: this.config.get("CLOUDFLARE_IMAGE_MODEL", {
+          infer: true,
+        }),
       },
       paths: {
         storageDir: this.storageDir,

@@ -4,11 +4,17 @@ import type {
   GenerateImageResponse,
   ImageGenerationProvider,
 } from "./image-provider.interface.js";
+import { CloudflareImageProvider } from "./providers/cloudflare-image.provider.js";
 import { FallbackSvgImageProvider } from "./providers/fallback-svg-image.provider.js";
 import { GeminiImageProvider } from "./providers/gemini-image.provider.js";
 import { OpenAiImageProvider } from "./providers/openai-image.provider.js";
 
-export type RequestedImageProvider = "auto" | "gemini" | "openai" | "fallback";
+export type RequestedImageProvider =
+  | "auto"
+  | "gemini"
+  | "openai"
+  | "cloudflare"
+  | "fallback";
 
 @Injectable()
 export class ImageGenerationService {
@@ -17,13 +23,15 @@ export class ImageGenerationService {
   constructor(
     private readonly geminiProvider: GeminiImageProvider,
     private readonly openAiProvider: OpenAiImageProvider,
+    private readonly cloudflareProvider: CloudflareImageProvider,
     private readonly fallbackProvider: FallbackSvgImageProvider,
   ) {}
 
   getProviderStatus() {
     return {
-      defaultPriority: ["gemini", "openai", "fallback"],
+      defaultPriority: ["cloudflare", "gemini", "openai", "fallback"],
       configured: {
+        cloudflare: this.cloudflareProvider.isConfigured(),
         gemini: this.geminiProvider.isConfigured(),
         openai: this.openAiProvider.isConfigured(),
         fallback: true,
@@ -40,9 +48,16 @@ export class ImageGenerationService {
         ? requested
         : envPreferred === "gemini" ||
             envPreferred === "openai" ||
+            envPreferred === "cloudflare" ||
             envPreferred === "fallback"
           ? envPreferred
           : "auto";
+
+    if (target === "cloudflare") {
+      return this.cloudflareProvider.isConfigured()
+        ? this.cloudflareProvider
+        : this.fallbackProvider;
+    }
 
     if (target === "gemini") {
       return this.geminiProvider.isConfigured()
@@ -60,6 +75,9 @@ export class ImageGenerationService {
       return this.fallbackProvider;
     }
 
+    if (this.cloudflareProvider.isConfigured()) {
+      return this.cloudflareProvider;
+    }
     if (this.geminiProvider.isConfigured()) {
       return this.geminiProvider;
     }

@@ -2,18 +2,21 @@ import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { rm } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import request from "supertest";
 import { App } from "supertest/types.js";
 import { PrismaModule } from "../../database/prisma.module.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { ImageGenerationProcessor } from "../../queue/image-generation.processor.js";
 import { ImageQueueService } from "../../queue/image-queue.service.js";
+import { CloudflareImageProvider } from "./providers/cloudflare-image.provider.js";
 import { FallbackSvgImageProvider } from "./providers/fallback-svg-image.provider.js";
 import { GeminiImageProvider } from "./providers/gemini-image.provider.js";
 import { OpenAiImageProvider } from "./providers/openai-image.provider.js";
 import { ImageGenerationService } from "./image-generation.service.js";
 import { ComicRendererService } from "./comic-renderer.service.js";
 import { ImagesController } from "./images.controller.js";
+import { PanelUploadService } from "./panel-upload.service.js";
 import { PromptBuilderService } from "./prompt-builder.service.js";
 import { StorageService } from "./storage.service.js";
 
@@ -194,6 +197,7 @@ describe("Character & Image Generation Engine Integration Flow (Sprint 5)", () =
     db.assets.clear();
     db.generationJobs.length = 0;
     enqueuedImageJobs.length = 0;
+    db.panel.imagePrompt = null;
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [PrismaModule],
@@ -201,10 +205,12 @@ describe("Character & Image Generation Engine Integration Flow (Sprint 5)", () =
       providers: [
         StorageService,
         PromptBuilderService,
+        CloudflareImageProvider,
         GeminiImageProvider,
         OpenAiImageProvider,
         FallbackSvgImageProvider,
         ImageGenerationService,
+        PanelUploadService,
         ComicRendererService,
         ImageGenerationProcessor,
         { provide: ImageQueueService, useValue: mockImageQueue },
@@ -297,5 +303,69 @@ describe("Character & Image Generation Engine Integration Flow (Sprint 5)", () =
 
     expect(imgRes.headers["content-type"]).toContain("image/png");
     expect(imgRes.body.length).toBeGreaterThan(100);
+  });
+
+  it("Returns panel prompt, uploads manual PNG asset, and supports CloudflareImageProvider (0đ)", async () => {
+    // 1. Get built prompt for copy-paste
+    const promptRes = await request(app.getHttpServer())
+      .get(`/api/v1/panels/${panelId}/prompt`)
+      .expect(200);
+
+    expect(promptRes.body.panelNumber).toBe(1);
+    expect(promptRes.body.prompt).toContain("NO text");
+
+    // 2. Upload manual PNG image
+    const samplePng = await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 4,
+        background: { r: 240, g: 245, b: 255, alpha: 1 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const uploadRes = await request(app.getHttpServer())
+      .post(`/api/v1/panels/${panelId}/upload-asset`)
+      .send({
+        imageBase64: `data:image/png;base64,${samplePng.toString("base64")}`,
+        mimeType: "image/png",
+        fileName: "my-gemini-panel.png",
+      })
+      .expect(201);
+
+    expect(uploadRes.body.asset.isSelected).toBe(true);
+    expect(uploadRes.body.asset.metadata.provider).toBe("manual-upload");
+
+    // 3. Test CloudflareImageProvider with mocked response
+    process.env.CLOUDFLARE_ACCOUNT_ID = "test-acc-id";
+    process.env.CLOUDFLARE_API_TOKEN = "test-cf-token";
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: { image: samplePng.toString("base64") },
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+
+    const cfProvider = new CloudflareImageProvider();
+    expect(cfProvider.isConfigured()).toBe(true);
+    const cfResult = await cfProvider.generateImage({
+      prompt: "Simple minimalist webcomic panel, no text",
+    });
+
+    expect(cfResult.provider).toBe("cloudflare");
+    expect(cfResult.actualCost).toBe(0);
+    expect(cfResult.buffer.length).toBeGreaterThan(50);
+
+    fetchSpy.mockRestore();
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    delete process.env.CLOUDFLARE_API_TOKEN;
   });
 });

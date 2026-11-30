@@ -6,23 +6,25 @@ import {
   HttpCode,
   HttpStatus,
   NotFoundException,
+  Optional,
   Param,
   ParseUUIDPipe,
   Post,
   Res,
 } from "@nestjs/common";
-import { ApiOperation, ApiTags } from "@nestjs/swagger";
+import { ApiBody, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { PrismaService } from "../../database/prisma.service.js";
 import { ImageQueueService } from "../../queue/image-queue.service.js";
 import {
-  ImageGenerationService,
-  type RequestedImageProvider,
-} from "./image-generation.service.js";
-import {
   ComicRendererService,
   type RenderLayoutMode,
 } from "./comic-renderer.service.js";
+import {
+  ImageGenerationService,
+  type RequestedImageProvider,
+} from "./image-generation.service.js";
+import { PanelUploadService } from "./panel-upload.service.js";
 import { StorageService } from "./storage.service.js";
 
 @ApiTags("Images & Assets")
@@ -34,6 +36,7 @@ export class ImagesController {
     private readonly imageService: ImageGenerationService,
     private readonly imageQueue: ImageQueueService,
     private readonly comicRenderer: ComicRendererService,
+    @Optional() private readonly panelUpload?: PanelUploadService,
   ) {}
 
   @Get("images/status")
@@ -198,6 +201,49 @@ export class ImagesController {
     });
 
     return { panelId: id, status: "QUEUED" };
+  }
+
+  @Get("panels/:id/prompt")
+  @ApiOperation({
+    summary: "Lấy prompt vẽ ảnh chuẩn của 1 Panel (để copy sang Gemini Pro / ImageFX)",
+  })
+  @ApiParam({ name: "id", description: "UUID của Panel" })
+  getPanelPrompt(@Param("id", new ParseUUIDPipe()) id: string) {
+    if (!this.panelUpload) {
+      throw new BadRequestException("PanelUploadService is not available");
+    }
+    return this.panelUpload.getPanelPrompt(id);
+  }
+
+  @Post("panels/:id/upload-asset")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      "Upload ảnh thủ công (PNG/JPG/WebP dạng base64) cho 1 Panel và đặt làm ảnh đang chọn",
+  })
+  @ApiParam({ name: "id", description: "UUID của Panel" })
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["imageBase64"],
+      properties: {
+        imageBase64: {
+          type: "string",
+          description: "Chuỗi base64 hoặc data URL (data:image/png;base64,...)",
+        },
+        mimeType: { type: "string", example: "image/png" },
+        fileName: { type: "string", example: "panel-1.png" },
+      },
+    },
+  })
+  uploadPanelAsset(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    if (!this.panelUpload) {
+      throw new BadRequestException("PanelUploadService is not available");
+    }
+    return this.panelUpload.uploadPanelAsset(id, body);
   }
 
   @Post("panels/:id/select-asset")

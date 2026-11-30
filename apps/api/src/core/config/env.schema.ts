@@ -16,7 +16,7 @@ export const EnvSchema = z.object({
     .optional()
     .default("auto"),
   IMAGE_PROVIDER: z
-    .enum(["auto", "gemini", "openai", "fallback", ""])
+    .enum(["auto", "gemini", "openai", "cloudflare", "fallback", ""])
     .optional()
     .default("auto"),
 
@@ -26,6 +26,14 @@ export const EnvSchema = z.object({
 
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().optional().default("gpt-4o-mini"),
+
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  CLOUDFLARE_IMAGE_MODEL: z
+    .string()
+    .optional()
+    .default("@cf/black-forest-labs/flux-1-schnell"),
+  CLOUDFLARE_FLUX_STEPS: z.coerce.number().int().min(1).max(8).optional().default(6),
 
   STORAGE_LOCAL_PATH: z.string().min(1).default("./storage"),
   LOG_DIR: z.string().min(1).default("./logs"),

@@ -3,7 +3,10 @@ import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import { randomUUID } from "node:crypto";
 import { PrismaService } from "../database/prisma.service.js";
-import { ImageGenerationService } from "../modules/images/image-generation.service.js";
+import {
+  ImageGenerationService,
+  type RequestedImageProvider,
+} from "../modules/images/image-generation.service.js";
 import { PromptBuilderService } from "../modules/images/prompt-builder.service.js";
 import { StorageService } from "../modules/images/storage.service.js";
 import type { ImageJobPayload } from "./image-queue.service.js";
@@ -39,7 +42,7 @@ export class ImageGenerationProcessor extends WorkerHost {
 
   private async processCharacterSheet(
     characterId: string,
-    provider: "auto" | "gemini" | "openai" | "fallback",
+    provider: RequestedImageProvider,
   ) {
     const character = await this.prisma.character.findUnique({
       where: { id: characterId },
@@ -112,7 +115,7 @@ export class ImageGenerationProcessor extends WorkerHost {
     panelId: string,
     workflowRunId?: string,
     promptOverride?: string,
-    provider: "auto" | "gemini" | "openai" | "fallback" = "auto",
+    provider: RequestedImageProvider = "auto",
   ) {
     const panel = await this.prisma.panel.findUnique({
       where: { id: panelId },
