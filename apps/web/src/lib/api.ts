@@ -504,6 +504,26 @@ export const apiClient = {
       },
     ),
 
+  getPanelPrompt: (panelId: string) =>
+    request<{
+      panelId: string;
+      panelNumber: number;
+      prompt: string;
+      negativePrompt: string;
+    }>(`/panels/${panelId}/prompt`),
+
+  uploadPanelAsset: (
+    panelId: string,
+    payload: { imageBase64: string; mimeType?: string; fileName?: string },
+  ) =>
+    request<{ panelId: string; asset: PanelAssetDetail }>(
+      `/panels/${panelId}/upload-asset`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    ),
+
   // Comic Rendering & Social Export (Sprint 6)
   getAssetDownloadUrl: (assetId: string) =>
     `${API_BASE_URL}/assets/${assetId}/download`,

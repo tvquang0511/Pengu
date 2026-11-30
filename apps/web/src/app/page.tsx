@@ -19,6 +19,7 @@ import {
   type PanelAssetDetail,
   type PanelGenerationJobDetail,
 } from "@/lib/api";
+import { PanelUploadControls } from "@/components/studio/PanelUploadControls";
 
 export default function DashboardPage() {
   const [health, setHealth] = useState<{
@@ -76,7 +77,7 @@ export default function DashboardPage() {
   const [storyboardPrompt, setStoryboardPrompt] = useState<string | null>(null);
   const [storyboardJsonInput, setStoryboardJsonInput] = useState("");
   const [imageProvider, setImageProvider] = useState<
-    "auto" | "gemini" | "openai" | "fallback"
+    "auto" | "cloudflare" | "gemini" | "openai" | "fallback"
   >("auto");
   const [isGeneratingImages, setIsGeneratingImages] = useState(false);
   const [renderLayoutMode, setRenderLayoutMode] = useState<
@@ -1689,12 +1690,18 @@ export default function DashboardPage() {
                   value={imageProvider}
                   onChange={(e) =>
                     setImageProvider(
-                      e.target.value as "auto" | "gemini" | "openai" | "fallback",
+                      e.target.value as
+                        | "auto"
+                        | "cloudflare"
+                        | "gemini"
+                        | "openai"
+                        | "fallback",
                     )
                   }
                   className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
                 >
                   <option value="auto">Image: Auto</option>
+                  <option value="cloudflare">Cloudflare Flux (Free 0đ)</option>
                   <option value="gemini">Imagen (Gemini)</option>
                   <option value="openai">OpenAI Image</option>
                   <option value="fallback">Doodle SVG (0đ)</option>
@@ -1845,6 +1852,17 @@ export default function DashboardPage() {
                             Regenerate Panel
                           </button>
                         </div>
+                        <PanelUploadControls
+                          panelId={panel.id}
+                          panelNumber={pIdx + 1}
+                          onUploaded={async () => {
+                            if (!selectedComicDetail) return;
+                            const updated = await apiClient.getComicById(
+                              selectedComicDetail.id,
+                            );
+                            syncStoryboardEditor(updated, selectedVersionId);
+                          }}
+                        />
                         {(() => {
                           const selectedAsset =
                             panel.assets?.find((a) => a.isSelected) ??
