@@ -89,7 +89,15 @@ export class AppConfigService {
         }),
       },
       paths: {
+        storageProvider:
+          this.config.get("STORAGE_PROVIDER", { infer: true }) || "local",
         storageDir: this.storageDir,
+        s3Endpoint:
+          this.config.get("S3_ENDPOINT", { infer: true }) || "(not set)",
+        s3Bucket:
+          this.config.get("S3_BUCKET", { infer: true }) || "storycanvas-assets",
+        s3PublicBaseUrl:
+          this.config.get("S3_PUBLIC_BASE_URL", { infer: true }) || "(not set)",
         logDir: this.logDir,
       },
     };

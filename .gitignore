@@ -15,7 +15,8 @@ apps/api/src/generated/
 .env.*.local
 
 # Storage & generated assets
-storage/
+/storage/
+/apps/api/storage/
 apps/api/data/
 
 # Logs & OS

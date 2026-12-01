@@ -35,7 +35,18 @@ export const EnvSchema = z.object({
     .default("@cf/black-forest-labs/flux-1-schnell"),
   CLOUDFLARE_FLUX_STEPS: z.coerce.number().int().min(1).max(8).optional().default(6),
 
+  STORAGE_PROVIDER: z
+    .enum(["local", "s3", "r2", "minio", ""])
+    .optional()
+    .default("local"),
   STORAGE_LOCAL_PATH: z.string().min(1).default("./storage"),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().optional().default("auto"),
+  S3_BUCKET: z.string().optional().default("storycanvas-assets"),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_PUBLIC_BASE_URL: z.string().optional(),
+  S3_FORCE_PATH_STYLE: z.string().optional().default("true"),
   LOG_DIR: z.string().min(1).default("./logs"),
   LOG_LEVEL: z
     .enum(["debug", "info", "warn", "error"])

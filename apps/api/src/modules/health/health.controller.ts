@@ -4,6 +4,7 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Queue } from "bullmq";
 import { access, constants, mkdir } from "node:fs/promises";
 import { AppConfigService } from "../../core/config/app-config.service.js";
+import { StorageService } from "../../core/storage/storage.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { AiService } from "../ai/ai.service.js";
 import { ImageGenerationService } from "../images/image-generation.service.js";
@@ -14,6 +15,7 @@ export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly appConfig?: AppConfigService,
+    @Optional() private readonly storage?: StorageService,
     @Optional() private readonly aiService?: AiService,
     @Optional() private readonly imageService?: ImageGenerationService,
     @Optional()
@@ -71,20 +73,20 @@ export class HealthController {
     }
     const redisLatencyMs = Date.now() - redisStart;
 
-    // 3. Storage writability check
-    const storageDir = this.appConfig?.storageDir ?? "./storage";
-    let storageStatus: "up" | "down" = "down";
-    try {
-      await mkdir(storageDir, { recursive: true });
-      await access(storageDir, constants.R_OK | constants.W_OK);
-      storageStatus = "up";
-    } catch {
-      storageStatus = "down";
-    }
+    // 3. Storage check (supports both local and S3/MinIO/R2 drivers)
+    const storageHealth = this.storage
+      ? await this.storage.checkHealth()
+      : {
+          status: "up" as const,
+          driver: "local" as const,
+          location: this.appConfig?.storageDir ?? "./storage",
+        };
 
     const mem = process.memoryUsage();
     const overallOk =
-      dbStatus === "up" && redisStatus !== "down" && storageStatus === "up";
+      dbStatus === "up" &&
+      redisStatus !== "down" &&
+      storageHealth.status === "up";
 
     return {
       status: overallOk ? "ok" : "degraded",
@@ -98,7 +100,11 @@ export class HealthController {
       checks: {
         database: { status: dbStatus, latencyMs: dbLatencyMs },
         redis: { status: redisStatus, latencyMs: redisLatencyMs },
-        storage: { status: storageStatus, path: storageDir },
+        storage: {
+          status: storageHealth.status,
+          driver: storageHealth.driver,
+          path: storageHealth.location,
+        },
       },
       providers: {
         llm: this.aiService?.getProviderStatus() ?? null,

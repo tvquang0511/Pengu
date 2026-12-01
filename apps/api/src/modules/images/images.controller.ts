@@ -56,6 +56,11 @@ export class ImagesController {
       throw new NotFoundException(`Asset "${id}" not found`);
     }
 
+    const publicUrl = this.storage.getPublicUrl(asset.storageKey);
+    if (publicUrl) {
+      return res.redirect(302, publicUrl);
+    }
+
     const buffer = await this.storage.readFileBuffer(asset.storageKey);
     res.setHeader("Content-Type", asset.mimeType ?? "image/png");
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
@@ -141,6 +146,11 @@ export class ImagesController {
     });
     if (!ref) {
       throw new NotFoundException(`CharacterReference "${refId}" not found`);
+    }
+
+    const publicUrl = this.storage.getPublicUrl(ref.storageKey);
+    if (publicUrl) {
+      return res.redirect(302, publicUrl);
     }
 
     const buffer = await this.storage.readFileBuffer(ref.storageKey);
