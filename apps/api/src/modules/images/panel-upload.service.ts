@@ -71,6 +71,105 @@ export class PanelUploadService {
     };
   }
 
+  async getVersionBatchPrompt(comicId: string, versionId: string) {
+    const version = await this.prisma.comicVersion.findUnique({
+      where: { id: versionId },
+      include: {
+        comic: {
+          include: {
+            artStyle: true,
+            story: {
+              include: {
+                characters: true,
+              },
+            },
+          },
+        },
+        panels: {
+          orderBy: { panelNumber: "asc" },
+          include: {
+            characters: {
+              include: { character: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!version || version.comicId !== comicId) {
+      throw new NotFoundException(
+        `ComicVersion "${versionId}" not found for Comic "${comicId}"`,
+      );
+    }
+
+    const artStyle = version.comic.artStyle;
+    const characters = version.comic.story.characters;
+
+    const characterSheetLines =
+      characters.length > 0
+        ? characters.map((c, idx) => {
+            const app = (c.appearance as Record<string, string> | null) ?? {};
+            const cloth = (c.clothing as Record<string, string> | null) ?? {};
+            return `${idx + 1}. **${c.name}**: ${c.description ?? "main character"} | Hair: ${app.hairStyle ?? "messy black hair"} | Features: ${app.distinctiveFeatures ?? "minimalist dot eyes"} | Outfit: ${cloth.top ?? "simple dark hoodie/shirt"}, ${cloth.bottom ?? "simple pants"}`;
+          })
+        : ["1. **Main Character**: Minimalist hand-drawn character with messy black hair and simple dot eyes."];
+
+    const panelLines = version.panels.map((p) => {
+      const charList =
+        p.characters.length > 0
+          ? p.characters
+              .map(
+                (pc) =>
+                  `${pc.character.name} (${pc.action ?? "standing"}, ${pc.expression ?? "natural"})`,
+              )
+              .join(", ")
+          : "Main character";
+      return [
+        `### Panel ${p.panelNumber} (${p.cameraAngle ?? "MEDIUM_SHOT"})`,
+        `- Scene: ${p.sceneDescription ?? ""}`,
+        p.actionDescription ? `- Action: ${p.actionDescription}` : "",
+        p.expressionDescription
+          ? `- Expression: ${p.expressionDescription}`
+          : "",
+        p.background ? `- Background: ${p.background}` : "- Background: Pure white minimal background",
+        `- Characters: ${charList}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+    });
+
+    const masterPrompt = [
+      `You are an expert 2D webcomic illustrator. We will generate a consistent ${version.panels.length}-panel comic series for "${version.comic.title}".`,
+      "",
+      "## 1. LOCKED ART STYLE (Keep 100% identical across ALL panels)",
+      artStyle.basePrompt,
+      "",
+      "## 2. STRICT RULES (DO NOT VIOLATE)",
+      "- Aspect ratio: Vertical 4:5 (portrait) on a PURE SOLID WHITE (#FFFFFF) background.",
+      "- Leave ~22% clean empty white space at the TOP of the frame (so I can add Vietnamese caption boxes later).",
+      "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS anywhere inside the image.",
+      "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
+      "- Wholesome, safe-for-work emotional storytelling illustration.",
+      "",
+      "## 3. LOCKED CHARACTER DESIGNS",
+      ...characterSheetLines,
+      "",
+      "## 4. WORKFLOW",
+      `Please generate **Panel 1** first. After I review it (or reply "next"), generate Panel 2, Panel 3, ... up to Panel ${version.panels.length} in the exact same style and character design.`,
+      "",
+      "## 5. PANEL LIST",
+      ...panelLines,
+    ].join("\n");
+
+    return {
+      comicId,
+      versionId,
+      totalPanels: version.panels.length,
+      artStyleName: artStyle.name,
+      masterPrompt,
+    };
+  }
+
   async uploadPanelAsset(panelId: string, rawBody: unknown) {
     const parsed = UploadPanelAssetSchema.safeParse(rawBody);
     if (!parsed.success) {

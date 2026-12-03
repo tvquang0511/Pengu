@@ -1,4 +1,11 @@
-import { Controller, Get, Param, ParseUUIDPipe, Res } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  Res,
+} from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { PublishPackageService } from "./publish-package.service.js";
@@ -13,8 +20,11 @@ export class PublishController {
     summary:
       "Đóng gói sẵn Tiêu đề + Caption + Hashtags TikTok + danh sách trang PNG đã render",
   })
-  getPublishPackage(@Param("id", new ParseUUIDPipe()) id: string) {
-    return this.publishService.getPublishPackage(id);
+  getPublishPackage(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Query("versionId") versionId?: string,
+  ) {
+    return this.publishService.getPublishPackage(id, versionId);
   }
 
   @Get("comics/:id/versions/:versionId/export-zip")

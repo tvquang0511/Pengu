@@ -38,7 +38,9 @@ export class PublishPackageService {
 
     const targetVersion = versionId
       ? comic.versions.find((v) => v.id === versionId)
-      : comic.versions[0];
+      : (comic.versions.find((v) =>
+          v.panels.some((p) => p.assets.length > 0),
+        ) ?? comic.versions[0]);
 
     if (!targetVersion) {
       throw new NotFoundException(

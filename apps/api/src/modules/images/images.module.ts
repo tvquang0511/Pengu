@@ -7,7 +7,10 @@ import { PromptBuilderService } from "./prompt-builder.service.js";
 import { CloudflareImageProvider } from "./providers/cloudflare-image.provider.js";
 import { FallbackSvgImageProvider } from "./providers/fallback-svg-image.provider.js";
 import { GeminiImageProvider } from "./providers/gemini-image.provider.js";
+import { HuggingFaceImageProvider } from "./providers/huggingface-image.provider.js";
 import { OpenAiImageProvider } from "./providers/openai-image.provider.js";
+import { PollinationsImageProvider } from "./providers/pollinations-image.provider.js";
+import { TogetherImageProvider } from "./providers/together-image.provider.js";
 import { StorageService } from "./storage.service.js";
 
 @Global()
@@ -18,6 +21,9 @@ import { StorageService } from "./storage.service.js";
     StorageService,
     PromptBuilderService,
     CloudflareImageProvider,
+    PollinationsImageProvider,
+    HuggingFaceImageProvider,
+    TogetherImageProvider,
     GeminiImageProvider,
     OpenAiImageProvider,
     FallbackSvgImageProvider,

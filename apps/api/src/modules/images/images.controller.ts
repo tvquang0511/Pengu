@@ -194,6 +194,21 @@ export class ImagesController {
     return { panelId: id, status: "QUEUED" };
   }
 
+  @Get("comics/:id/versions/:versionId/batch-prompt")
+  @ApiOperation({
+    summary:
+      "Tạo Master Prompt cả bộ (1-Chat Character Lock) để dán sang Gemini Pro / Google Whisk",
+  })
+  getVersionBatchPrompt(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+  ) {
+    if (!this.panelUpload) {
+      throw new BadRequestException("PanelUploadService is not available");
+    }
+    return this.panelUpload.getVersionBatchPrompt(id, versionId);
+  }
+
   @Get("panels/:id/prompt")
   @ApiOperation({
     summary:

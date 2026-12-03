@@ -1,20 +1,29 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import type {
   GenerateImageRequest,
   GenerateImageResponse,
   ImageGenerationProvider,
+  ImageProviderName,
 } from "./image-provider.interface.js";
 import { CloudflareImageProvider } from "./providers/cloudflare-image.provider.js";
 import { FallbackSvgImageProvider } from "./providers/fallback-svg-image.provider.js";
 import { GeminiImageProvider } from "./providers/gemini-image.provider.js";
+import { HuggingFaceImageProvider } from "./providers/huggingface-image.provider.js";
 import { OpenAiImageProvider } from "./providers/openai-image.provider.js";
+import { PollinationsImageProvider } from "./providers/pollinations-image.provider.js";
+import { TogetherImageProvider } from "./providers/together-image.provider.js";
 
-export type RequestedImageProvider =
-  | "auto"
-  | "gemini"
-  | "openai"
-  | "cloudflare"
-  | "fallback";
+export type RequestedImageProvider = "auto" | ImageProviderName;
+
+const VALID_EXPLICIT_PROVIDERS = new Set<ImageProviderName>([
+  "cloudflare",
+  "huggingface",
+  "together",
+  "pollinations",
+  "gemini",
+  "openai",
+  "fallback",
+]);
 
 @Injectable()
 export class ImageGenerationService {
@@ -25,13 +34,42 @@ export class ImageGenerationService {
     private readonly openAiProvider: OpenAiImageProvider,
     private readonly cloudflareProvider: CloudflareImageProvider,
     private readonly fallbackProvider: FallbackSvgImageProvider,
+    @Optional() private readonly pollinationsProvider?: PollinationsImageProvider,
+    @Optional() private readonly huggingFaceProvider?: HuggingFaceImageProvider,
+    @Optional() private readonly togetherProvider?: TogetherImageProvider,
   ) {}
+
+  private getProviderMap(): Record<
+    ImageProviderName,
+    ImageGenerationProvider | undefined
+  > {
+    return {
+      cloudflare: this.cloudflareProvider,
+      huggingface: this.huggingFaceProvider,
+      together: this.togetherProvider,
+      pollinations: this.pollinationsProvider,
+      gemini: this.geminiProvider,
+      openai: this.openAiProvider,
+      fallback: this.fallbackProvider,
+    };
+  }
 
   getProviderStatus() {
     return {
-      defaultPriority: ["cloudflare", "gemini", "openai", "fallback"],
+      defaultPriority: [
+        "cloudflare",
+        "huggingface",
+        "together",
+        "pollinations",
+        "gemini",
+        "openai",
+        "fallback",
+      ],
       configured: {
         cloudflare: this.cloudflareProvider.isConfigured(),
+        huggingface: this.huggingFaceProvider?.isConfigured() ?? false,
+        together: this.togetherProvider?.isConfigured() ?? false,
+        pollinations: this.pollinationsProvider?.isConfigured() ?? false,
         gemini: this.geminiProvider.isConfigured(),
         openai: this.openAiProvider.isConfigured(),
         fallback: true,
@@ -39,58 +77,67 @@ export class ImageGenerationService {
     };
   }
 
+  private getAutoCascadeChain(): ImageGenerationProvider[] {
+    const order: Array<ImageGenerationProvider | undefined> = [
+      this.cloudflareProvider,
+      this.huggingFaceProvider,
+      this.togetherProvider,
+      this.pollinationsProvider,
+      this.geminiProvider,
+      this.openAiProvider,
+      this.fallbackProvider,
+    ];
+    return order.filter(
+      (p): p is ImageGenerationProvider => Boolean(p && p.isConfigured()),
+    );
+  }
+
   resolveProvider(
     requested: RequestedImageProvider = "auto",
   ): ImageGenerationProvider {
     const envPreferred = (process.env.IMAGE_PROVIDER ?? "").trim().toLowerCase();
-    const target =
+    const target: RequestedImageProvider =
       requested !== "auto"
         ? requested
-        : envPreferred === "gemini" ||
-            envPreferred === "openai" ||
-            envPreferred === "cloudflare" ||
-            envPreferred === "fallback"
-          ? envPreferred
+        : VALID_EXPLICIT_PROVIDERS.has(envPreferred as ImageProviderName)
+          ? (envPreferred as ImageProviderName)
           : "auto";
 
-    if (target === "cloudflare") {
-      return this.cloudflareProvider.isConfigured()
-        ? this.cloudflareProvider
-        : this.fallbackProvider;
-    }
-
-    if (target === "gemini") {
-      return this.geminiProvider.isConfigured()
-        ? this.geminiProvider
-        : this.fallbackProvider;
-    }
-
-    if (target === "openai") {
-      return this.openAiProvider.isConfigured()
-        ? this.openAiProvider
-        : this.fallbackProvider;
-    }
-
-    if (target === "fallback") {
+    if (target !== "auto") {
+      const explicit = this.getProviderMap()[target];
+      if (explicit && explicit.isConfigured()) {
+        return explicit;
+      }
       return this.fallbackProvider;
     }
 
-    if (this.cloudflareProvider.isConfigured()) {
-      return this.cloudflareProvider;
-    }
-    if (this.geminiProvider.isConfigured()) {
-      return this.geminiProvider;
-    }
-    if (this.openAiProvider.isConfigured()) {
-      return this.openAiProvider;
-    }
-    return this.fallbackProvider;
+    return this.getAutoCascadeChain()[0] ?? this.fallbackProvider;
   }
 
   async generate(
     request: GenerateImageRequest,
     requestedProvider: RequestedImageProvider = "auto",
   ): Promise<GenerateImageResponse> {
+    const envPreferred = (process.env.IMAGE_PROVIDER ?? "").trim().toLowerCase();
+    const isAutoMode =
+      requestedProvider === "auto" &&
+      !VALID_EXPLICIT_PROVIDERS.has(envPreferred as ImageProviderName);
+
+    if (isAutoMode) {
+      const chain = this.getAutoCascadeChain();
+      for (const provider of chain) {
+        this.logger.log(`Generating image via provider "${provider.name}"`);
+        try {
+          return await provider.generateImage(request);
+        } catch (error) {
+          this.logger.warn(
+            `Image provider "${provider.name}" failed (${(error as Error).message}). Trying next available provider...`,
+          );
+        }
+      }
+      return this.fallbackProvider.generateImage(request);
+    }
+
     const provider = this.resolveProvider(requestedProvider);
     this.logger.log(`Generating image via provider "${provider.name}"`);
 

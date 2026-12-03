@@ -1,4 +1,11 @@
-export type ImageProviderName = "gemini" | "openai" | "cloudflare" | "fallback";
+export type ImageProviderName =
+  | "gemini"
+  | "openai"
+  | "cloudflare"
+  | "pollinations"
+  | "huggingface"
+  | "together"
+  | "fallback";
 
 export interface GenerateImageRequest {
   prompt: string;
