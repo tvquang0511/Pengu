@@ -17,6 +17,7 @@ export interface ResolvedRenderStyle {
   narrationPosition: "top-center" | "top-left" | "bottom-center";
   showFooter: boolean;
   fontSize: number;
+  fontFamily: string;
   artworkFit: "contain" | "cover";
   topReserveRatio: number;
 }
@@ -59,6 +60,12 @@ export function resolveStyleFromArtStyle(
     narrationPosition: rules.narrationPosition ?? "top-center",
     showFooter: rules.showFooter === true,
     fontSize: typeof rules.fontSize === "number" ? rules.fontSize : 32,
+    fontFamily:
+      typeof rules.fontFamily === "string" && rules.fontFamily.trim().length > 0
+        ? rules.fontFamily
+        : rules.borderStyle === "clean-solid"
+          ? "Segoe UI, Noto Sans, DejaVu Sans, Arial, sans-serif"
+          : "Patrick Hand, Mali, Segoe Print, Comic Sans MS, Segoe UI, sans-serif",
     artworkFit: rules.artworkFit === "cover" ? "cover" : "contain",
     topReserveRatio:
       typeof rules.topReserveRatio === "number" ? rules.topReserveRatio : 0.22,

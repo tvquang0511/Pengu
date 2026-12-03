@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import sharp, { type OverlayOptions } from "sharp";
 import { StorageService } from "../../core/storage/storage.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
+import { postProcessArtworkForStyle } from "./image-postprocess.util.js";
 import { buildPanelOverlaySvg } from "./sketchy-svg.builder.js";
 import {
   hexToRgba,
@@ -57,7 +58,8 @@ export class ComicRendererService {
     if (selectedAsset) {
       try {
         const raw = await this.storage.readFileBuffer(selectedAsset.storageKey);
-        const resizedArt = await sharp(raw)
+        const cleanedArt = await postProcessArtworkForStyle(raw, style);
+        const resizedArt = await sharp(cleanedArt)
           .resize(artTargetW, artTargetH, {
             fit: style.artworkFit,
             background: bgRgba,

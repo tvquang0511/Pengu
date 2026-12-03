@@ -196,7 +196,7 @@ export function buildPanelOverlaySvg(params: {
     const firstLineY = boxY + 26 + Math.round(fontSize * 0.85);
     lines.forEach((line, idx) => {
       parts.push(
-        `<text x="${textCenterX}" y="${firstLineY + idx * lineHeight}" text-anchor="middle" font-family="Segoe UI, Noto Sans, DejaVu Sans, Arial, sans-serif" font-size="${fontSize}" font-weight="600" fill="${style.textColor}">${escapeXml(line)}</text>`,
+        `<text x="${textCenterX}" y="${firstLineY + idx * lineHeight}" text-anchor="middle" font-family="${escapeXml(style.fontFamily)}" font-size="${fontSize}" font-weight="600" fill="${style.textColor}">${escapeXml(line)}</text>`,
       );
     });
   }
@@ -260,7 +260,7 @@ export function buildPanelOverlaySvg(params: {
       Math.round(bubbleFontSize * 0.32);
     lines.forEach((line, lIdx) => {
       parts.push(
-        `<text x="${cx}" y="${Math.round(startTextY + lIdx * bubbleLineH)}" text-anchor="middle" font-family="Segoe UI, Noto Sans, DejaVu Sans, Arial, sans-serif" font-size="${bubbleFontSize}" font-weight="500" fill="${style.textColor}">${escapeXml(line)}</text>`,
+        `<text x="${cx}" y="${Math.round(startTextY + lIdx * bubbleLineH)}" text-anchor="middle" font-family="${escapeXml(style.fontFamily)}" font-size="${bubbleFontSize}" font-weight="500" fill="${style.textColor}">${escapeXml(line)}</text>`,
       );
     });
   });
