@@ -277,6 +277,20 @@ export interface ComicResponseDto {
     currentStep?: string | null;
     createdAt: string;
   }>;
+  versions?: Array<{
+    id: string;
+    versionNumber: number;
+    totalPanels: number;
+    layoutType: string;
+    panels?: Array<{
+      id: string;
+      status: string;
+      assets?: Array<{
+        id: string;
+        type: string;
+      }>;
+    }>;
+  }>;
 }
 
 export interface WorkflowResponseDto {

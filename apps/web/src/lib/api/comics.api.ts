@@ -1,0 +1,149 @@
+import type {
+  ArtStyleResponseDto,
+  ComicResponseDto,
+  CreateComicDto,
+  CreateComicResponseDto,
+  DialogueLineDto,
+  UpdateStoryboardPanelsDto,
+  WorkflowResponseDto,
+} from "@/types/api";
+import { request } from "./client";
+
+export interface PanelAssetDetail {
+  id: string;
+  type: string;
+  storageKey: string;
+  mimeType?: string | null;
+  width?: number | null;
+  height?: number | null;
+  isSelected: boolean;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface PanelGenerationJobDetail {
+  id: string;
+  provider: string;
+  modelName: string;
+  status: string;
+  attemptNumber: number;
+  estimatedCost?: string | number | null;
+  actualCost?: string | number | null;
+}
+
+export interface ComicPanelDetail {
+  id: string;
+  panelNumber: number;
+  sceneDescription?: string | null;
+  actionDescription?: string | null;
+  expressionDescription?: string | null;
+  cameraAngle?: string | null;
+  background?: string | null;
+  narration?: string | null;
+  dialogue?: DialogueLineDto[];
+  imagePrompt?: string | null;
+  status: string;
+  assets?: PanelAssetDetail[];
+  generationJobs?: PanelGenerationJobDetail[];
+  characters?: Array<{
+    characterId: string;
+    action?: string | null;
+    expression?: string | null;
+    character: {
+      id: string;
+      name: string;
+    };
+  }>;
+}
+
+export interface ComicVersionDetail {
+  id: string;
+  versionNumber: number;
+  totalPanels: number;
+  layoutType: string;
+  panels: ComicPanelDetail[];
+}
+
+export interface CharacterReferenceDetail {
+  id: string;
+  storageKey: string;
+  referenceType?: string;
+  isPrimary?: boolean;
+}
+
+export interface ComicDetailResponse extends Omit<ComicResponseDto, "versions"> {
+  story?: {
+    id: string;
+    title: string;
+    characters?: Array<{
+      id: string;
+      name: string;
+      description?: string | null;
+      references?: CharacterReferenceDetail[];
+    }>;
+  };
+  versions?: ComicVersionDetail[];
+}
+
+export const comicsApi = {
+  getArtStyles: () => request<ArtStyleResponseDto[]>("/art-styles"),
+
+  getComics: () => request<ComicResponseDto[]>("/comics"),
+
+  getComicById: (id: string) => request<ComicDetailResponse>(`/comics/${id}`),
+
+  createComic: (payload: CreateComicDto) =>
+    request<CreateComicResponseDto>("/comics", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  createComicVersion: (
+    comicId: string,
+    payload: { targetPanelCount?: number; provider?: string },
+  ) =>
+    request<CreateComicResponseDto>(`/comics/${comicId}/versions`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getStoryboardPrompt: (comicId: string, targetPanelCount = 12) =>
+    request<{ comicId: string; prompt: string }>(
+      `/comics/${comicId}/storyboard-prompt?targetPanelCount=${targetPanelCount}`,
+    ),
+
+  updateVersionPanels: (
+    comicId: string,
+    versionId: string,
+    payload: UpdateStoryboardPanelsDto,
+  ) =>
+    request<ComicDetailResponse>(
+      `/comics/${comicId}/versions/${versionId}/panels`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  approveStoryboardVersion: (comicId: string, versionId: string) =>
+    request<ComicDetailResponse>(
+      `/comics/${comicId}/versions/${versionId}/approve`,
+      {
+        method: "POST",
+      },
+    ),
+
+  approveComic: (comicId: string) =>
+    request<ComicDetailResponse>(`/comics/${comicId}/approve`, {
+      method: "POST",
+    }),
+
+  updateComicArtStyle: (comicId: string, artStyleId: string) =>
+    request<ComicDetailResponse>(`/comics/${comicId}/art-style`, {
+      method: "PATCH",
+      body: JSON.stringify({ artStyleId }),
+    }),
+
+  getWorkflow: (id: string) =>
+    request<WorkflowResponseDto>(`/workflows/${id}`),
+};
