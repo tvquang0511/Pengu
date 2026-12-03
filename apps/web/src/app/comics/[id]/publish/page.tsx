@@ -5,27 +5,39 @@ import { useCallback, useEffect, useState } from "react";
 import { useComicWorkspace } from "@/components/comics/ComicWorkspaceContext";
 import { TikTokExportBar } from "@/components/studio/TikTokExportBar";
 import { useToast } from "@/components/ui/ToastProvider";
-import { apiClient, type PublishPackageResponse } from "@/lib/api";
+import {
+  apiClient,
+  downloadFileFromApi,
+  type PublishPackageResponse,
+} from "@/lib/api";
 
 export default function ComicPublishPage() {
   const { comicId, comic, activeVersion, refreshComic } = useComicWorkspace();
   const toast = useToast();
 
   const [pkg, setPkg] = useState<PublishPackageResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
 
   const loadPackage = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const data = await apiClient.getPublishPackage(comicId);
+      const data = await apiClient.getPublishPackage(
+        comicId,
+        activeVersion?.id,
+      );
       setPkg(data);
     } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : "Không tải được gói xuất bản";
+      setLoadError(msg);
       toast.fromError(error, "Không tải được gói xuất bản");
     } finally {
       setLoading(false);
     }
-  }, [comicId, toast]);
+  }, [comicId, activeVersion?.id, toast]);
 
   useEffect(() => {
     void loadPackage();
@@ -54,6 +66,23 @@ export default function ComicPublishPage() {
     return (
       <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
         Đang chuẩn bị gói xuất bản...
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="rounded-2xl border border-red-200 bg-red-50/60 p-8 text-center dark:border-red-900 dark:bg-red-950/30">
+        <p className="text-sm font-semibold text-red-700 dark:text-red-300">
+          Không tải được gói xuất bản: {loadError}
+        </p>
+        <button
+          type="button"
+          onClick={() => void loadPackage()}
+          className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+        >
+          Thử tải lại
+        </button>
       </div>
     );
   }
@@ -147,13 +176,18 @@ export default function ComicPublishPage() {
                 <span className="font-mono font-semibold">
                   Slide #{String(page.pageNumber).padStart(2, "0")}
                 </span>
-                <a
-                  href={apiClient.getAssetDownloadUrl(page.id)}
-                  download
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadFileFromApi(
+                      apiClient.getAssetDownloadUrl(page.id),
+                      `slide-${String(page.pageNumber).padStart(2, "0")}.png`,
+                    ).catch((err) => toast.fromError(err, "Không thể tải PNG"))
+                  }
                   className="font-medium text-indigo-600 hover:underline"
                 >
                   ⬇ Tải PNG
-                </a>
+                </button>
               </div>
             </div>
           ))}

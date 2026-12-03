@@ -67,3 +67,43 @@ export async function request<T>(
 
   return response.json() as Promise<T>;
 }
+
+export async function downloadFileFromApi(
+  url: string,
+  fallbackFileName: string,
+): Promise<void> {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) {
+    const rawText = await response.text().catch(() => "");
+    let message = rawText || response.statusText || "Không thể tải file";
+    try {
+      const parsed = JSON.parse(rawText) as { message?: string | string[] };
+      if (Array.isArray(parsed.message)) {
+        message = parsed.message.join(", ");
+      } else if (typeof parsed.message === "string" && parsed.message.trim()) {
+        message = parsed.message;
+      }
+    } catch {
+      // keep rawText
+    }
+    throw new ApiError({
+      statusCode: response.status,
+      message,
+      requestId: response.headers.get("x-request-id") ?? undefined,
+    });
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const fileName = match?.[1] || fallbackFileName;
+
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+}

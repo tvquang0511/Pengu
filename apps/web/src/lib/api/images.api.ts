@@ -76,6 +76,15 @@ export const imagesApi = {
       },
     ),
 
+  getVersionBatchPrompt: (comicId: string, versionId: string) =>
+    request<{
+      comicId: string;
+      versionId: string;
+      totalPanels: number;
+      artStyleName: string;
+      masterPrompt: string;
+    }>(`/comics/${comicId}/versions/${versionId}/batch-prompt`),
+
   getPanelPrompt: (panelId: string) =>
     request<{
       panelId: string;
@@ -96,8 +105,12 @@ export const imagesApi = {
       },
     ),
 
-  getPublishPackage: (comicId: string) =>
-    request<PublishPackageResponse>(`/comics/${comicId}/publish-package`),
+  getPublishPackage: (comicId: string, versionId?: string) => {
+    const qs = versionId ? `?versionId=${encodeURIComponent(versionId)}` : "";
+    return request<PublishPackageResponse>(
+      `/comics/${comicId}/publish-package${qs}`,
+    );
+  },
 
   renderComicVersion: (
     comicId: string,
