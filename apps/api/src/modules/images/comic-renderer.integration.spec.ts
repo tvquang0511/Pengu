@@ -8,7 +8,8 @@ import { App } from "supertest/types.js";
 import { PrismaModule } from "../../database/prisma.module.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { ImageQueueService } from "../../queue/image-queue.service.js";
-import { ComicRendererService } from "./comic-renderer.service.js";
+import { ComicRendererService } from "../renderer/comic-renderer.service.js";
+import { RendererController } from "../renderer/renderer.controller.js";
 import { CloudflareImageProvider } from "./providers/cloudflare-image.provider.js";
 import { FallbackSvgImageProvider } from "./providers/fallback-svg-image.provider.js";
 import { GeminiImageProvider } from "./providers/gemini-image.provider.js";
@@ -81,12 +82,13 @@ describe("Comic Rendering Engine & Social Export Integration Flow (Sprint 6)", (
   };
 
   beforeEach(async () => {
+    process.env.STORAGE_PROVIDER = "local";
     process.env.STORAGE_LOCAL_PATH = testStorageDir;
     db.assets.clear();
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [PrismaModule],
-      controllers: [ImagesController],
+      controllers: [ImagesController, RendererController],
       providers: [
         StorageService,
         PromptBuilderService,

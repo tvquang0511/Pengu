@@ -17,10 +17,6 @@ import type { Response } from "express";
 import { PrismaService } from "../../database/prisma.service.js";
 import { ImageQueueService } from "../../queue/image-queue.service.js";
 import {
-  ComicRendererService,
-  type RenderLayoutMode,
-} from "./comic-renderer.service.js";
-import {
   ImageGenerationService,
   type RequestedImageProvider,
 } from "./image-generation.service.js";
@@ -35,7 +31,6 @@ export class ImagesController {
     private readonly storage: StorageService,
     private readonly imageService: ImageGenerationService,
     private readonly imageQueue: ImageQueueService,
-    private readonly comicRenderer: ComicRendererService,
     @Optional() private readonly panelUpload?: PanelUploadService,
   ) {}
 
@@ -89,54 +84,10 @@ export class ImagesController {
     res.send(buffer);
   }
 
-  @Post("comics/:id/versions/:versionId/render")
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary:
-      "Render complete comic pages (PNG 1080x1350) with SVG Vietnamese speech bubbles & narration via Sharp",
-  })
-  renderComicVersion(
-    @Param("id", new ParseUUIDPipe()) id: string,
-    @Param("versionId", new ParseUUIDPipe()) versionId: string,
-    @Body() body?: { layoutMode?: RenderLayoutMode },
-  ) {
-    return this.comicRenderer.renderComicVersion({
-      comicId: id,
-      versionId,
-      layoutMode: body?.layoutMode,
-    });
-  }
-
-  @Get("comics/:id/publish-package")
-  @ApiOperation({
-    summary:
-      "Đóng gói sẵn Tiêu đề + Caption + Hashtags TikTok + danh sách trang PNG đã render",
-  })
-  getPublishPackage(@Param("id", new ParseUUIDPipe()) id: string) {
-    return this.comicRenderer.getPublishPackage(id);
-  }
-
-  @Get("comics/:id/versions/:versionId/export-zip")
-  @ApiOperation({
-    summary:
-      "Tải trọn bộ slide PNG (slide-01.png...) + caption-tiktok.txt trong 1 file .zip",
-  })
-  async exportVersionZip(
-    @Param("id", new ParseUUIDPipe()) id: string,
-    @Param("versionId", new ParseUUIDPipe()) versionId: string,
-    @Res() res: Response,
-  ) {
-    const exported = await this.comicRenderer.exportVersionZip(id, versionId);
-    res.setHeader("Content-Type", "application/zip");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${exported.fileName}"`,
-    );
-    res.send(exported.buffer);
-  }
-
   @Get("characters/references/:refId/content")
-  @ApiOperation({ summary: "Stream binary image file for a CharacterReference" })
+  @ApiOperation({
+    summary: "Stream binary image file for a CharacterReference",
+  })
   async getCharacterReferenceContent(
     @Param("refId", new ParseUUIDPipe()) refId: string,
     @Res() res: Response,
@@ -222,11 +173,13 @@ export class ImagesController {
   @Post("panels/:id/regenerate")
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
-    summary: "Regenerate image for a single panel without affecting other panels",
+    summary:
+      "Regenerate image for a single panel without affecting other panels",
   })
   async regeneratePanel(
     @Param("id", new ParseUUIDPipe()) id: string,
-    @Body() body?: { promptOverride?: string; provider?: RequestedImageProvider },
+    @Body()
+    body?: { promptOverride?: string; provider?: RequestedImageProvider },
   ) {
     const panel = await this.prisma.panel.findUnique({ where: { id } });
     if (!panel) {
@@ -243,7 +196,8 @@ export class ImagesController {
 
   @Get("panels/:id/prompt")
   @ApiOperation({
-    summary: "Lấy prompt vẽ ảnh chuẩn của 1 Panel (để copy sang Gemini Pro / ImageFX)",
+    summary:
+      "Lấy prompt vẽ ảnh chuẩn của 1 Panel (để copy sang Gemini Pro / ImageFX)",
   })
   @ApiParam({ name: "id", description: "UUID của Panel" })
   getPanelPrompt(@Param("id", new ParseUUIDPipe()) id: string) {
@@ -267,7 +221,8 @@ export class ImagesController {
       properties: {
         imageBase64: {
           type: "string",
-          description: "Chuỗi base64 hoặc data URL (data:image/png;base64,...)",
+          description:
+            "Chuỗi base64 hoặc data URL (data:image/png;base64,...)",
         },
         mimeType: { type: "string", example: "image/png" },
         fileName: { type: "string", example: "panel-1.png" },

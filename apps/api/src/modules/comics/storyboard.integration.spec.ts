@@ -7,6 +7,9 @@ import { PrismaService } from "../../database/prisma.service.js";
 import { ComicGenerationProcessor } from "../../queue/comic-generation.processor.js";
 import { ComicQueueService } from "../../queue/comic-queue.service.js";
 import { AiModule } from "../ai/ai.module.js";
+import { ArtStylesController } from "./art-styles.controller.js";
+import { ArtStylesService } from "./art-styles.service.js";
+import { ComicVersionsService } from "./comic-versions.service.js";
 import { ComicsController } from "./comics.controller.js";
 import { ComicsService } from "./comics.service.js";
 
@@ -210,9 +213,11 @@ describe("Storyboard Engine Integration Flow (Sprint 3)", () => {
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [PrismaModule, AiModule],
-      controllers: [ComicsController],
+      controllers: [ComicsController, ArtStylesController],
       providers: [
         ComicsService,
+        ComicVersionsService,
+        ArtStylesService,
         ComicGenerationProcessor,
         { provide: ComicQueueService, useValue: mockQueueService },
       ],

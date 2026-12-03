@@ -10,6 +10,9 @@ import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.
 import { ComicGenerationProcessor } from "../../queue/comic-generation.processor.js";
 import { HealthModule } from "../health/health.module.js";
 import { StoriesModule } from "../stories/stories.module.js";
+import { ArtStylesController } from "./art-styles.controller.js";
+import { ArtStylesService } from "./art-styles.service.js";
+import { ComicVersionsService } from "./comic-versions.service.js";
 import { ComicsController } from "./comics.controller.js";
 import { ComicsService } from "./comics.service.js";
 import { WorkflowsModule } from "../workflows/workflows.module.js";
@@ -211,9 +214,11 @@ describe("StoryCanvas Sprint 1 Integration Flow (SC-011)", () => {
         StoriesModule,
         WorkflowsModule,
       ],
-      controllers: [ComicsController],
+      controllers: [ComicsController, ArtStylesController],
       providers: [
         ComicsService,
+        ComicVersionsService,
+        ArtStylesService,
         ComicGenerationProcessor,
         { provide: ComicQueueService, useValue: mockQueueService },
       ],

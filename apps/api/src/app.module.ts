@@ -12,6 +12,8 @@ import { DiscoveryModule } from "./modules/discovery/discovery.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { ImagesModule } from "./modules/images/images.module.js";
 import { MaintenanceModule } from "./modules/maintenance/maintenance.module.js";
+import { PublishModule } from "./modules/publish/publish.module.js";
+import { RendererModule } from "./modules/renderer/renderer.module.js";
 import { StoriesModule } from "./modules/stories/stories.module.js";
 import { WorkflowsModule } from "./modules/workflows/workflows.module.js";
 import { QueueModule } from "./queue/queue.module.js";
@@ -25,6 +27,8 @@ import { QueueModule } from "./queue/queue.module.js";
     PrismaModule,
     AiModule,
     ImagesModule,
+    RendererModule,
+    PublishModule,
     QueueModule,
     HealthModule,
     MaintenanceModule,
