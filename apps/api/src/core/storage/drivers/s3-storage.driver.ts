@@ -1,4 +1,5 @@
 import {
+  CreateBucketCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
@@ -65,14 +66,25 @@ export class S3StorageDriver implements StorageDriver {
     mimeType: string,
   ): Promise<void> {
     const cfg = this.getConfig();
-    await this.getClient().send(
+    const client = this.getClient();
+    const putCmd = () =>
       new PutObjectCommand({
         Bucket: cfg.bucket,
         Key: key,
         Body: buffer,
         ContentType: mimeType,
-      }),
-    );
+      });
+
+    try {
+      await client.send(putCmd());
+    } catch (error: any) {
+      if (error?.name === "NoSuchBucket" || error?.Code === "NoSuchBucket") {
+        await client.send(new CreateBucketCommand({ Bucket: cfg.bucket }));
+        await client.send(putCmd());
+        return;
+      }
+      throw error;
+    }
   }
 
   async getObject(key: string): Promise<Buffer> {

@@ -14,8 +14,7 @@
     "db:migrate": "pnpm --filter @storycanvas/api exec prisma migrate dev",
     "db:studio": "pnpm --filter @storycanvas/api exec prisma studio",
     "infra:up": "docker compose up -d",
-    "infra:s3": "docker compose --profile s3 up -d",
-    "infra:down": "docker compose --profile s3 down",
+    "infra:down": "docker compose down",
     "infra:logs": "docker compose logs -f"
   }
 }

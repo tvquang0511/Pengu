@@ -58,7 +58,7 @@ export class CloudflareImageProvider implements ImageGenerationProvider {
       },
       body: JSON.stringify({
         prompt: request.prompt.slice(0, 2000),
-        num_steps: numSteps,
+        steps: numSteps,
       }),
       signal: AbortSignal.timeout(45000),
     });

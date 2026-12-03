@@ -259,6 +259,9 @@ export class ImageGenerationProcessor extends WorkerHost {
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Image generation failed";
+      this.logger.error(
+        `Failed to generate/save image for panel #${panel.panelNumber} (${panel.id}): ${errorMessage}`,
+      );
       await this.prisma.$transaction([
         this.prisma.generationJob.update({
           where: { id: genJob.id },
