@@ -2,9 +2,20 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { z } from "zod";
+import { StorageService } from "../../core/storage/storage.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
+
+const MAX_STYLE_REF_BYTES = 10 * 1024 * 1024;
+
+const UploadStyleRefSchema = z.object({
+  imageBase64: z.string().min(20, "imageBase64 is required"),
+  fileName: z.string().max(255).optional(),
+});
 
 const CreateArtStyleSchema = z.object({
   name: z.string().min(2).max(255),
@@ -34,7 +45,10 @@ const UpdateArtStyleSchema = z.object({
 
 @Injectable()
 export class ArtStylesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly storage?: StorageService,
+  ) {}
 
   async findAllActive() {
     await this.prisma.ensureDefaultArtStyle();
@@ -144,5 +158,122 @@ export class ArtStylesService {
         ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       },
     });
+  }
+
+  async uploadStyleReference(id: string, rawBody: unknown) {
+    if (!this.storage) {
+      throw new BadRequestException("StorageService is not available");
+    }
+
+    const parsed = UploadStyleRefSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Dữ liệu ảnh mẫu phong cách không hợp lệ",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const artStyle = await this.prisma.artStyle.findUnique({ where: { id } });
+    if (!artStyle) {
+      throw new NotFoundException(`ArtStyle "${id}" not found`);
+    }
+
+    const rawBase64 = parsed.data.imageBase64
+      .trim()
+      .replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
+    const rawBuffer = Buffer.from(rawBase64, "base64");
+
+    if (rawBuffer.length === 0 || rawBuffer.length > MAX_STYLE_REF_BYTES) {
+      throw new BadRequestException(
+        "Kích thước ảnh mẫu phải > 0 và tối đa 10MB",
+      );
+    }
+
+    const pngBuffer = await sharp(rawBuffer).png().toBuffer();
+    const storageKey = `art-styles/${id}/style-ref-${randomUUID()}.png`;
+    const stored = await this.storage.saveImageBuffer(
+      storageKey,
+      pngBuffer,
+      "image/png",
+    );
+
+    const existingRules =
+      (artStyle.visualRules as Record<string, unknown> | null) ?? {};
+    const oldKey = existingRules.styleReferenceStorageKey;
+
+    const updated = await this.prisma.artStyle.update({
+      where: { id },
+      data: {
+        visualRules: {
+          ...existingRules,
+          styleReferenceStorageKey: stored.storageKey,
+          styleReferenceUpdatedAt: new Date().toISOString(),
+        } as any,
+      },
+    });
+
+    if (typeof oldKey === "string" && oldKey && oldKey !== stored.storageKey) {
+      await this.storage.deleteFile(oldKey).catch(() => undefined);
+    }
+
+    return {
+      artStyleId: updated.id,
+      styleReferenceStorageKey: stored.storageKey,
+      width: stored.width,
+      height: stored.height,
+    };
+  }
+
+  async deleteStyleReference(id: string) {
+    const artStyle = await this.prisma.artStyle.findUnique({ where: { id } });
+    if (!artStyle) {
+      throw new NotFoundException(`ArtStyle "${id}" not found`);
+    }
+
+    const existingRules =
+      (artStyle.visualRules as Record<string, unknown> | null) ?? {};
+    const oldKey = existingRules.styleReferenceStorageKey;
+    const nextRules = { ...existingRules };
+    delete nextRules.styleReferenceStorageKey;
+    delete nextRules.styleReferenceUpdatedAt;
+
+    await this.prisma.artStyle.update({
+      where: { id },
+      data: { visualRules: nextRules as any },
+    });
+
+    if (typeof oldKey === "string" && oldKey && this.storage) {
+      await this.storage.deleteFile(oldKey).catch(() => undefined);
+    }
+
+    return { artStyleId: id, removed: true };
+  }
+
+  async getStyleReferenceContent(id: string) {
+    if (!this.storage) {
+      throw new NotFoundException("StorageService is not available");
+    }
+
+    const artStyle = await this.prisma.artStyle.findUnique({ where: { id } });
+    if (!artStyle) {
+      throw new NotFoundException(`ArtStyle "${id}" not found`);
+    }
+
+    const rules =
+      (artStyle.visualRules as Record<string, unknown> | null) ?? {};
+    const key = rules.styleReferenceStorageKey;
+    if (typeof key !== "string" || !key) {
+      throw new NotFoundException(
+        `ArtStyle "${id}" chưa có ảnh mẫu phong cách`,
+      );
+    }
+
+    const publicUrl = this.storage.getPublicUrl(key);
+    if (publicUrl) {
+      return { publicUrl, buffer: null as Buffer | null };
+    }
+
+    const buffer = await this.storage.readFileBuffer(key);
+    return { publicUrl: null as string | null, buffer };
   }
 }

@@ -2,11 +2,13 @@ import { Logger } from "@nestjs/common";
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { PrismaService } from "../database/prisma.service.js";
 import {
   ImageGenerationService,
   type RequestedImageProvider,
 } from "../modules/images/image-generation.service.js";
+import type { ReferenceImageInput } from "../modules/images/image-provider.interface.js";
 import { PromptBuilderService } from "../modules/images/prompt-builder.service.js";
 import { StorageService } from "../modules/images/storage.service.js";
 import type { ImageJobPayload } from "./image-queue.service.js";
@@ -131,7 +133,11 @@ export class ImageGenerationProcessor extends WorkerHost {
         },
         characters: {
           include: {
-            character: true,
+            character: {
+              include: {
+                references: true,
+              },
+            },
           },
         },
         generationJobs: true,
@@ -183,14 +189,18 @@ export class ImageGenerationProcessor extends WorkerHost {
     });
 
     try {
+      const referenceImages = await this.loadReferenceImages(panel, artStyle);
+
       const generated = await this.imageService.generate(
         {
           prompt: finalPrompt,
           negativePrompt: built.negativePrompt,
           width: 768,
-          height: 768,
+          height: 960,
           title: `Panel #${panel.panelNumber} (${panel.cameraAngle ?? "SHOT"})`,
           subtitle: panel.sceneDescription?.slice(0, 55) ?? "",
+          referenceImages:
+            referenceImages.length > 0 ? referenceImages : undefined,
         },
         provider,
       );
@@ -279,6 +289,122 @@ export class ImageGenerationProcessor extends WorkerHost {
         }),
       ]);
       throw error;
+    }
+  }
+
+  /**
+   * Load up to 3 role-labeled compact reference images (max 512px PNG) for
+   * multimodal providers (e.g. Gemini Image API) following the 2-Anchor strategy:
+   * 1) role="style": ArtStyle's Style Reference Image (attached to ALL panels, including Panel #1)
+   * 2) role="anchor_panel": Panel #1's selected PANEL_IMAGE (attached to Panel #2+, skipping fallback SVG)
+   * 3) role="character_sheet": Primary CharacterReference of a character in this panel (if available)
+   */
+  private async loadReferenceImages(
+    panel: {
+      comicVersionId: string;
+      panelNumber: number;
+      characters: Array<{
+        character: {
+          name?: string;
+          references?: Array<{ storageKey: string; isPrimary?: boolean }>;
+        };
+      }>;
+    },
+    artStyle?: { visualRules?: unknown } | null,
+  ): Promise<ReferenceImageInput[]> {
+    const MAX_REFS = 3;
+    const candidates: Array<{
+      role: ReferenceImageInput["role"];
+      label?: string;
+      storageKey: string;
+    }> = [];
+    const seenKeys = new Set<string>();
+
+    const pushCandidate = (
+      role: ReferenceImageInput["role"],
+      storageKey: string,
+      label?: string,
+    ) => {
+      if (
+        !storageKey ||
+        seenKeys.has(storageKey) ||
+        candidates.length >= MAX_REFS
+      ) {
+        return;
+      }
+      seenKeys.add(storageKey);
+      candidates.push({ role, storageKey, label });
+    };
+
+    try {
+      // 1. ArtStyle Style Reference Image (locks ink style across ALL panels)
+      const visualRules =
+        (artStyle?.visualRules as Record<string, unknown> | null) ?? {};
+      if (typeof visualRules.styleReferenceStorageKey === "string") {
+        pushCandidate("style", visualRules.styleReferenceStorageKey);
+      }
+
+      // 2. Anchor Panel #1 (locks character & continuity for Panel #2+)
+      if (
+        panel.panelNumber > 1 &&
+        typeof this.prisma.asset?.findFirst === "function"
+      ) {
+        const anchorAsset = await this.prisma.asset.findFirst({
+          where: {
+            type: "PANEL_IMAGE",
+            isSelected: true,
+            panel: {
+              comicVersionId: panel.comicVersionId,
+              panelNumber: 1,
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        });
+
+        const anchorProvider = (
+          anchorAsset?.metadata as Record<string, unknown> | null
+        )?.provider;
+
+        if (anchorAsset?.storageKey && anchorProvider !== "fallback") {
+          pushCandidate("anchor_panel", anchorAsset.storageKey);
+        }
+      }
+
+      // 3. Optional Character Reference Sheet (for characters in this panel)
+      for (const pc of panel.characters ?? []) {
+        if (candidates.length >= MAX_REFS) break;
+        const refs = pc.character?.references ?? [];
+        const primary = refs.find((r) => r.isPrimary) ?? refs[0];
+        if (primary?.storageKey) {
+          pushCandidate(
+            "character_sheet",
+            primary.storageKey,
+            pc.character?.name,
+          );
+        }
+      }
+
+      const resolved: ReferenceImageInput[] = [];
+      for (const item of candidates) {
+        try {
+          const raw = await this.storage.readFileBuffer(item.storageKey);
+          const resized = await sharp(raw)
+            .resize(512, 512, { fit: "inside", withoutEnlargement: true })
+            .png()
+            .toBuffer();
+          resolved.push({
+            role: item.role,
+            label: item.label,
+            buffer: resized,
+          });
+        } catch {
+          // Skip unreadable reference without blocking generation
+        }
+      }
+
+      return resolved;
+    } catch {
+      return [];
     }
   }
 }

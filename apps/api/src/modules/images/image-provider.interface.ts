@@ -7,6 +7,14 @@ export type ImageProviderName =
   | "together"
   | "fallback";
 
+export type ReferenceImageRole = "style" | "anchor_panel" | "character_sheet";
+
+export interface ReferenceImageInput {
+  role: ReferenceImageRole;
+  label?: string;
+  buffer: Buffer;
+}
+
 export interface GenerateImageRequest {
   prompt: string;
   negativePrompt?: string | null;
@@ -16,6 +24,7 @@ export interface GenerateImageRequest {
   subtitle?: string;
   accentColors?: string[];
   referenceImageBuffers?: Buffer[];
+  referenceImages?: ReferenceImageInput[];
 }
 
 export interface GenerateImageResponse {

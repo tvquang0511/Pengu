@@ -1,5 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import type {
   GenerateImageRequest,
   GenerateImageResponse,
@@ -9,6 +10,7 @@ import type {
 @Injectable()
 export class GeminiImageProvider implements ImageGenerationProvider {
   readonly name = "gemini" as const;
+  private readonly logger = new Logger(GeminiImageProvider.name);
 
   private getApiKey(): string {
     return (process.env.GEMINI_API_KEY ?? "").trim();
@@ -46,7 +48,7 @@ export class GeminiImageProvider implements ImageGenerationProvider {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           instances: [{ prompt: fullPrompt }],
-          parameters: { sampleCount: 1, aspectRatio: "1:1" },
+          parameters: { sampleCount: 1, aspectRatio: "3:4" },
         }),
         signal: AbortSignal.timeout(60000),
       });
@@ -86,17 +88,52 @@ export class GeminiImageProvider implements ImageGenerationProvider {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const parts: Array<Record<string, unknown>> = [];
 
-    if (request.referenceImageBuffers?.length) {
-      for (const buf of request.referenceImageBuffers) {
+    const labeledRefs =
+      request.referenceImages && request.referenceImages.length > 0
+        ? request.referenceImages
+        : (request.referenceImageBuffers ?? []).map((buffer) => ({
+            role: "anchor_panel" as const,
+            buffer,
+          }));
+
+    labeledRefs.forEach((ref, idx) => {
+      const num = idx + 1;
+      if (ref.role === "style") {
         parts.push({
-          inlineData: {
-            mimeType: "image/png",
-            data: buf.toString("base64"),
-          },
+          text: `IMAGE ${num} (STYLE REFERENCE ONLY): Match ONLY the drawing style, ink line weight, shading, and minimalist aesthetic of this reference image. Do NOT copy the characters, pose, or scene from this image.`,
+        });
+      } else if (ref.role === "character_sheet") {
+        parts.push({
+          text: `IMAGE ${num} (CHARACTER DESIGN REFERENCE${ref.label ? ` — ${ref.label}` : ""}): Keep this character's exact face, hairstyle, body proportions, and outfit.`,
+        });
+      } else {
+        parts.push({
+          text: `IMAGE ${num} (CHARACTER & CONTINUITY ANCHOR FROM PANEL #1): Keep the exact same character faces, hairstyles, proportions, outfits, and visual continuity from this panel while drawing a brand-new scene.`,
         });
       }
-    }
-    parts.push({ text: fullPrompt });
+
+      parts.push({
+        inlineData: {
+          mimeType: "image/png",
+          data: ref.buffer.toString("base64"),
+        },
+      });
+    });
+
+    parts.push({
+      text: [
+        "GENERATION RULES:",
+        "- Draw a brand-new vertical 4:5 portrait comic illustration matching the scene description below.",
+        "- Leave ~22% clean empty white space at the TOP of the frame for Vietnamese caption boxes.",
+        "- STRICTLY NO text, NO letters, NO speech bubbles, NO captions, NO watermarks.",
+        "",
+        fullPrompt,
+      ].join("\n"),
+    });
+
+    this.logger.log(
+      `Calling Gemini Image API (${modelName}, refs=[${labeledRefs.map((r) => r.role).join(",")}])`,
+    );
 
     const response = await fetch(endpoint, {
       method: "POST",
@@ -135,11 +172,15 @@ export class GeminiImageProvider implements ImageGenerationProvider {
       throw new Error("Gemini Image API returned no inlineData image");
     }
 
+    const rawBuffer = Buffer.from(imagePart.inlineData.data, "base64");
+    const pngBuffer = await sharp(rawBuffer).png().toBuffer();
+    const meta = await sharp(pngBuffer).metadata();
+
     return {
-      buffer: Buffer.from(imagePart.inlineData.data, "base64"),
-      mimeType: imagePart.inlineData.mimeType ?? "image/png",
-      width: request.width ?? 1024,
-      height: request.height ?? 1024,
+      buffer: pngBuffer,
+      mimeType: "image/png",
+      width: meta.width ?? request.width ?? 1024,
+      height: meta.height ?? request.height ?? 1280,
       provider: this.name,
       modelName,
       estimatedCost: 0.03,

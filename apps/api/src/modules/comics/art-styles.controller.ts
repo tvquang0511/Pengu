@@ -1,13 +1,18 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Res,
 } from "@nestjs/common";
 import { ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { Response } from "express";
 import { ArtStylesService } from "./art-styles.service.js";
 
 @ApiTags("Art Styles")
@@ -58,5 +63,43 @@ export class ArtStylesController {
     @Body() body: Record<string, unknown>,
   ) {
     return this.artStylesService.update(id, body);
+  }
+
+  @Post(":id/style-reference")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Upload ảnh mẫu phong cách (Style Reference Image) cho ArtStyle để gửi kèm khi vẽ AI",
+  })
+  uploadStyleReference(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.artStylesService.uploadStyleReference(id, body);
+  }
+
+  @Delete(":id/style-reference")
+  @ApiOperation({
+    summary: "Gỡ ảnh mẫu phong cách khỏi ArtStyle",
+  })
+  deleteStyleReference(@Param("id", new ParseUUIDPipe()) id: string) {
+    return this.artStylesService.deleteStyleReference(id);
+  }
+
+  @Get(":id/style-reference/content")
+  @ApiOperation({
+    summary: "Xem/stream ảnh mẫu phong cách của ArtStyle",
+  })
+  async getStyleReferenceContent(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    const result = await this.artStylesService.getStyleReferenceContent(id);
+    if (result.publicUrl) {
+      return res.redirect(302, result.publicUrl);
+    }
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "no-cache");
+    res.send(result.buffer);
   }
 }
