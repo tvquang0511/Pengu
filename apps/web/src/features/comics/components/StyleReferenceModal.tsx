@@ -76,53 +76,34 @@ export function StyleReferenceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]">
-      <div className="sc-panel w-full max-w-md p-6">
-        <div className="flex items-start justify-between gap-4 border-b border-hairline pb-4">
-          <div>
-            <EyebrowLabel index="ANCHOR 01">STYLE REFERENCE</EyebrowLabel>
-            <h3 className="sc-display mt-2 text-lg">
-              {artStyle.name}
-              <span className="text-vermilion">.</span>
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted hover:text-ink"
-          >
-            Đóng
-          </button>
-        </div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="sc-panel max-h-[90dvh] w-[min(92vw,28rem)] overflow-auto p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <EyebrowLabel index="ANCHOR 01">STYLE REFERENCE</EyebrowLabel>
+        <h2 className="mt-2">Ảnh mẫu phong cách — {artStyle.name}</h2>
 
-        <p className="mt-4 border-l-2 border-vermilion pl-3 text-xs leading-relaxed text-ink-secondary">
-          Khi vẽ bằng <strong className="text-ink">Gemini Image API</strong> hoặc
-          Chrome Extension, ảnh mẫu này được gửi ở vị trí{" "}
-          <span className="font-mono text-ink">IMAGE 1</span> cho mọi khung, kết
-          hợp với <span className="font-mono text-ink">IMAGE 2 (Khung #1)</span>{" "}
-          từ Khung #2 trở đi để khóa chặt nét vẽ và nhân vật.
+        <p className="my-4 border-l-2 border-vermilion pl-3 text-ink-secondary">
+          <strong className="text-ink">IMAGE 1 (Style)</strong> giữ nét mực và
+          tương phản. <strong className="text-ink">IMAGE 2 (Panel #1)</strong>{" "}
+          giữ nhân vật và bố cục từ khung đầu tiên.
         </p>
 
-        <div className="mt-5">
+        <PrintMatFrame className="p-3 text-center">
           {hasRef ? (
-            <PrintMatFrame frameCode={`STYLE · ${artStyle.slug}`}>
-              <img
-                src={apiClient.getArtStyleReferenceUrl(artStyle.id, cacheKey)}
-                alt={`Style reference for ${artStyle.name}`}
-                className="mx-auto max-h-64 w-full object-contain"
-              />
-            </PrintMatFrame>
+            <img
+              src={apiClient.getArtStyleReferenceUrl(artStyle.id, cacheKey)}
+              alt={`Style reference for ${artStyle.name}`}
+              className="mx-auto max-h-[42dvh] w-full object-contain bg-white"
+            />
           ) : (
-            <div className="flex h-44 flex-col items-center justify-center border border-dashed border-line-strong bg-canvas text-center">
-              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
-                NO REFERENCE PLATE
-              </span>
-              <span className="mt-1.5 text-xs text-ink-secondary">
-                Chưa có ảnh mẫu cho phong cách này
-              </span>
-            </div>
+            <p className="py-10 text-[#171412]">Chưa có ảnh mẫu.</p>
           )}
-        </div>
+        </PrintMatFrame>
 
         <input
           ref={fileRef}
@@ -132,36 +113,27 @@ export function StyleReferenceModal({
           onChange={(e) => void handleFileChange(e)}
         />
 
-        <div className="mt-5 flex items-center justify-between gap-2 border-t border-hairline pt-4">
-          {hasRef ? (
-            <StudioButton
-              variant="danger"
-              size="sm"
-              disabled={removing}
-              onClick={() => void handleRemove()}
-            >
-              {removing ? "Đang gỡ..." : "Gỡ ảnh mẫu"}
-            </StudioButton>
-          ) : (
-            <span />
-          )}
-
-          <div className="flex items-center gap-2">
-            <StudioButton variant="secondary" size="sm" onClick={onClose}>
-              Đóng
-            </StudioButton>
-            <StudioButton
-              size="sm"
-              disabled={uploading}
-              onClick={() => fileRef.current?.click()}
-            >
-              {uploading
-                ? "Đang tải lên..."
-                : hasRef
-                  ? "Đổi ảnh mẫu"
-                  : "Tải ảnh mẫu lên"}
-            </StudioButton>
-          </div>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <StudioButton
+            variant="secondary"
+            disabled={!hasRef || removing}
+            onClick={() => void handleRemove()}
+          >
+            {removing ? "Đang gỡ..." : "Gỡ ảnh mẫu"}
+          </StudioButton>
+          <StudioButton variant="secondary" onClick={onClose}>
+            Đóng
+          </StudioButton>
+          <StudioButton
+            disabled={uploading}
+            onClick={() => fileRef.current?.click()}
+          >
+            {uploading
+              ? "Đang tải lên..."
+              : hasRef
+                ? "Đổi ảnh mẫu"
+                : "Tải ảnh mẫu"}
+          </StudioButton>
         </div>
       </div>
     </div>

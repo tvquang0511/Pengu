@@ -52,35 +52,29 @@ export function TikTokExportBar({
   };
 
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-hairline bg-canvas px-4 py-3 text-xs">
-      <div className="flex items-center gap-2.5">
+    <div className="flex flex-wrap items-center gap-3 border border-hairline p-3">
+      <span className="flex grow items-center gap-2 text-ink">
         <span
           aria-hidden="true"
-          className="h-2 w-2 rounded-full bg-[var(--status-ok)]"
+          className="inline-block h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--status-ok)]"
         />
-        <span className="font-medium text-ink">
-          Sẵn sàng đăng TikTok Photo Mode ({totalPages} slide 1080×1350)
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <StudioButton
-          variant="secondary"
-          size="sm"
-          disabled={copying}
-          onClick={() => void handleCopyCaption()}
-        >
-          {copying ? "Đang lấy..." : "Copy Caption TikTok"}
-        </StudioButton>
-        <StudioButton
-          size="sm"
-          disabled={downloadingZip}
-          onClick={() => void handleDownloadZip()}
-        >
-          {downloadingZip
-            ? "Đang nén & tải .zip..."
-            : `Tải trọn bộ (${totalPages} ảnh + caption.txt).zip`}
-        </StudioButton>
-      </div>
+        Sẵn sàng đăng TikTok Photo Mode ({totalPages} slide 1080×1350)
+      </span>
+      <StudioButton
+        variant="secondary"
+        disabled={copying}
+        onClick={() => void handleCopyCaption()}
+      >
+        {copying ? "Đang lấy..." : "Copy Caption TikTok"}
+      </StudioButton>
+      <StudioButton
+        disabled={downloadingZip}
+        onClick={() => void handleDownloadZip()}
+      >
+        {downloadingZip
+          ? "Đang nén & tải .zip..."
+          : `Tải trọn bộ (${totalPages} ảnh + caption.txt).zip`}
+      </StudioButton>
     </div>
   );
 }

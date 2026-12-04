@@ -111,57 +111,40 @@ export function ExternalAiBridgePanel({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-ink">
-            Đẩy sang Chrome Extension hoặc Copy Master Prompt sang Web AI
-          </p>
-          <p className="mt-0.5 text-[11px] text-ink-secondary">
-            Chọn công cụ AI web → Copy Prompt &amp; Mở → vẽ cả bộ → kéo-thả ảnh
-            vào khung bên dưới.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <StudioButton
-            size="sm"
-            disabled={dispatchingExt}
-            onClick={() => void handleDispatchToExtension()}
-            title="Đẩy trọn bộ kịch bản từng khung sang Chrome Extension Trợ Lý"
-          >
-            {dispatchingExt ? "Đang gửi..." : "Đẩy sang Gemini Extension"}
-          </StudioButton>
-          <StudioButton
-            variant="secondary"
-            size="sm"
-            disabled={copyingPrompt}
-            onClick={() => void handleCopyMasterPrompt(true)}
-          >
-            {copyingPrompt
-              ? "Đang tạo..."
-              : `Copy Prompt & Mở ${selectedTool?.name ?? "AI"} ↗`}
-          </StudioButton>
-          <StudioButton
-            variant="ghost"
-            size="sm"
-            disabled={copyingPrompt}
-            onClick={() => void handleCopyMasterPrompt(false)}
-          >
-            Chỉ Copy Prompt
-          </StudioButton>
-          <StudioButton
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowConfig((v) => !v)}
-          >
-            Cấu hình ({tools.length})
-          </StudioButton>
-        </div>
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2">
+        <StudioButton
+          disabled={dispatchingExt}
+          onClick={() => void handleDispatchToExtension()}
+        >
+          {dispatchingExt ? "Đang gửi..." : "Đẩy sang Gemini Extension"}
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          disabled={copyingPrompt}
+          onClick={() => void handleCopyMasterPrompt(true)}
+        >
+          {copyingPrompt
+            ? "Đang tạo..."
+            : `Copy Prompt & Mở ${selectedTool?.name ?? "Gemini Pro"} ↗`}
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          disabled={copyingPrompt}
+          onClick={() => void handleCopyMasterPrompt(false)}
+        >
+          Chỉ Copy Prompt
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          onClick={() => setShowConfig((v) => !v)}
+        >
+          Cấu hình ({tools.length})
+        </StudioButton>
       </div>
 
-      {/* Tool selector pills */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Tool selector pills matching prototype Comics.tsx line 92 */}
+      <div className="flex flex-wrap gap-2">
         {tools.map((tool) => {
           const active = tool.id === selectedTool?.id;
           return (
@@ -170,27 +153,27 @@ export function ExternalAiBridgePanel({
               type="button"
               onClick={() => setSelectedToolId(tool.id)}
               title={tool.tip}
-              className={`rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition ${
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 font-semibold transition ${
                 active
                   ? "border-vermilion bg-vermilion-soft text-ink"
-                  : "border-hairline bg-canvas text-ink-secondary hover:border-line-strong hover:text-ink"
+                  : "border-hairline bg-transparent text-ink hover:bg-canvas"
               }`}
             >
-              {tool.name}
+              {tool.name} ↗
             </button>
           );
         })}
       </div>
 
       {selectedTool?.tip && (
-        <p className="border-l-2 border-hairline pl-3 text-[11px] text-ink-secondary">
+        <p className="border-l-2 border-hairline pl-3 text-ink-secondary">
           <strong className="text-ink">{selectedTool.name}:</strong>{" "}
           {selectedTool.tip} (
           <a
             href={selectedTool.url}
             target="_blank"
             rel="noreferrer"
-            className="font-mono underline decoration-hairline underline-offset-2 hover:text-vermilion"
+            className="font-mono underline decoration-hairline hover:text-vermilion"
           >
             {selectedTool.url}
           </a>

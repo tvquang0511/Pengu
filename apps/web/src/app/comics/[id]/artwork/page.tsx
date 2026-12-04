@@ -54,6 +54,13 @@ export default function ComicArtworkPage() {
     });
   }, [panels, filterMode]);
 
+  const generatedCount = useMemo(
+    () =>
+      panels.filter((p) => p.assets?.some((a) => a.type === "PANEL_IMAGE"))
+        .length,
+    [panels],
+  );
+
   async function handleGenerateAll() {
     if (!activeVersion) return;
     setGeneratingAll(true);
@@ -115,7 +122,7 @@ export default function ComicArtworkPage() {
 
   if (!activeVersion) {
     return (
-      <div className="sc-panel p-12 text-center text-xs text-ink-muted">
+      <div className="sc-panel p-12 text-center text-ink-secondary">
         Chưa có Storyboard version nào để vẽ tranh.
       </div>
     );
@@ -124,135 +131,123 @@ export default function ComicArtworkPage() {
   const characters = comic?.story?.characters ?? [];
 
   return (
-    <div className="space-y-6">
-      {/* 2-Tab Generation Control */}
-      <section className="sc-panel p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-3">
-          <div className="flex flex-wrap items-center gap-6">
-            <button
-              type="button"
-              onClick={() => setGenTab("bridge")}
-              className={`-mb-3.5 inline-flex items-center gap-2 border-b-2 pb-3 text-xs font-medium transition ${
-                genTab === "bridge"
-                  ? "border-vermilion text-ink"
-                  : "border-transparent text-ink-muted hover:text-ink-secondary"
-              }`}
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2>Nhân vật &amp; Vẽ tranh</h2>
+        <div className="flex flex-wrap gap-2">
+          {characters.length > 0 && (
+            <StudioButton
+              variant="secondary"
+              onClick={() => setShowCharacters((v) => !v)}
             >
-              <span
-                className={`font-mono text-[10px] ${
-                  genTab === "bridge" ? "text-vermilion" : "text-ink-muted"
-                }`}
-              >
-                01
-              </span>
-              Cầu nối Web AI &amp; Tải hàng loạt (0đ)
-            </button>
-            <button
-              type="button"
-              onClick={() => setGenTab("api")}
-              className={`-mb-3.5 inline-flex items-center gap-2 border-b-2 pb-3 text-xs font-medium transition ${
-                genTab === "api"
-                  ? "border-vermilion text-ink"
-                  : "border-transparent text-ink-muted hover:text-ink-secondary"
-              }`}
-            >
-              <span
-                className={`font-mono text-[10px] ${
-                  genTab === "api" ? "text-vermilion" : "text-ink-muted"
-                }`}
-              >
-                02
-              </span>
-              Vẽ tự động qua API
-            </button>
-          </div>
+              {showCharacters ? "Ẩn nhân vật" : `Nhân vật (${characters.length})`}
+            </StudioButton>
+          )}
+          <Link href={`/comics/${comicId}/render`}>
+            <StudioButton variant="primary">Sang bước Render →</StudioButton>
+          </Link>
+        </div>
+      </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {characters.length > 0 && (
-              <StudioButton
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowCharacters((v) => !v)}
-              >
-                {showCharacters ? "Ẩn" : "Nhân vật"} ({characters.length})
-              </StudioButton>
-            )}
-            <Link
-              href={`/comics/${comicId}/render`}
-              className="inline-flex items-center rounded-md bg-vermilion px-3.5 py-1.5 text-xs font-medium text-vermilion-fg transition hover:bg-vermilion-hover"
-            >
-              Sang bước Render →
-            </Link>
-          </div>
+      {/* 2-Tab Generation Control Box matching prototype Comics.tsx line 91 */}
+      <section className="sc-panel mb-7 p-4 sm:p-5">
+        <div className="flex flex-wrap gap-x-6 border-b border-hairline">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={genTab === "bridge"}
+            onClick={() => setGenTab("bridge")}
+            className={`-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 transition ${
+              genTab === "bridge"
+                ? "border-vermilion text-ink"
+                : "border-transparent text-ink-secondary hover:text-ink"
+            }`}
+          >
+            <span className="font-mono text-xs">01</span>
+            <span>Cầu nối Web AI &amp; Tải hàng loạt</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={genTab === "api"}
+            onClick={() => setGenTab("api")}
+            className={`-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 transition ${
+              genTab === "api"
+                ? "border-vermilion text-ink"
+                : "border-transparent text-ink-secondary hover:text-ink"
+            }`}
+          >
+            <span className="font-mono text-xs">02</span>
+            <span>Vẽ tự động qua API</span>
+          </button>
         </div>
 
-        <div className="mt-4">
-          {genTab === "bridge" ? (
+        {genTab === "bridge" ? (
+          <div className="pt-4">
             <ExternalAiBridgePanel
               comicId={comicId}
               versionId={activeVersion.id}
               panels={panels}
               onUploaded={refreshComic}
             />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-4 py-2">
-              <div>
-                <p className="text-xs font-medium text-ink">
-                  Xếp hàng vẽ tự động qua Image API Provider
-                </p>
-                <p className="mt-1 text-[11px] text-ink-secondary">
-                  Gemini Image API hỗ trợ 2-Anchor Reference (Style + Khung #1).
-                  Chế độ Auto sẽ tự fallback qua các provider miễn phí nếu hết
-                  quota.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value)}
-                  className="rounded-md border border-line-strong bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
-                >
-                  {API_IMAGE_PROVIDERS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <StudioButton
-                  size="sm"
-                  disabled={generatingAll}
-                  onClick={() => void handleGenerateAll()}
-                >
-                  {generatingAll
-                    ? "Đang xếp hàng..."
-                    : `Vẽ toàn bộ ${panels.length} ảnh`}
-                </StudioButton>
-              </div>
-            </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-end gap-3 pt-4">
+            <label className="grid gap-2">
+              <span>Nhà cung cấp</span>
+              <select
+                value={provider}
+                onChange={(e) => setProvider(e.target.value)}
+              >
+                {API_IMAGE_PROVIDERS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <StudioButton
+              disabled={generatingAll}
+              onClick={() => void handleGenerateAll()}
+            >
+              {generatingAll
+                ? "Đang xếp hàng..."
+                : `Vẽ toàn bộ ${panels.length} ảnh`}
+            </StudioButton>
+            <p className="w-full text-ink-secondary">
+              Gemini Image API hỗ trợ 2-Anchor Reference (Style + Khung #1). Chế
+              độ Auto sẽ tự fallback qua các provider miễn phí nếu hết quota.
+            </p>
+          </div>
+        )}
       </section>
 
       {showCharacters && (
-        <CharacterSheetsBar
-          characters={characters}
-          onGenerateSheet={handleGenerateCharacterSheet}
-        />
+        <div className="mb-7">
+          <CharacterSheetsBar
+            characters={characters}
+            onGenerateSheet={handleGenerateCharacterSheet}
+          />
+        </div>
       )}
 
-      {/* Filter Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
-        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
-          CONTACT SHEET · {filteredPanels.length} / {panels.length} PANELS
-        </span>
-        <div className="flex items-center gap-4 text-xs">
+      {/* Section Head + Filter */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          <h2>Bảng ảnh phân cảnh</h2>
+          <span className="font-mono text-xs tracking-[0.09em] text-ink-secondary">
+            {generatedCount}/{panels.length} ẢNH
+          </span>
+        </div>
+
+        <div className="flex gap-x-5">
           <button
             type="button"
             onClick={() => setFilterMode("ALL")}
-            className={`border-b-2 pb-1 font-medium transition ${
+            className={`min-h-11 border-b-2 transition ${
               filterMode === "ALL"
                 ? "border-vermilion text-ink"
-                : "border-transparent text-ink-muted hover:text-ink-secondary"
+                : "border-transparent text-ink-secondary hover:text-ink"
             }`}
           >
             Tất cả ({panels.length})
@@ -260,10 +255,10 @@ export default function ComicArtworkPage() {
           <button
             type="button"
             onClick={() => setFilterMode("ISSUES")}
-            className={`border-b-2 pb-1 font-medium transition ${
+            className={`min-h-11 border-b-2 transition ${
               filterMode === "ISSUES"
                 ? "border-vermilion text-ink"
-                : "border-transparent text-ink-muted hover:text-ink-secondary"
+                : "border-transparent text-ink-secondary hover:text-ink"
             }`}
           >
             Cần sửa / Fallback
@@ -271,8 +266,8 @@ export default function ComicArtworkPage() {
         </div>
       </div>
 
-      {/* Panels Artwork Grid */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {/* 3-Column Artwork Contact Sheet */}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {filteredPanels.map((panel) => (
           <PanelArtworkCard
             key={panel.id}
@@ -292,27 +287,24 @@ export default function ComicArtworkPage() {
         ))}
       </div>
 
-      {/* Lightbox Modal */}
+      {/* Lightbox Modal matching prototype */}
       {lightbox && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           onClick={() => setLightbox(null)}
         >
           <div
-            className="w-full max-w-2xl"
+            className="sc-panel max-h-[90dvh] w-[min(92vw,580px)] overflow-auto p-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between text-xs text-ink">
-              <span className="font-mono uppercase tracking-[0.14em]">
-                PANEL #{String(lightbox.panelNumber).padStart(2, "0")}
-              </span>
-              <button
-                type="button"
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2>Ảnh khung #{String(lightbox.panelNumber).padStart(2, "0")}</h2>
+              <StudioButton
+                variant="secondary"
                 onClick={() => setLightbox(null)}
-                className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-secondary hover:text-vermilion"
               >
-                Đóng (ESC)
-              </button>
+                Đóng
+              </StudioButton>
             </div>
             <PrintMatFrame
               frameCode={`PANEL #${String(lightbox.panelNumber).padStart(2, "0")}`}
@@ -320,13 +312,11 @@ export default function ComicArtworkPage() {
               <img
                 src={apiClient.getAssetContentUrl(lightbox.assetId)}
                 alt={`Panel #${lightbox.panelNumber}`}
-                className="max-h-[75vh] w-full object-contain"
+                className="max-h-[70dvh] w-full object-contain bg-white"
               />
             </PrintMatFrame>
             {lightbox.caption && (
-              <p className="mt-3 text-center text-xs text-ink-secondary">
-                {lightbox.caption}
-              </p>
+              <p className="mt-3 text-ink-secondary">{lightbox.caption}</p>
             )}
           </div>
         </div>

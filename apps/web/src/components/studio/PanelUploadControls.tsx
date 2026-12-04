@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { StudioButton } from "@/shared/ui/primitives";
 
 interface PanelUploadControlsProps {
   panelId: string;
@@ -28,7 +29,6 @@ export function PanelUploadControls({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [copying, setCopying] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [isDragOver, setIsDragOver] = useState(false);
 
   const handleCopyPrompt = async () => {
     setCopying(true);
@@ -79,60 +79,32 @@ export function PanelUploadControls({
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      void uploadFile(file);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      void uploadFile(file);
-    }
-  };
-
   return (
-    <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        setIsDragOver(true);
-      }}
-      onDragLeave={() => setIsDragOver(false)}
-      onDrop={handleDrop}
-      className={`flex flex-wrap items-center gap-1.5 rounded border border-dashed p-1.5 transition ${
-        isDragOver
-          ? "border-vermilion bg-vermilion-soft"
-          : "border-hairline bg-canvas"
-      }`}
-    >
+    <>
       <input
         ref={inputRef}
         type="file"
         accept="image/png,image/jpeg,image/webp"
-        onChange={handleFileChange}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void uploadFile(file);
+        }}
         className="hidden"
       />
-      <button
-        type="button"
+      <StudioButton
+        variant="secondary"
         disabled={copying}
         onClick={() => void handleCopyPrompt()}
-        className="rounded border border-hairline bg-surface px-2 py-0.5 font-mono text-[10px] text-ink-secondary transition hover:border-line-strong hover:text-ink disabled:opacity-50"
       >
         {copying ? "Đang lấy..." : "Copy Prompt"}
-      </button>
-      <button
-        type="button"
+      </StudioButton>
+      <StudioButton
+        variant="secondary"
         disabled={uploading}
         onClick={() => inputRef.current?.click()}
-        className="rounded border border-line-strong bg-surface px-2 py-0.5 font-mono text-[10px] text-ink transition hover:border-vermilion hover:text-vermilion disabled:opacity-50"
       >
-        {uploading ? "Đang tải..." : "Upload Ảnh"}
-      </button>
-      <span className="text-[10px] text-ink-muted">hoặc kéo-thả</span>
-    </div>
+        {uploading ? "Đang tải..." : "Tải ảnh lên"}
+      </StudioButton>
+    </>
   );
 }

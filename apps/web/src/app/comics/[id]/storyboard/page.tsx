@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useComicWorkspace } from "@/components/comics/ComicWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
-import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
+import { StudioButton } from "@/shared/ui/primitives";
 
 interface EditablePanel {
   id: string;
@@ -150,7 +150,7 @@ export default function ComicStoryboardPage() {
   if (!activeVersion) {
     return (
       <div className="sc-panel p-12 text-center">
-        <p className="text-sm text-ink-secondary">
+        <p className="text-ink-secondary">
           {comic?.status === "QUEUED" || comic?.status === "GENERATING"
             ? "AI đang chia Storyboard thành từng khung tranh, vui lòng chờ vài giây..."
             : "Chưa có phiên bản Storyboard nào."}
@@ -168,86 +168,65 @@ export default function ComicStoryboardPage() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Toolbar */}
-      <div className="sc-panel flex flex-wrap items-center justify-between gap-4 p-5">
-        <div>
-          <EyebrowLabel index={`v${activeVersion.versionNumber}`}>
-            KỊCH BẢN {drafts.length} KHUNG TRANH
-          </EyebrowLabel>
-          <p className="mt-1.5 text-xs text-ink-secondary">
-            Rà soát lời dẫn tiếng Việt (khuyến nghị ≤ {NARRATION_RECOMMENDED_LIMIT}{" "}
-            ký tự để hộp chữ trên slide 4:5 gọn mắt) và mô tả cảnh trước khi vẽ.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <StudioButton
-            variant="ghost"
-            size="sm"
-            onClick={() => void handleCopyStoryboardPrompt()}
-          >
-            Copy Prompt
-          </StudioButton>
-          <StudioButton
-            variant="secondary"
-            size="sm"
-            disabled={creatingVersion}
-            onClick={() => void handleCreateNewVersion()}
-          >
-            + Version mới
-          </StudioButton>
-          <StudioButton
-            variant="secondary"
-            size="sm"
-            disabled={saving}
-            onClick={() => void handleSavePanels()}
-          >
-            {saving ? "Đang lưu..." : "Lưu Storyboard"}
-          </StudioButton>
-          <StudioButton
-            size="sm"
-            disabled={approving}
-            onClick={() => void handleApproveAndNext()}
-          >
-            {approving ? "Đang duyệt..." : "Duyệt & Sang Vẽ tranh →"}
-          </StudioButton>
-        </div>
+    <div>
+      {/* Toolbar matching prototype Comics.tsx line 89 */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <h2 className="mr-4 grow">Kịch bản khung</h2>
+        <StudioButton
+          variant="secondary"
+          onClick={() => void handleCopyStoryboardPrompt()}
+        >
+          Copy Prompt
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          disabled={creatingVersion}
+          onClick={() => void handleCreateNewVersion()}
+        >
+          + Version mới
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          disabled={saving}
+          onClick={() => void handleSavePanels()}
+        >
+          {saving ? "Đang lưu..." : "Lưu"}
+        </StudioButton>
+        <StudioButton
+          disabled={approving}
+          onClick={() => void handleApproveAndNext()}
+        >
+          {approving ? "Đang duyệt..." : "Duyệt & Sang Vẽ tranh →"}
+        </StudioButton>
       </div>
 
       {hasGeneratedImages && (
-        <div className="border-l-2 border-[var(--status-warn)] bg-surface px-4 py-3 text-xs text-ink-secondary">
+        <div className="mb-4 border-l-2 border-[var(--status-warn)] bg-surface px-4 py-3 text-ink-secondary">
           Phiên bản này đã có ảnh vẽ sẵn. Nếu chỉ muốn xem ảnh hoặc ghép slide,
           hãy chuyển thẳng sang bước{" "}
-          <strong className="text-ink">02 Nhân vật &amp; Vẽ tranh</strong> hoặc{" "}
+          <strong className="text-ink">02 Vẽ tranh</strong> hoặc{" "}
           <strong className="text-ink">03 Render &amp; Soi slide</strong>.
         </div>
       )}
 
-      {/* Panels list */}
-      <div className="divide-y divide-hairline border border-hairline bg-surface">
+      {/* Panels list matching prototype Comics.tsx line 90 */}
+      <div className="sc-panel divide-y divide-hairline">
         {drafts.map((panel, idx) => {
           const charCount = panel.narration.trim().length;
           const isLong = charCount > NARRATION_WARN_LIMIT;
 
           return (
-            <div key={panel.id} className="p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-xs font-medium text-vermilion">
-                    #{String(panel.panelNumber).padStart(2, "0")}
-                  </span>
-                  <span className="text-xs font-semibold text-ink">
-                    Khung {panel.panelNumber}
-                  </span>
-                </div>
-
+            <article key={panel.id} className="p-4 sm:p-5">
+              <div className="mb-4 flex items-center gap-4">
+                <strong className="font-mono text-ink">
+                  #{String(panel.panelNumber).padStart(2, "0")}
+                </strong>
                 <select
+                  aria-label={`Góc máy khung ${panel.panelNumber}`}
                   value={panel.cameraAngle}
                   onChange={(e) =>
                     updateDraft(idx, "cameraAngle", e.target.value)
                   }
-                  className="rounded-md border border-line-strong bg-canvas px-2.5 py-1 font-mono text-[11px] text-ink outline-none focus:border-vermilion"
                 >
                   <option value="WIDE_SHOT">WIDE_SHOT (Toàn cảnh)</option>
                   <option value="MEDIUM_SHOT">MEDIUM_SHOT (Trung cảnh)</option>
@@ -257,83 +236,83 @@ export default function ComicStoryboardPage() {
                 </select>
               </div>
 
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="sc-eyebrow">
-                      Lời dẫn tiếng Việt (Narration)
-                    </label>
-                    <span
-                      className={`font-mono text-[10px] ${
-                        isLong
-                          ? "text-[var(--status-warn)]"
-                          : "text-ink-muted"
-                      }`}
-                    >
-                      {charCount} / {NARRATION_RECOMMENDED_LIMIT} KÝ TỰ
-                      {isLong ? " · HƠI DÀI" : ""}
-                    </span>
-                  </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="grid content-start gap-2">
+                  <span>Lời dẫn tiếng Việt</span>
                   <textarea
-                    rows={2}
+                    rows={4}
                     value={panel.narration}
                     onChange={(e) =>
                       updateDraft(idx, "narration", e.target.value)
                     }
                     placeholder="VD: Tôi và cô ấy chia tay sau 5 năm bên nhau..."
-                    className={`mt-1.5 w-full rounded-md border bg-canvas px-3 py-2 text-xs leading-relaxed text-ink outline-none focus:border-vermilion ${
+                    className="w-full"
+                  />
+                  <span
+                    className={`font-mono ${
                       isLong
-                        ? "border-[var(--status-warn)]"
-                        : "border-line-strong"
+                        ? "text-[var(--status-warn)]"
+                        : "text-ink-secondary"
                     }`}
-                  />
-                </div>
+                  >
+                    {charCount} / {NARRATION_RECOMMENDED_LIMIT} KÝ TỰ
+                  </span>
+                </label>
 
-                <div>
-                  <label className="sc-eyebrow block">
-                    Mô tả khung cảnh cho AI vẽ (Scene Description)
+                <div className="grid gap-3">
+                  <label className="grid gap-2">
+                    <span>Mô tả cảnh</span>
+                    <textarea
+                      rows={3}
+                      value={panel.sceneDescription}
+                      onChange={(e) =>
+                        updateDraft(idx, "sceneDescription", e.target.value)
+                      }
+                      className="w-full"
+                    />
                   </label>
-                  <textarea
-                    rows={2}
-                    value={panel.sceneDescription}
-                    onChange={(e) =>
-                      updateDraft(idx, "sceneDescription", e.target.value)
-                    }
-                    className="mt-1.5 w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-xs leading-relaxed text-ink outline-none focus:border-vermilion"
-                  />
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className="grid gap-2">
+                      <span>Hành động</span>
+                      <input
+                        type="text"
+                        value={panel.actionDescription}
+                        onChange={(e) =>
+                          updateDraft(idx, "actionDescription", e.target.value)
+                        }
+                        className="min-w-0 w-full"
+                      />
+                    </label>
+                    <label className="grid gap-2">
+                      <span>Biểu cảm</span>
+                      <input
+                        type="text"
+                        value={panel.expressionDescription}
+                        onChange={(e) =>
+                          updateDraft(
+                            idx,
+                            "expressionDescription",
+                            e.target.value,
+                          )
+                        }
+                        className="min-w-0 w-full"
+                      />
+                    </label>
+                    <label className="grid gap-2">
+                      <span>Bối cảnh</span>
+                      <input
+                        type="text"
+                        value={panel.background}
+                        onChange={(e) =>
+                          updateDraft(idx, "background", e.target.value)
+                        }
+                        className="min-w-0 w-full"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
-
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <input
-                  type="text"
-                  value={panel.actionDescription}
-                  onChange={(e) =>
-                    updateDraft(idx, "actionDescription", e.target.value)
-                  }
-                  placeholder="Hành động..."
-                  className="rounded-md border border-hairline bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
-                />
-                <input
-                  type="text"
-                  value={panel.expressionDescription}
-                  onChange={(e) =>
-                    updateDraft(idx, "expressionDescription", e.target.value)
-                  }
-                  placeholder="Biểu cảm khuôn mặt..."
-                  className="rounded-md border border-hairline bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
-                />
-                <input
-                  type="text"
-                  value={panel.background}
-                  onChange={(e) =>
-                    updateDraft(idx, "background", e.target.value)
-                  }
-                  placeholder="Bối cảnh nền..."
-                  className="rounded-md border border-hairline bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
-                />
-              </div>
-            </div>
+            </article>
           );
         })}
       </div>

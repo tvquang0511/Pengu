@@ -3,11 +3,7 @@
 import { useState } from "react";
 import { PanelUploadControls } from "@/components/studio/PanelUploadControls";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
-import {
-  PrintMatFrame,
-  StatusPill,
-  StudioButton,
-} from "@/shared/ui/primitives";
+import { StudioButton } from "@/shared/ui/primitives";
 
 interface PanelArtworkCardProps {
   panel: ComicPanelDetail;
@@ -46,150 +42,114 @@ export function PanelArtworkCard({
   }
 
   return (
-    <article className="sc-panel flex flex-col justify-between p-4">
-      <div>
-        {/* Header */}
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-medium text-vermilion">
-              #{String(panel.panelNumber).padStart(2, "0")}
-            </span>
-            <span className="text-xs font-semibold text-ink">
-              Khung {panel.panelNumber}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {assetProvider && (
-              <StatusPill
-                tone={assetProvider === "fallback" ? "warn" : "ok"}
-              >
-                {assetProvider}
-              </StatusPill>
-            )}
-            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted">
-              {panel.status}
-            </span>
-          </div>
-        </div>
-
-        {/* Preview */}
-        {selectedAsset ? (
-          <button
-            type="button"
-            onClick={() => onPreview?.(selectedAsset.id)}
-            className="block w-full text-left transition hover:opacity-95"
-            title="Nhấn để phóng to ảnh"
-          >
-            <PrintMatFrame
-              frameCode={`PANEL #${String(panel.panelNumber).padStart(2, "0")}`}
-            >
-              <img
-                src={apiClient.getAssetContentUrl(selectedAsset.id)}
-                alt={`Panel #${panel.panelNumber}`}
-                className="aspect-square w-full object-contain"
-              />
-            </PrintMatFrame>
-          </button>
-        ) : (
-          <div className="flex aspect-square w-full flex-col items-center justify-center border border-dashed border-line-strong bg-canvas p-4 text-center">
-            {panel.status === "GENERATING" ? (
-              <span className="animate-pulse font-mono text-[11px] uppercase tracking-[0.12em] text-vermilion">
-                Đang vẽ khung #{panel.panelNumber}...
-              </span>
-            ) : (
-              <>
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
-                  UNEXPOSED FRAME
-                </span>
-                <span className="mt-1 text-xs text-ink-secondary">
-                  Chưa có ảnh thô
-                </span>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Narration preview */}
-        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-          {panel.narration || panel.sceneDescription || "—"}
-        </p>
-
-        {/* Asset history switcher */}
-        {panelAssets.length > 1 && (
-          <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-1">
-            {panelAssets.map((a, idx) => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => void onSelectAsset(panel.id, a.id)}
-                className={`h-10 w-10 shrink-0 overflow-hidden border-2 transition ${
-                  a.id === selectedAsset?.id
-                    ? "border-vermilion"
-                    : "border-hairline opacity-60 hover:opacity-100"
-                }`}
-                title={`Chọn bản vẽ #${panelAssets.length - idx}`}
-              >
-                <img
-                  src={apiClient.getAssetContentUrl(a.id)}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Quick Prompt Override */}
-        {editingPrompt && (
-          <div className="mt-3 space-y-2 border-t border-hairline pt-3">
-            <textarea
-              rows={3}
-              value={promptOverride}
-              onChange={(e) => setPromptOverride(e.target.value)}
-              placeholder="Nhập prompt tiếng Anh tùy chỉnh cho riêng tấm này..."
-              className="w-full rounded-md border border-line-strong bg-canvas p-2 font-mono text-[11px] text-ink outline-none focus:border-vermilion"
-            />
-            <div className="flex justify-end gap-1.5">
-              <StudioButton
-                variant="ghost"
-                size="sm"
-                onClick={() => setEditingPrompt(false)}
-              >
-                Hủy
-              </StudioButton>
-              <StudioButton
-                size="sm"
-                disabled={regenerating}
-                onClick={() => void handleRegenerateWithOverride()}
-              >
-                Vẽ lại theo prompt
-              </StudioButton>
-            </div>
-          </div>
-        )}
+    <article className="sc-panel grid content-start gap-3 p-3">
+      {/* Header matching prototype Comics.tsx line 94 */}
+      <div className="flex items-center justify-between gap-2">
+        <strong className="font-mono text-ink">
+          #{String(panel.panelNumber).padStart(2, "0")}
+        </strong>
+        <span className="sc-tag rounded-full">
+          {assetProvider ||
+            (panel.status === "GENERATING" ? "Đang vẽ..." : "Chưa vẽ")}
+        </span>
       </div>
 
-      {/* Footer Actions */}
-      <div className="mt-4 space-y-2 border-t border-hairline pt-3">
-        <div className="flex items-center gap-2">
-          <StudioButton
-            variant="secondary"
-            size="sm"
-            className="flex-1"
-            disabled={regenerating}
-            onClick={() => void onRegenerate(panel)}
-          >
-            {regenerating ? "Đang xếp hàng..." : "Vẽ lại"}
-          </StudioButton>
-          <StudioButton
-            variant="ghost"
-            size="sm"
-            onClick={() => setEditingPrompt((cur) => !cur)}
-          >
-            Sửa prompt
-          </StudioButton>
-        </div>
+      {/* Cream Mat Square Preview matching prototype Comics.tsx line 95 */}
+      <button
+        type="button"
+        disabled={!selectedAsset}
+        onClick={() => selectedAsset && onPreview?.(selectedAsset.id)}
+        aria-label={`Xem ảnh khung ${panel.panelNumber}`}
+        className="aspect-square overflow-hidden bg-mat p-2 text-left transition hover:opacity-95 disabled:cursor-default"
+      >
+        {selectedAsset ? (
+          <img
+            src={apiClient.getAssetContentUrl(selectedAsset.id)}
+            alt={`Panel #${panel.panelNumber}`}
+            className="h-full w-full object-cover bg-white"
+          />
+        ) : (
+          <div className="grid h-full w-full place-items-center bg-[#dbd3c6] p-4 text-center text-[#302a23]">
+            {panel.status === "GENERATING"
+              ? `Đang vẽ khung #${panel.panelNumber}...`
+              : "Chưa có ảnh xem trước"}
+          </div>
+        )}
+      </button>
 
+      {/* Narration preview */}
+      <p className="line-clamp-2 text-ink">
+        {panel.narration || panel.sceneDescription || "Chưa có lời dẫn."}
+      </p>
+
+      {/* Asset history switcher matching prototype Comics.tsx line 96 */}
+      {panelAssets.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {panelAssets.map((a, idx) => (
+            <button
+              key={a.id}
+              type="button"
+              aria-pressed={a.id === selectedAsset?.id}
+              onClick={() => void onSelectAsset(panel.id, a.id)}
+              className={`h-11 w-11 border-2 transition ${
+                a.id === selectedAsset?.id
+                  ? "border-ink-secondary"
+                  : "border-hairline opacity-70 hover:opacity-100"
+              }`}
+              title={`Ảnh phiên bản ${panelAssets.length - idx}`}
+            >
+              <img
+                src={apiClient.getAssetContentUrl(a.id)}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Quick Prompt Override */}
+      {editingPrompt && (
+        <div className="grid gap-2 border-t border-hairline pt-3">
+          <textarea
+            rows={4}
+            value={promptOverride}
+            onChange={(e) => setPromptOverride(e.target.value)}
+            placeholder="Nhập prompt tiếng Anh tùy chỉnh cho riêng tấm này..."
+            className="w-full font-mono"
+          />
+          <div className="flex gap-2">
+            <StudioButton
+              variant="secondary"
+              onClick={() => setEditingPrompt(false)}
+            >
+              Hủy
+            </StudioButton>
+            <StudioButton
+              disabled={regenerating}
+              onClick={() => void handleRegenerateWithOverride()}
+            >
+              Lưu &amp; Vẽ lại
+            </StudioButton>
+          </div>
+        </div>
+      )}
+
+      {/* Action Buttons matching prototype Comics.tsx line 97 */}
+      <div className="flex flex-wrap gap-2">
+        <StudioButton
+          variant="secondary"
+          disabled={regenerating}
+          onClick={() => void onRegenerate(panel)}
+        >
+          {regenerating ? "Đang xếp hàng..." : "Vẽ lại"}
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          onClick={() => setEditingPrompt((cur) => !cur)}
+        >
+          Sửa prompt
+        </StudioButton>
         <PanelUploadControls
           panelId={panel.id}
           panelNumber={panel.panelNumber}

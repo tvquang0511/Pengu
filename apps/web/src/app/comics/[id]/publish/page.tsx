@@ -51,7 +51,7 @@ export default function ComicPublishPage() {
   async function handleCopyCaption() {
     if (!pkg) return;
     await navigator.clipboard.writeText(pkg.caption);
-    toast.success("Đã copy Caption & Hashtags TikTok.");
+    toast.success("Đã sao chép Caption & Hashtags TikTok.");
   }
 
   async function handleApproveComic() {
@@ -69,7 +69,7 @@ export default function ComicPublishPage() {
 
   if (loading) {
     return (
-      <div className="sc-panel p-12 text-center font-mono text-xs uppercase tracking-[0.12em] text-ink-muted">
+      <div className="sc-panel p-12 text-center font-mono text-ink-secondary">
         Đang chuẩn bị gói xuất bản...
       </div>
     );
@@ -78,11 +78,9 @@ export default function ComicPublishPage() {
   if (loadError) {
     return (
       <div className="sc-panel border-l-2 border-l-[var(--status-danger)] p-8 text-center">
-        <p className="text-sm font-medium text-ink">
-          Không tải được gói xuất bản: {loadError}
-        </p>
+        <p className="text-ink">Không tải được gói xuất bản: {loadError}</p>
         <div className="mt-4">
-          <StudioButton size="sm" onClick={() => void loadPackage()}>
+          <StudioButton onClick={() => void loadPackage()}>
             Thử tải lại
           </StudioButton>
         </div>
@@ -93,41 +91,31 @@ export default function ComicPublishPage() {
   if (!pkg || !pkg.publishable) {
     return (
       <div className="sc-panel p-12 text-center">
-        <p className="text-sm text-ink-secondary">
-          Chưa có trang PNG thành phẩm nào để xuất bản.
+        <p className="text-ink-secondary">
+          Chưa có bộ PNG. Hãy render slide trước khi xuất.
         </p>
-        <Link
-          href={`/comics/${comicId}/render`}
-          className="mt-4 inline-flex items-center rounded-md bg-vermilion px-4 py-2 text-xs font-medium text-vermilion-fg hover:bg-vermilion-hover"
-        >
-          ← Quay lại Bước 03 để Render Comic PNG
+        <Link href={`/comics/${comicId}/render`} className="mt-4 inline-block">
+          <StudioButton>Về bước Render →</StudioButton>
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Export Bar + Approve */}
-      <section className="sc-panel p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <EyebrowLabel index="EXPORT">
-              GÓI XUẤT BẢN TIKTOK PHOTO MODE ({pkg.totalPages} SLIDES)
-            </EyebrowLabel>
-            <p className="mt-1.5 text-xs text-ink-secondary">
-              Tải 1 file .zip chứa toàn bộ ảnh đánh số sẵn (slide-01.png...) kèm
-              file caption-tiktok.txt.
-            </p>
-          </div>
+    <section className="grid gap-6">
+      {/* Export Panel matching prototype ComicFinish.tsx line 138 */}
+      <div className="sc-panel grid gap-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <EyebrowLabel index="EXPORT">
+            GÓI XUẤT BẢN TIKTOK ({pkg.totalPages} SLIDES)
+          </EyebrowLabel>
           <StudioButton
-            variant={comic?.status === "APPROVED" ? "secondary" : "primary"}
-            size="sm"
+            variant="secondary"
             disabled={approving || comic?.status === "APPROVED"}
             onClick={() => void handleApproveComic()}
           >
             {comic?.status === "APPROVED"
-              ? "Đã duyệt hoàn tất"
+              ? "Đã hoàn tất"
               : approving
                 ? "Đang duyệt..."
                 : "Đánh dấu Hoàn tất"}
@@ -140,62 +128,63 @@ export default function ComicPublishPage() {
           totalPages={pkg.totalPages}
         />
 
-        {/* Caption & Hashtags */}
-        <div className="mt-5 border-t border-hairline pt-4">
-          <div className="flex items-center justify-between">
-            <span className="sc-eyebrow">CAPTION &amp; HASHTAGS GỢI Ý</span>
-            <StudioButton
-              variant="ghost"
-              size="sm"
-              onClick={() => void handleCopyCaption()}
-            >
-              Copy nhanh
-            </StudioButton>
-          </div>
-          <pre className="mt-2 whitespace-pre-wrap rounded-md border border-hairline bg-canvas p-4 font-sans text-xs leading-relaxed text-ink">
-            {pkg.caption}
-          </pre>
+        <div className="grid gap-2">
+          <label className="grid gap-2">
+            <span>Caption &amp; Hashtags</span>
+            <textarea
+              readOnly
+              rows={4}
+              value={pkg.caption}
+              className="w-full"
+            />
+          </label>
+          <StudioButton
+            variant="secondary"
+            className="justify-self-start"
+            onClick={() => void handleCopyCaption()}
+          >
+            Copy nhanh
+          </StudioButton>
         </div>
-      </section>
+      </div>
 
-      {/* All rendered slides grid */}
-      <section className="sc-panel p-6">
-        <EyebrowLabel index="ARCHIVE">
-          TOÀN BỘ {pkg.pages.length} SLIDE THÀNH PHẨM (1080×1350 PNG)
-        </EyebrowLabel>
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {pkg.pages.map((page) => (
-            <div key={page.id} className="space-y-2">
-              <PrintMatFrame
-                frameCode={`SLIDE #${String(page.pageNumber).padStart(2, "0")}`}
+      {/* Archive Grid matching prototype ComicFinish.tsx line 144 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>Bản lưu xuất bản</h2>
+        <span className="font-mono text-xs tracking-[0.09em] text-ink-secondary">
+          {pkg.pages.length}/{pkg.totalPages} PNG · 1080×1350
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-4">
+        {pkg.pages.map((page) => (
+          <figure key={page.id} className="sc-panel min-w-0 p-2 sm:p-3">
+            <PrintMatFrame>
+              <img
+                src={apiClient.getAssetContentUrl(page.id)}
+                alt={`Slide ${page.pageNumber}`}
+                className="aspect-[4/5] w-full object-contain bg-white"
+              />
+            </PrintMatFrame>
+            <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono">
+                slide-{String(page.pageNumber).padStart(2, "0")}.png
+              </span>
+              <StudioButton
+                variant="secondary"
+                onClick={() =>
+                  void downloadFileFromApi(
+                    apiClient.getAssetDownloadUrl(page.id),
+                    `slide-${String(page.pageNumber).padStart(2, "0")}.png`,
+                  ).catch((err) => toast.fromError(err, "Không thể tải PNG"))
+                }
               >
-                <img
-                  src={apiClient.getAssetContentUrl(page.id)}
-                  alt={`Slide ${page.pageNumber}`}
-                  className="aspect-[4/5] w-full object-contain"
-                />
-              </PrintMatFrame>
-              <div className="flex items-center justify-between px-0.5">
-                <span className="font-mono text-[11px] text-ink-muted">
-                  slide-{String(page.pageNumber).padStart(2, "0")}.png
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void downloadFileFromApi(
-                      apiClient.getAssetDownloadUrl(page.id),
-                      `slide-${String(page.pageNumber).padStart(2, "0")}.png`,
-                    ).catch((err) => toast.fromError(err, "Không thể tải PNG"))
-                  }
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-secondary hover:text-vermilion"
-                >
-                  Tải PNG
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
+                Tải PNG
+              </StudioButton>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
   );
 }

@@ -45,10 +45,10 @@ export function BatchUploadDropzone({
           addFiles(e.dataTransfer.files);
         }}
         onClick={() => fileInputRef.current?.click()}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-5 text-center transition ${
+        className={`grid cursor-pointer gap-2 border border-dashed p-5 text-center transition ${
           isDragging
             ? "border-vermilion bg-vermilion-soft"
-            : "border-line-strong bg-canvas hover:border-vermilion"
+            : "border-ink-secondary bg-canvas hover:border-vermilion"
         }`}
       >
         <input
@@ -62,28 +62,26 @@ export function BatchUploadDropzone({
             e.target.value = "";
           }}
         />
-        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink">
-          Kéo-thả nhiều ảnh đã vẽ vào đây hoặc bấm để chọn cả bộ
+        <span className="font-semibold text-ink">
+          Thả nhiều ảnh đã vẽ vào đây hoặc bấm để chọn tệp
         </span>
-        <span className="mt-1 text-[11px] text-ink-muted">
-          Tự động sắp xếp theo tên file (1, 2, ..., 12) và gán lần lượt vào từng
-          khung tranh.
+        <span className="text-ink-secondary">
+          Ảnh được tự động sắp xếp theo tên file và gán lần lượt từ khung #01.
         </span>
       </div>
 
       {queuedFiles.length > 0 && (
         <div className="border border-hairline bg-canvas p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <span className="font-mono text-[11px] uppercase text-ink">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <strong className="font-mono">
                 Đã chọn {queuedFiles.length} ảnh
-              </span>
-              <label className="flex items-center gap-1.5 text-[11px] text-ink-secondary">
-                Gán từ:
+              </strong>
+              <label className="flex items-center gap-2 text-ink-secondary">
+                <span>Gán từ:</span>
                 <select
                   value={startPanelIndex}
                   onChange={(e) => setStartPanelIndex(Number(e.target.value))}
-                  className="rounded border border-line-strong bg-surface px-2 py-0.5 font-mono text-[11px] text-ink outline-none"
                 >
                   {sortedPanels.map((p, idx) => (
                     <option key={p.id} value={idx}>
@@ -96,15 +94,13 @@ export function BatchUploadDropzone({
 
             <div className="flex items-center gap-2">
               <StudioButton
-                variant="ghost"
-                size="sm"
+                variant="secondary"
                 disabled={uploading}
                 onClick={clearFiles}
               >
                 Xóa danh sách
               </StudioButton>
               <StudioButton
-                size="sm"
                 disabled={uploading}
                 onClick={() => void uploadAll()}
               >
@@ -115,31 +111,29 @@ export function BatchUploadDropzone({
             </div>
           </div>
 
-          <div className="mt-3 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
             {queuedFiles.map((file, idx) => {
               const targetPanel = sortedPanels[startPanelIndex + idx];
               return (
                 <div
                   key={`${file.name}-${idx}`}
-                  className="flex items-center justify-between gap-2 border border-hairline bg-surface px-2.5 py-1.5 text-[11px]"
+                  className="flex items-center justify-between gap-2 border border-hairline bg-surface px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
-                    <span className="font-mono font-medium text-vermilion">
+                    <span className="font-mono font-semibold text-vermilion">
                       {targetPanel
                         ? `#${String(targetPanel.panelNumber).padStart(2, "0")}`
                         : "DƯ"}
                     </span>
-                    <span className="mx-1.5 text-ink-muted">←</span>
-                    <span className="truncate text-ink-secondary">
-                      {file.name}
-                    </span>
+                    <span className="mx-1.5 text-ink-secondary">←</span>
+                    <span className="truncate text-ink">{file.name}</span>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1 font-mono text-xs">
+                  <div className="flex shrink-0 items-center gap-1 font-mono">
                     <button
                       type="button"
                       disabled={idx === 0 || uploading}
                       onClick={() => moveFile(idx, -1)}
-                      className="px-1 text-ink-muted hover:text-ink disabled:opacity-30"
+                      className="px-1.5 py-1 text-ink-secondary hover:text-ink disabled:opacity-30"
                       title="Lên trước"
                     >
                       ↑
@@ -148,7 +142,7 @@ export function BatchUploadDropzone({
                       type="button"
                       disabled={idx === queuedFiles.length - 1 || uploading}
                       onClick={() => moveFile(idx, 1)}
-                      className="px-1 text-ink-muted hover:text-ink disabled:opacity-30"
+                      className="px-1.5 py-1 text-ink-secondary hover:text-ink disabled:opacity-30"
                       title="Xuống sau"
                     >
                       ↓
@@ -157,7 +151,7 @@ export function BatchUploadDropzone({
                       type="button"
                       disabled={uploading}
                       onClick={() => removeFile(idx)}
-                      className="px-1 text-ink-muted hover:text-[var(--status-danger)]"
+                      className="px-1.5 py-1 text-ink-secondary hover:text-[var(--status-danger)]"
                       title="Bỏ file này"
                     >
                       ×

@@ -32,7 +32,7 @@ export function CharacterSheetsBar({
           return (
             <div
               key={ch.id}
-              className="flex items-center gap-3.5 border border-hairline bg-canvas p-3"
+              className="flex items-center gap-4 border border-hairline bg-canvas p-3.5"
             >
               <div className="h-16 w-16 shrink-0 overflow-hidden border border-hairline bg-surface">
                 {primaryRef ? (
@@ -42,22 +42,19 @@ export function CharacterSheetsBar({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center font-mono text-[10px] uppercase text-ink-muted">
+                  <div className="flex h-full w-full items-center justify-center font-mono text-xs text-ink-secondary">
                     N/A
                   </div>
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold text-ink">
-                  {ch.name}
-                </div>
-                <div className="truncate text-[11px] text-ink-secondary">
+                <div className="truncate font-semibold text-ink">{ch.name}</div>
+                <div className="truncate text-ink-secondary">
                   {ch.description || "Nhân vật"}
                 </div>
                 <div className="mt-2">
                   <StudioButton
                     variant="secondary"
-                    size="sm"
                     onClick={() => void onGenerateSheet(ch.id)}
                   >
                     Vẽ Sheet
