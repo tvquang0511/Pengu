@@ -170,6 +170,128 @@ export class PanelUploadService {
     };
   }
 
+  async getVersionExtensionJob(comicId: string, versionId: string) {
+    const version = await this.prisma.comicVersion.findUnique({
+      where: { id: versionId },
+      include: {
+        comic: {
+          include: {
+            artStyle: true,
+            story: {
+              include: {
+                characters: true,
+              },
+            },
+          },
+        },
+        panels: {
+          orderBy: { panelNumber: "asc" },
+          include: {
+            characters: {
+              include: { character: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!version || version.comicId !== comicId) {
+      throw new NotFoundException(
+        `ComicVersion "${versionId}" not found for Comic "${comicId}"`,
+      );
+    }
+
+    const artStyle = version.comic.artStyle;
+    const visualRules =
+      (artStyle.visualRules as Record<string, unknown> | null) ?? {};
+    const hasStyleRef = Boolean(visualRules.styleReferenceStorageKey);
+
+    const characters = version.comic.story.characters;
+    const characterLines =
+      characters.length > 0
+        ? characters.map((c, idx) => {
+            const app = (c.appearance as Record<string, string> | null) ?? {};
+            const cloth = (c.clothing as Record<string, string> | null) ?? {};
+            return `${idx + 1}. ${c.name}: ${c.description ?? "main character"} | Hair: ${app.hairStyle ?? "messy black hair"} | Features: ${app.distinctiveFeatures ?? "minimalist dot eyes"} | Outfit: ${cloth.top ?? "simple outfit"}, ${cloth.bottom ?? "simple pants"}`;
+          })
+        : ["1. Main Character: Minimalist hand-drawn character with simple dot eyes."];
+
+    const panels = version.panels.map((p, idx) => {
+      const charList =
+        p.characters.length > 0
+          ? p.characters
+              .map(
+                (pc) =>
+                  `${pc.character.name} (${pc.action ?? "standing"}, ${pc.expression ?? "natural"})`,
+              )
+              .join(", ")
+          : "Main character";
+
+      const sceneBlock = [
+        `- Camera: ${p.cameraAngle ?? "MEDIUM_SHOT"}`,
+        `- Scene: ${p.sceneDescription ?? ""}`,
+        p.actionDescription ? `- Action: ${p.actionDescription}` : "",
+        p.expressionDescription ? `- Expression: ${p.expressionDescription}` : "",
+        `- Background: ${p.background || "Pure white minimal background"}`,
+        `- Characters: ${charList}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const turnPrompt =
+        idx === 0
+          ? [
+              `We will create a consistent ${version.panels.length}-panel vertical comic series titled "${version.comic.title}".`,
+              `ART STYLE: ${artStyle.basePrompt}`,
+              "STRICT RULES FOR ALL PANELS:",
+              "- Aspect ratio: Vertical 4:5 portrait on a PURE SOLID WHITE (#FFFFFF) background.",
+              "- Leave ~22% clean empty white space at the TOP of the frame for captions.",
+              "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS.",
+              "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
+              "",
+              "LOCKED CHARACTERS:",
+              ...characterLines,
+              "",
+              `NOW GENERATE ONLY PANEL #${p.panelNumber}:`,
+              sceneBlock,
+            ].join("\n")
+          : [
+              `Now generate ONLY Panel #${p.panelNumber} in the exact same art style and character design as Panel #1:`,
+              sceneBlock,
+              "- Rules: Vertical 4:5 portrait, pure #FFFFFF white background, ~22% empty top space, STRICTLY NO TEXT, NO SPEECH BUBBLES.",
+            ].join("\n");
+
+      return {
+        panelId: p.id,
+        panelNumber: p.panelNumber,
+        narration: p.narration ?? "",
+        turnPrompt,
+      };
+    });
+
+    const apiPort = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
+    const apiBaseUrl = `http://localhost:${apiPort}/api/v1`;
+
+    return {
+      jobVersion: "1.0",
+      apiBaseUrl,
+      comicId,
+      comicTitle: version.comic.title,
+      versionId,
+      versionNumber: version.versionNumber,
+      artStyleName: artStyle.name,
+      styleReferenceUrl: hasStyleRef
+        ? `${apiBaseUrl}/art-styles/${artStyle.id}/style-reference/content`
+        : null,
+      pacing: {
+        beforeSubmitDelayMs: [800, 1500] as [number, number],
+        betweenPanelsDelayMs: [6000, 10000] as [number, number],
+        generationTimeoutMs: 90000,
+      },
+      panels,
+    };
+  }
+
   async uploadPanelAsset(panelId: string, rawBody: unknown) {
     const parsed = UploadPanelAssetSchema.safeParse(rawBody);
     if (!parsed.success) {

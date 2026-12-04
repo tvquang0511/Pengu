@@ -209,6 +209,21 @@ export class ImagesController {
     return this.panelUpload.getVersionBatchPrompt(id, versionId);
   }
 
+  @Get("comics/:id/versions/:versionId/extension-job")
+  @ApiOperation({
+    summary:
+      "Xuất gói JSON từng lượt vẽ cho Chrome Extension Trợ Lý (tự điền prompt + tự đẩy ảnh về MinIO)",
+  })
+  getVersionExtensionJob(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+  ) {
+    if (!this.panelUpload) {
+      throw new BadRequestException("PanelUploadService is not available");
+    }
+    return this.panelUpload.getVersionExtensionJob(id, versionId);
+  }
+
   @Get("panels/:id/prompt")
   @ApiOperation({
     summary:

@@ -1,6 +1,47 @@
 import { API_BASE_URL, request } from "./client";
 import type { PanelAssetDetail } from "./comics.api";
 
+export interface ExtensionJobPayload {
+  jobVersion: string;
+  apiBaseUrl: string;
+  comicId: string;
+  comicTitle: string;
+  versionId: string;
+  versionNumber: number;
+  artStyleName: string;
+  styleReferenceUrl?: string | null;
+  pacing: {
+    beforeSubmitDelayMs: [number, number];
+    betweenPanelsDelayMs: [number, number];
+    generationTimeoutMs: number;
+  };
+  panels: Array<{
+    panelId: string;
+    panelNumber: number;
+    narration: string;
+    turnPrompt: string;
+  }>;
+}
+
+export interface BrowserAutomationStatusResponse {
+  status: "DISCONNECTED" | "CONNECTING" | "CONNECTED" | "BUSY" | "NEEDS_LOGIN";
+  inUse: boolean;
+  stopRequested: boolean;
+  lastConnectedAt?: string | null;
+  lastCheckedAt?: string | null;
+  lastError?: string | null;
+  savedChatUrl?: string | null;
+  profileDir: string;
+  activeProgress?: {
+    comicId: string;
+    versionId: string;
+    currentPanel: number;
+    totalPanels: number;
+    step: string;
+    startedAt: string;
+  } | null;
+}
+
 export interface PublishPackageResponse {
   comicId: string;
   comicVersionId: string;
@@ -85,6 +126,11 @@ export const imagesApi = {
       masterPrompt: string;
     }>(`/comics/${comicId}/versions/${versionId}/batch-prompt`),
 
+  getVersionExtensionJob: (comicId: string, versionId: string) =>
+    request<ExtensionJobPayload>(
+      `/comics/${comicId}/versions/${versionId}/extension-job`,
+    ),
+
   getPanelPrompt: (panelId: string) =>
     request<{
       panelId: string;
@@ -127,4 +173,40 @@ export const imagesApi = {
       method: "POST",
       body: JSON.stringify(layoutMode ? { layoutMode } : {}),
     }),
+
+  getBrowserAutomationStatus: (versionId?: string) => {
+    const qs = versionId ? `?versionId=${encodeURIComponent(versionId)}` : "";
+    return request<BrowserAutomationStatusResponse>(
+      `/browser-automation/status${qs}`,
+    );
+  },
+
+  connectBrowserAutomation: () =>
+    request<{ connected: boolean; message: string }>(
+      "/browser-automation/connect",
+      { method: "POST" },
+    ),
+
+  runGeminiWebBatch: (
+    comicId: string,
+    versionId: string,
+    payload?: { startPanelNumber?: number; useSavedChat?: boolean },
+  ) =>
+    request<{
+      jobId: string;
+      comicId: string;
+      versionId: string;
+      startPanelNumber: number;
+      useSavedChat: boolean;
+      status: string;
+    }>(`/browser-automation/comics/${comicId}/versions/${versionId}/run`, {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    }),
+
+  stopBrowserAutomation: () =>
+    request<{ stopRequested: boolean; inUse: boolean }>(
+      "/browser-automation/stop",
+      { method: "POST" },
+    ),
 };

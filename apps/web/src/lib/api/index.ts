@@ -17,7 +17,11 @@ export type {
   PanelAssetDetail,
   PanelGenerationJobDetail,
 } from "./comics.api";
-export type { PublishPackageResponse } from "./images.api";
+export type {
+  BrowserAutomationStatusResponse,
+  ExtensionJobPayload,
+  PublishPackageResponse,
+} from "./images.api";
 export { comicsApi, discoveryApi, imagesApi, storiesApi };
 
 export const apiClient = {

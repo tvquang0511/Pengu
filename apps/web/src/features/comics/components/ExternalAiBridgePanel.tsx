@@ -33,6 +33,58 @@ export function ExternalAiBridgePanel({
 
   const [showConfig, setShowConfig] = useState(false);
   const [copyingPrompt, setCopyingPrompt] = useState(false);
+  const [dispatchingExt, setDispatchingExt] = useState(false);
+
+  async function handleDispatchToExtension() {
+    setDispatchingExt(true);
+    try {
+      const payload = await apiClient.getVersionExtensionJob(comicId, versionId);
+      await navigator.clipboard
+        .writeText(JSON.stringify(payload))
+        .catch(() => undefined);
+
+      // Wait briefly to see if the Chrome Extension content script acknowledges receipt
+      const acked = await new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => {
+          window.removeEventListener("message", onAck);
+          resolve(false);
+        }, 1200);
+
+        function onAck(event: MessageEvent) {
+          if (
+            event.source === window &&
+            event.data?.type === "STORYCANVAS_EXTENSION_ACK"
+          ) {
+            clearTimeout(timer);
+            window.removeEventListener("message", onAck);
+            resolve(Boolean(event.data.ok));
+          }
+        }
+
+        window.addEventListener("message", onAck);
+        window.postMessage(
+          { type: "STORYCANVAS_EXTENSION_JOB", payload },
+          "*",
+        );
+      });
+
+      if (acked) {
+        toast.success(
+          `Đã đẩy gói ${payload.panels.length} khung sang Chrome Extension!`,
+          "Chuyển sang tab Gemini Pro và bấm '▶ Bắt đầu vẽ' trên bảng nổi góc phải.",
+        );
+      } else {
+        toast.info(
+          `Đã copy JSON ${payload.panels.length} khung vào clipboard!`,
+          "Nếu chưa cài Extension, vào chrome://extensions -> Load unpacked thư mục tools/gemini-assistant-extension (hoặc bấm nút 📋 JSON trên bảng nổi).",
+        );
+      }
+    } catch (error) {
+      toast.fromError(error, "Không lấy được gói Extension Job");
+    } finally {
+      setDispatchingExt(false);
+    }
+  }
 
   async function handleCopyMasterPrompt(openExternal = false) {
     setCopyingPrompt(true);
@@ -71,6 +123,17 @@ export function ExternalAiBridgePanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={dispatchingExt}
+            onClick={() => void handleDispatchToExtension()}
+            className="rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-violet-700 disabled:opacity-50"
+            title="Đẩy trọn bộ kịch bản từng khung sang Chrome Extension Trợ Lý (chạy ngay trên Chrome thật của bạn)"
+          >
+            {dispatchingExt
+              ? "Đang gửi..."
+              : "🚀 Đẩy sang Gemini Extension"}
+          </button>
           <button
             type="button"
             onClick={() => setShowConfig((v) => !v)}
