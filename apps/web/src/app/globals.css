@@ -3,14 +3,12 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
-   STORYCANVAS — "DARKROOM & ARCHIVAL PRINT" EDITORIAL DESIGN TOKENS
-   Aligned with Figma Make prototype: sharp 0px architectural borders,
-   warm espresso darkroom (#12100E), warm paper light (#F5F0E8), single
-   vermilion accent (#EB4526), 44px touch targets, 3-voice typography.
+   STORYCANVAS — "DARKROOM & ARCHIVAL PRINT" DESIGN TOKENS
+   1:1 pixel & typography alignment with Figma Make prototype/src/index.css.
    ============================================================================ */
 
 :root {
-  /* Light Mode (Paper): Warm Unbleached Archival Sketchbook */
+  /* Light Mode (Paper) */
   --bg-canvas: #f5f0e8;
   --bg-surface: #fcf9f4;
   --bg-elevated: #efe9de;
@@ -18,29 +16,26 @@
 
   --fg-primary: #171412;
   --fg-secondary: #62594f;
-  --fg-muted: #8a8075;
+  --fg-muted: #62594f;
 
   --border-hairline: #d8cfc4;
   --border-strong: #bdb2a4;
 
-  /* Signature Vermilion Stamp Accent (deep ink #120d09 on vermilion) */
   --accent: #eb4526;
   --accent-hover: #d63a1d;
   --accent-fg: #120d09;
   --accent-soft: rgba(235, 69, 38, 0.1);
 
-  /* Semantic Status (Analog sage green & warm ochre) */
   --status-ok: #456843;
   --status-warn: #805016;
   --status-danger: #b53827;
 
-  /* Archival Print Mat (#EDE6DA) */
   --mat-paper: #ede6da;
   --mat-border: #d8cfc4;
 }
 
 .dark {
-  /* Dark Mode (Default Darkroom): Warm Espresso */
+  /* Dark Mode (Default Darkroom) */
   --bg-canvas: #12100e;
   --bg-surface: #191614;
   --bg-elevated: #211d1a;
@@ -48,7 +43,7 @@
 
   --fg-primary: #f2ece4;
   --fg-secondary: #a89f94;
-  --fg-muted: #787066;
+  --fg-muted: #a89f94;
 
   --border-hairline: #2a2521;
   --border-strong: #3f3832;
@@ -87,8 +82,8 @@
   --color-mat: var(--mat-paper);
   --color-mat-border: var(--mat-border);
 
-  --font-sans: var(--font-sc-sans), "Be Vietnam Pro", system-ui, sans-serif;
-  --font-serif: var(--font-sc-serif), "Newsreader", Georgia, serif;
+  --font-sans: var(--font-sc-sans), "Be Vietnam Pro", sans-serif;
+  --font-serif: var(--font-sc-serif), "Newsreader", serif;
   --font-mono: var(--font-sc-mono), "JetBrains Mono", monospace;
 }
 
@@ -103,9 +98,7 @@
   body {
     background-color: var(--bg-canvas);
     color: var(--fg-primary);
-    font-family: var(--font-sans);
-    font-size: 14px;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font: 14px/1.5 var(--font-sans);
   }
 
   button,
@@ -118,41 +111,68 @@
     outline: 2px solid currentColor;
     outline-offset: 3px;
   }
+
+  h2 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.25;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea,
+  select {
+    background: var(--bg-canvas);
+    color: var(--fg-primary);
+    border: 1px solid var(--border-hairline);
+    padding: 10px 12px;
+    min-height: 44px;
+    font-size: 14px;
+    border-radius: 0;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+  textarea:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
 }
 
 /* ============================================================================
-   ARCHITECTURAL EDITORIAL UTILITIES (Sharp 0px corners, 1px hairlines)
+   EXACT PROTOTYPE ARCHITECTURAL UTILITIES
    ============================================================================ */
 
-/* Film-roll metadata index: "• 01 — STUDIO ĐIỀU PHỐI" */
+/* Film-roll metadata index: matches prototype .eyebrow (14px mono, .11em) */
 .sc-eyebrow {
   font-family: var(--font-mono);
-  font-size: 0.75rem; /* 12px */
+  font-size: 14px;
   line-height: 1.4;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--fg-secondary);
 }
 
-/* Monumental display headline matching prototype */
+/* Monumental display headline: matches prototype h1 */
 .sc-display {
   font-family: var(--font-sans);
   font-weight: 800;
-  letter-spacing: -0.055em;
-  line-height: 1.12;
+  letter-spacing: -0.08em;
+  line-height: 1.13;
   color: var(--fg-primary);
 }
 
-/* Expressive italic serif counterpoint (Newsreader italic) */
+/* Expressive italic serif subtitle: matches prototype .subtitle */
 .sc-serif-italic {
   font-family: var(--font-serif);
   font-style: italic;
   font-weight: 400;
-  letter-spacing: -0.01em;
+  font-size: 25px;
+  line-height: 1.35;
   color: var(--fg-secondary);
 }
 
-/* Sharp 0px architectural surface panel */
+/* Sharp 0px architectural panel */
 .sc-panel {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
@@ -162,30 +182,30 @@
 /* Sharp 0px archival cream print mat (#EDE6DA) */
 .sc-print-mat {
   background-color: var(--mat-paper);
-  padding: 0.5rem;
+  padding: 8px;
   color: #171412;
   border-radius: 0;
 }
 
-/* Bordered monospace tag */
+/* Bordered tag matching prototype .tag */
 .sc-tag {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--border-hairline);
-  padding: 2px 7px;
+  padding: 3px 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--fg-secondary);
+  font-size: 12px;
+  color: var(--fg-primary);
 }
 
-/* Tactile Paper/Dark pill switch (prototype style) */
+/* Tactile Paper/Dark pill switch (26x14px) */
 .sc-switch {
   display: inline-flex;
   align-items: center;
   width: 26px;
   height: 14px;
   border: 1px solid var(--fg-secondary);
-  border-radius: 9999px;
+  border-radius: 20px;
   padding: 2px;
 }
 
@@ -195,7 +215,7 @@
   width: 8px;
   height: 8px;
   background: var(--fg-secondary);
-  border-radius: 9999px;
+  border-radius: 50%;
   transition: transform 0.15s ease;
 }
 

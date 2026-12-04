@@ -146,7 +146,7 @@ export default function DashboardPage() {
         {metrics.map((m, i) => (
           <div
             key={m.idx}
-            className={`px-5 py-4 ${
+            className={`px-[22px] pt-[17px] pb-[14px] ${
               i > 0 ? "sm:border-l sm:border-hairline" : ""
             } ${i >= 2 ? "border-t border-hairline sm:border-t-0" : ""} ${
               i % 2 === 1 ? "border-l border-hairline sm:border-l" : ""

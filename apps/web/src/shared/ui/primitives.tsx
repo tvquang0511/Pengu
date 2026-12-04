@@ -8,7 +8,7 @@ import type {
 
 /**
  * Analog film-roll eyebrow label:
- * Renders "• 01 — STUDIO ĐIỀU PHỐI" with a 5px vermilion dot, ZERO emojis.
+ * Matches prototype `.eyebrow.mono` (14px JetBrains Mono, 5px vermilion dot).
  */
 export function EyebrowLabel({
   index,
@@ -20,7 +20,7 @@ export function EyebrowLabel({
   className?: string;
 }) {
   return (
-    <div className={`sc-eyebrow flex items-center gap-2.5 ${className}`}>
+    <div className={`sc-eyebrow flex items-center gap-[9px] ${className}`}>
       <span
         aria-hidden="true"
         className="inline-block h-[5px] w-[5px] shrink-0 rounded-full bg-vermilion"
@@ -33,9 +33,8 @@ export function EyebrowLabel({
 }
 
 /**
- * Monumental editorial page header matching Figma Make prototype:
- * Eyebrow + clamp(42px, 5.5vw, 76px) tight display title + vermilion "."
- * + 24px Newsreader italic subtitle + right-aligned action slot.
+ * Monumental editorial page header matching prototype `.intro`:
+ * padding: 51px 0 31px, h1 clamp(46px, 6vw, 84px), Newsreader italic 25px.
  */
 export function EditorialHeader({
   eyebrow,
@@ -53,24 +52,18 @@ export function EditorialHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-6 pt-10 pb-7 sm:pt-12 sm:pb-8">
-      <div className="max-w-2xl">
+    <header className="flex flex-wrap items-end justify-between gap-5 pt-8 pb-7 sm:pt-[51px] sm:pb-[31px]">
+      <div>
         {eyebrow && (
-          <EyebrowLabel index={eyebrowIndex} className="mb-2.5">
-            {eyebrow}
-          </EyebrowLabel>
+          <EyebrowLabel index={eyebrowIndex}>{eyebrow}</EyebrowLabel>
         )}
-        <h1 className="sc-display text-[clamp(40px,5.5vw,76px)]">
+        <h1 className="sc-display mt-2 mb-[11px] text-[clamp(46px,6vw,84px)]">
           {title}
           <span className="text-vermilion">.</span>
         </h1>
-        {serifSubtitle && (
-          <p className="sc-serif-italic mt-2 text-xl sm:text-[25px] leading-snug">
-            {serifSubtitle}
-          </p>
-        )}
+        {serifSubtitle && <p className="sc-serif-italic">{serifSubtitle}</p>}
         {description && (
-          <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-ink-secondary">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
             {description}
           </p>
         )}
@@ -83,7 +76,7 @@ export function EditorialHeader({
 }
 
 /**
- * Minimalist bordered status pill with 5px analog indicator dot.
+ * Minimalist bordered status pill matching prototype `.tag.rounded-full`.
  */
 export function StatusPill({
   tone = "neutral",
@@ -103,10 +96,10 @@ export function StatusPill({
           ? "bg-[var(--status-warn)]"
           : tone === "danger"
             ? "bg-[var(--status-danger)]"
-            : "bg-ink-muted";
+            : "bg-ink-secondary";
 
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-hairline px-2.5 py-1 font-mono text-[11px] font-medium text-ink-secondary">
+    <span className="inline-flex items-center gap-2 rounded-full border border-hairline px-2.5 py-[3px] font-mono text-xs text-ink">
       <span
         aria-hidden="true"
         className={`h-[5px] w-[5px] shrink-0 rounded-full ${dotColor} ${pulse ? "animate-pulse" : ""}`}
@@ -117,8 +110,8 @@ export function StatusPill({
 }
 
 /**
- * Sharp architectural studio button (0px corners, 44px min-height on md).
- * Primary uses deep espresso ink (#120d09) on vermilion (#EB4526).
+ * Exact prototype `.primary` & `.action` button:
+ * Sharp 0px corners, 44px min-height, 14px font-semibold, #120d09 on #eb4526.
  */
 export function StudioButton({
   variant = "primary",
@@ -132,8 +125,10 @@ export function StudioButton({
 }) {
   const sizeCls =
     size === "sm"
-      ? "min-h-9 px-3 text-xs"
-      : "min-h-11 px-4 text-sm";
+      ? "min-h-11 px-[13px] text-[14px]"
+      : variant === "primary"
+        ? "min-h-11 px-[17px] text-[14px]"
+        : "min-h-11 px-[13px] text-[14px]";
 
   const variantCls =
     variant === "primary"
@@ -141,13 +136,13 @@ export function StudioButton({
       : variant === "secondary"
         ? "bg-transparent text-ink border border-hairline font-semibold hover:bg-canvas"
         : variant === "danger"
-          ? "bg-transparent text-[var(--status-danger)] border border-hairline font-medium hover:border-[var(--status-danger)]"
-          : "bg-transparent text-ink-secondary border border-transparent font-medium hover:text-ink hover:bg-elevated";
+          ? "bg-transparent text-[var(--status-danger)] border border-hairline font-semibold hover:border-[var(--status-danger)]"
+          : "bg-transparent text-ink-secondary border border-hairline font-semibold hover:bg-canvas hover:text-ink";
 
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-none tracking-tight transition disabled:pointer-events-none disabled:opacity-50 ${sizeCls} ${variantCls} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-none transition disabled:cursor-not-allowed disabled:opacity-60 ${sizeCls} ${variantCls} ${className}`}
       {...props}
     >
       {children}
@@ -156,7 +151,7 @@ export function StudioButton({
 }
 
 /**
- * Archival cream print mat (#EDE6DA, sharp 0px corners) for mounting B&W artwork.
+ * Archival cream print mat (#EDE6DA, sharp 0px corners) matching prototype.
  */
 export function PrintMatFrame({
   frameCode,
@@ -171,7 +166,7 @@ export function PrintMatFrame({
     <div className={`sc-print-mat ${className}`}>
       <div className="overflow-hidden bg-[#dbd3c6]">{children}</div>
       {frameCode && (
-        <div className="pt-2 text-center font-mono text-[11px] uppercase tracking-[0.08em] text-[#171412]">
+        <div className="pt-2 text-center font-mono text-xs text-[#171412]">
           {frameCode} · 1080×1350
         </div>
       )}
@@ -180,7 +175,7 @@ export function PrintMatFrame({
 }
 
 /**
- * Sharp 0px architectural text input (44px min-height).
+ * Sharp 0px architectural text input (44px min-height, 14px).
  */
 export function StudioInput({
   className = "",
@@ -188,14 +183,14 @@ export function StudioInput({
 }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`min-h-11 w-full rounded-none border border-hairline bg-canvas px-3 text-sm text-ink outline-none transition focus:border-vermilion disabled:opacity-50 ${className}`}
+      className={`min-h-11 w-full rounded-none border border-hairline bg-canvas px-3 text-[14px] text-ink outline-none transition focus:border-vermilion disabled:opacity-60 ${className}`}
       {...props}
     />
   );
 }
 
 /**
- * Sharp 0px architectural textarea.
+ * Sharp 0px architectural textarea (14px).
  */
 export function StudioTextarea({
   className = "",
@@ -203,14 +198,14 @@ export function StudioTextarea({
 }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={`w-full rounded-none border border-hairline bg-canvas p-3 text-sm leading-relaxed text-ink outline-none transition focus:border-vermilion disabled:opacity-50 ${className}`}
+      className={`w-full rounded-none border border-hairline bg-canvas p-3 text-[14px] leading-relaxed text-ink outline-none transition focus:border-vermilion disabled:opacity-60 ${className}`}
       {...props}
     />
   );
 }
 
 /**
- * Sharp 0px architectural select control (44px min-height).
+ * Sharp 0px architectural select control (44px min-height, 14px).
  */
 export function StudioSelect({
   className = "",
@@ -219,7 +214,7 @@ export function StudioSelect({
 }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
-      className={`min-h-11 rounded-none border border-hairline bg-canvas px-3 text-sm text-ink outline-none transition focus:border-vermilion disabled:opacity-50 ${className}`}
+      className={`min-h-11 rounded-none border border-hairline bg-canvas px-3 text-[14px] text-ink outline-none transition focus:border-vermilion disabled:opacity-60 ${className}`}
       {...props}
     >
       {children}
