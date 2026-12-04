@@ -27,7 +27,7 @@ export const API_IMAGE_PROVIDERS: ApiImageProviderOption[] = [
   },
   {
     value: "gemini",
-    label: "Google Gemini / Imagen",
+    label: "Google Gemini Image (giữ đồng nhất nhân vật theo Panel #1)",
   },
   {
     value: "openai",

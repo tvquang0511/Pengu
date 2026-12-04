@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
+import { StyleReferenceModal } from "@/features/comics/components/StyleReferenceModal";
 import {
   apiClient,
   type ComicDetailResponse,
@@ -56,17 +57,24 @@ export function ComicWorkspaceProvider({
   const [comic, setComic] = useState<ComicDetailResponse | null>(null);
   const [artStyles, setArtStyles] = useState<ArtStyleResponseDto[]>([]);
   const [changingStyle, setChangingStyle] = useState(false);
+  const [showStyleRefModal, setShowStyleRefModal] = useState(false);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     null,
   );
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    apiClient
-      .getArtStyles()
-      .then(setArtStyles)
-      .catch(() => undefined);
+  const loadArtStyles = useCallback(async () => {
+    try {
+      const list = await apiClient.getArtStyles();
+      setArtStyles(list);
+    } catch {
+      // ignore
+    }
   }, []);
+
+  useEffect(() => {
+    void loadArtStyles();
+  }, [loadArtStyles]);
 
   async function handleChangeArtStyle(newArtStyleId: string) {
     if (!newArtStyleId || newArtStyleId === comic?.artStyleId) return;
@@ -224,21 +232,35 @@ export function ComicWorkspaceProvider({
 
           <div className="flex flex-wrap items-center gap-2">
             {artStyles.length > 0 && comic && (
-              <label className="flex items-center gap-1.5 text-xs text-zinc-500">
-                <span className="hidden sm:inline">Phong cách:</span>
-                <select
-                  value={comic.artStyleId}
-                  disabled={changingStyle}
-                  onChange={(e) => void handleChangeArtStyle(e.target.value)}
-                  className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 outline-none focus:border-indigo-500 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              <>
+                <label className="flex items-center gap-1.5 text-xs text-zinc-500">
+                  <span className="hidden sm:inline">Phong cách:</span>
+                  <select
+                    value={comic.artStyleId}
+                    disabled={changingStyle}
+                    onChange={(e) => void handleChangeArtStyle(e.target.value)}
+                    className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 outline-none focus:border-indigo-500 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  >
+                    {artStyles.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        🎨 {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowStyleRefModal(true)}
+                  className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300"
+                  title="Tải ảnh mẫu phong cách (Style Reference) cho ArtStyle đang chọn"
                 >
-                  {artStyles.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      🎨 {st.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  🖼{" "}
+                  {artStyles.find((s) => s.id === comic.artStyleId)?.visualRules
+                    ?.styleReferenceStorageKey
+                    ? "Ảnh mẫu ✓"
+                    : "Gắn ảnh mẫu"}
+                </button>
+              </>
             )}
             {comic?.versions && comic.versions.length > 0 && (
               <select
@@ -311,6 +333,18 @@ export function ComicWorkspaceProvider({
           )}
         </div>
       </div>
+      {showStyleRefModal &&
+        comic &&
+        artStyles.find((s) => s.id === comic.artStyleId) && (
+          <StyleReferenceModal
+            artStyle={artStyles.find((s) => s.id === comic.artStyleId)!}
+            onClose={() => setShowStyleRefModal(false)}
+            onUpdated={async () => {
+              await loadArtStyles();
+              await refreshComic();
+            }}
+          />
+        )}
     </ComicWorkspaceContext.Provider>
   );
 }

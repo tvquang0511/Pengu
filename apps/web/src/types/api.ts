@@ -252,6 +252,11 @@ export interface ArtStyleResponseDto {
   slug: string;
   description?: string | null;
   isDefault: boolean;
+  visualRules?: {
+    styleReferenceStorageKey?: string;
+    styleReferenceUpdatedAt?: string;
+    [key: string]: unknown;
+  } | null;
 }
 
 export interface ComicResponseDto {

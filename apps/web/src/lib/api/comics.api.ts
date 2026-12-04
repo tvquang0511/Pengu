@@ -7,7 +7,7 @@ import type {
   UpdateStoryboardPanelsDto,
   WorkflowResponseDto,
 } from "@/types/api";
-import { request } from "./client";
+import { API_BASE_URL, request } from "./client";
 
 export interface PanelAssetDetail {
   id: string;
@@ -87,6 +87,29 @@ export interface ComicDetailResponse extends Omit<ComicResponseDto, "versions"> 
 
 export const comicsApi = {
   getArtStyles: () => request<ArtStyleResponseDto[]>("/art-styles"),
+
+  getArtStyleReferenceUrl: (artStyleId: string, cacheBust?: string) =>
+    `${API_BASE_URL}/art-styles/${artStyleId}/style-reference/content${cacheBust ? `?v=${encodeURIComponent(cacheBust)}` : ""}`,
+
+  uploadArtStyleReference: (
+    artStyleId: string,
+    payload: { imageBase64: string; fileName?: string },
+  ) =>
+    request<{
+      artStyleId: string;
+      styleReferenceStorageKey: string;
+      width: number;
+      height: number;
+    }>(`/art-styles/${artStyleId}/style-reference`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteArtStyleReference: (artStyleId: string) =>
+    request<{ artStyleId: string; removed: boolean }>(
+      `/art-styles/${artStyleId}/style-reference`,
+      { method: "DELETE" },
+    ),
 
   getComics: () => request<ComicResponseDto[]>("/comics"),
 
