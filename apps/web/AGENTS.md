@@ -7,3 +7,15 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## StoryCanvas AI — Editorial Frontend Rules ("Darkroom & Archival Print")
+
+When editing or adding any UI in `apps/web/`:
+
+1. **Design Tokens Only (`src/app/globals.css`):** Use `bg-canvas`, `bg-surface`, `bg-elevated`, `text-ink`, `text-ink-secondary`, `text-ink-muted`, `border-hairline`, `border-line-strong`, `bg-vermilion`, `text-vermilion`, `text-vermilion-fg`, `bg-mat`, `.sc-panel`, `.sc-print-mat`, `.sc-tag`.
+2. **Strict Anti-AI-Slop Guardrails:**
+   - **ZERO** `indigo-*`, `violet-*`, `purple-*`, `sky-*`, `bg-gradient-to-*`, `rounded-2xl`, or decorative emojis anywhere in UI JSX.
+   - **Sharp `0px` corners** on all panels, buttons, form controls, and print mats (only status pills, switches, and circular `←/→` slide arrows use `rounded-full`).
+   - **44px (`min-h-11`)** minimum height for primary controls, inputs, selects, and underline tabs.
+3. **Reuse Shared Primitives (`@/shared/ui/primitives`):** Always use `EditorialHeader`, `EyebrowLabel`, `StatusPill`, `StudioButton`, `PrintMatFrame`, `StudioInput`, `StudioTextarea`, `StudioSelect`. Do not wrap pages in a second `<main>` container (`src/app/layout.tsx` already provides the `1360px` frame and editorial footer).
+4. **Architecture & Verification:** Put API calls in `src/lib/api/*.api.ts`, DTOs in `src/types/api.ts`, domain UI in `src/features/<domain>/`. Always verify with `pnpm --filter @storycanvas/web exec tsc --noEmit`.

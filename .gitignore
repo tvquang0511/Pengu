@@ -34,3 +34,6 @@ coverage/
 .vscode/
 .idea/
 *.tsbuildinfo
+
+# Local design prototype (reference only)
+/prototype/
