@@ -3,11 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
-import {
-  EyebrowLabel,
-  StatusPill,
-  StudioButton,
-} from "@/shared/ui/primitives";
+import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 import type { DiscoverySourceResponseDto } from "@/types/api";
 
 interface SourcesManagerProps {
@@ -202,78 +198,68 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
   };
 
   return (
-    <section className="sc-panel p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+    <section>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <EyebrowLabel index="FEEDS">
-            KHO NGUỒN ĐÃ LƯU (READABILITY + KHỬ TRÙNG 3 LỚP)
-          </EyebrowLabel>
-          <p className="mt-1 text-xs text-ink-secondary">
-            Quản lý danh sách RSS, cấu hình số bài mỗi lượt và quét tự động kèm
-            chấm điểm AI.
-          </p>
+          <EyebrowLabel index="FEEDS">KHO NGUỒN</EyebrowLabel>
+          <h2 className="mt-1">Nguồn đã lưu</h2>
         </div>
         <StudioButton
-          size="sm"
           onClick={() => void handleRunAll()}
           disabled={runningAll || sources.length === 0}
         >
-          {runningAll ? "Đang quét tất cả..." : "Quét tất cả nguồn đang bật"}
+          {runningAll ? "Đang quét tất cả..." : "Quét tất cả nguồn"}
         </StudioButton>
       </div>
 
       {loading ? (
-        <p className="mt-4 font-mono text-xs text-ink-muted">
+        <p className="font-mono text-ink-secondary">
           Đang tải danh sách nguồn...
         </p>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-3">
           {sources.map((source) => {
             const feedUrl =
               typeof source.config?.feedUrl === "string"
                 ? source.config.feedUrl
                 : "";
-            const limit =
-              typeof source.config?.limit === "number"
-                ? source.config.limit
-                : 10;
             const isEditing = editingId === source.id;
 
             return (
-              <div
+              <article
                 key={source.id}
-                className="flex flex-col justify-between border border-hairline bg-canvas p-3.5 text-xs"
+                className="sc-panel grid min-w-0 gap-2.5 p-4"
               >
                 {isEditing ? (
-                  <div className="space-y-2">
+                  <div className="grid gap-2.5">
                     <input
                       type="text"
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="w-full rounded border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
                       placeholder="Tên nguồn"
+                      className="w-full"
                     />
                     <input
                       type="url"
                       value={editFeedUrl}
                       onChange={(e) => setEditFeedUrl(e.target.value)}
-                      className="w-full rounded border border-line-strong bg-surface px-2.5 py-1.5 font-mono text-xs text-ink outline-none focus:border-vermilion"
                       placeholder="RSS Feed URL"
+                      className="w-full font-mono"
                     />
-                    <div className="flex items-center gap-2">
+                    <div className="flex gap-2">
                       <input
                         type="number"
                         min={1}
                         max={30}
                         value={editLimit}
                         onChange={(e) => setEditLimit(Number(e.target.value))}
-                        className="w-16 rounded border border-line-strong bg-surface px-2 py-1 font-mono text-xs text-ink outline-none"
+                        className="w-20 font-mono"
                         title="Số bài mỗi lần quét"
                       />
                       <select
                         value={editCategory}
                         onChange={(e) => setEditCategory(e.target.value)}
-                        className="flex-1 rounded border border-line-strong bg-surface px-2 py-1 text-xs text-ink outline-none"
+                        className="flex-1"
                       >
                         <option value="tinh-yeu">Tình yêu</option>
                         <option value="gia-dinh">Gia đình</option>
@@ -281,148 +267,136 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
                         <option value="cong-so">Công sở</option>
                       </select>
                     </div>
-                    <div className="flex flex-wrap gap-3 text-[11px] text-ink-secondary">
-                      <label className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap gap-4">
+                      <label className="inline-flex items-center gap-2">
                         <input
                           type="checkbox"
                           checked={editFetchFull}
                           onChange={(e) => setEditFetchFull(e.target.checked)}
-                          className="accent-[var(--accent-vermilion)]"
+                          className="accent-[var(--accent)]"
                         />
-                        Full bài
+                        <span>Full bài</span>
                       </label>
-                      <label className="flex items-center gap-1.5">
+                      <label className="inline-flex items-center gap-2">
                         <input
                           type="checkbox"
                           checked={editAutoScore}
                           onChange={(e) => setEditAutoScore(e.target.checked)}
-                          className="accent-[var(--accent-vermilion)]"
+                          className="accent-[var(--accent)]"
                         />
-                        Tự chấm AI
+                        <span>Tự chấm AI</span>
                       </label>
                     </div>
-                    <div className="flex justify-end gap-1.5 pt-1">
+                    <div className="flex gap-2">
                       <StudioButton
-                        variant="ghost"
-                        size="sm"
+                        variant="secondary"
                         onClick={() => setEditingId(null)}
                       >
                         Hủy
                       </StudioButton>
                       <StudioButton
-                        size="sm"
                         disabled={savingEdit}
                         onClick={() => void handleSaveEdit(source)}
                       >
-                        {savingEdit ? "Đang lưu..." : "Lưu"}
+                        {savingEdit ? "Đang lưu..." : "Lưu nguồn"}
                       </StudioButton>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold text-ink">
-                          {source.name}
-                        </span>
-                        <span className="shrink-0 font-mono text-[10px] uppercase text-ink-muted">
-                          {source.type} · {limit}
-                        </span>
-                      </div>
-                      {feedUrl && (
-                        <p
-                          className="mt-1 truncate font-mono text-[10px] text-ink-muted"
-                          title={feedUrl}
-                        >
-                          {feedUrl}
-                        </p>
-                      )}
-                      <div className="mt-2 flex flex-wrap gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-secondary">
-                        <span>Đã thu: {source.totalCollected}</span>
-                        <span>·</span>
-                        <span>
-                          {source.fetchFullArticle ? "Full" : "Tóm tắt"}
-                        </span>
-                        <span>·</span>
-                        <span>{source.autoScore ? "Auto AI" : "No AI"}</span>
-                      </div>
-                      {source.lastError && (
-                        <p
-                          className="mt-1.5 truncate text-[11px] text-[var(--status-danger)]"
-                          title={source.lastError}
-                        >
-                          Lỗi: {source.lastError}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-lg font-bold text-ink">
+                        {source.name}
+                      </h3>
                       <button
                         type="button"
+                        aria-pressed={source.isEnabled}
                         onClick={() => void handleToggleEnabled(source)}
+                        className="inline-flex min-h-11 items-center rounded-full border border-hairline px-3.5 font-semibold transition hover:bg-canvas"
                       >
-                        <StatusPill tone={source.isEnabled ? "ok" : "neutral"}>
+                        <span
+                          className={
+                            source.isEnabled
+                              ? "text-[var(--status-ok)]"
+                              : "text-ink-secondary"
+                          }
+                        >
                           {source.isEnabled ? "Bật" : "Tắt"}
-                        </StatusPill>
+                        </span>
                       </button>
-                      <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em]">
-                        <button
-                          type="button"
-                          onClick={() => startEdit(source)}
-                          className="text-ink-muted hover:text-ink"
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleRunSource(source)}
-                          disabled={runningId === source.id || runningAll}
-                          className="text-vermilion hover:underline disabled:opacity-40"
-                        >
-                          {runningId === source.id ? "Quét..." : "Quét"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteSource(source)}
-                          className="text-ink-muted hover:text-[var(--status-danger)]"
-                          title="Xóa nguồn"
-                        >
-                          Xóa
-                        </button>
-                      </div>
+                    </div>
+
+                    {feedUrl && (
+                      <p className="break-all font-mono text-xs text-ink-secondary">
+                        {feedUrl}
+                      </p>
+                    )}
+
+                    <div className="text-xs text-ink-secondary">
+                      Đã thu: {source.totalCollected} bài ·{" "}
+                      {source.fetchFullArticle ? "Full bài" : "Tóm tắt"} ·{" "}
+                      {source.autoScore ? "Auto AI" : "No AI"}
+                    </div>
+
+                    {source.lastError && (
+                      <p className="truncate text-xs text-[var(--status-danger)]">
+                        Lỗi: {source.lastError}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <StudioButton
+                        variant="secondary"
+                        onClick={() => startEdit(source)}
+                      >
+                        Sửa
+                      </StudioButton>
+                      <StudioButton
+                        variant="secondary"
+                        disabled={runningId === source.id || runningAll}
+                        onClick={() => void handleRunSource(source)}
+                      >
+                        {runningId === source.id ? "Quét..." : "Quét"}
+                      </StudioButton>
+                      <StudioButton
+                        variant="secondary"
+                        onClick={() => void handleDeleteSource(source)}
+                      >
+                        Xóa
+                      </StudioButton>
                     </div>
                   </>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>
       )}
 
+      {/* Inline Add RSS Form matching prototype Collector.tsx line 56 */}
       <form
         onSubmit={(e) => void handleCreateSource(e)}
-        className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-4"
+        className="sc-panel mt-3 flex flex-wrap gap-2 p-3"
       >
         <input
           type="text"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="Tên nguồn mới (VD: Phụ Nữ Online - Tâm sự)"
-          className="min-w-[200px] flex-1 rounded-md border border-line-strong bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
+          placeholder="Tên nguồn"
+          className="w-full sm:w-48"
         />
         <input
           type="url"
           value={newFeedUrl}
           onChange={(e) => setNewFeedUrl(e.target.value)}
-          placeholder="https://.../rss/tam-su.rss"
-          className="min-w-[240px] flex-1 rounded-md border border-line-strong bg-canvas px-3 py-1.5 font-mono text-xs text-ink outline-none focus:border-vermilion"
+          placeholder="Địa chỉ RSS (https://...)"
+          className="min-w-0 flex-1 basis-48 font-mono"
         />
         <select
           value={newCategory}
           onChange={(e) => setNewCategory(e.target.value)}
-          className="rounded-md border border-line-strong bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
         >
-          <option value="tinh-yeu">Tình yêu / Hoàn cảnh</option>
+          <option value="tinh-yeu">Tình yêu</option>
           <option value="gia-dinh">Gia đình</option>
           <option value="doi-thuong">Đời thường</option>
           <option value="cong-so">Công sở</option>
@@ -430,10 +404,9 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
         <StudioButton
           type="submit"
           variant="secondary"
-          size="sm"
           disabled={creating || !newName.trim() || !newFeedUrl.trim()}
         >
-          {creating ? "Đang lưu..." : "+ Thêm nguồn RSS"}
+          {creating ? "Đang lưu..." : "+ Thêm RSS"}
         </StudioButton>
       </form>
     </section>

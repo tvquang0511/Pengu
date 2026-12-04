@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
-import { StatusPill, StudioButton } from "@/shared/ui/primitives";
+import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 import type { StoryResponseDto } from "@/types/api";
 
 interface CandidateDetailPaneProps {
@@ -114,173 +114,113 @@ export function CandidateDetailPane({
   };
 
   return (
-    <div>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-muted">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleToggleBookmark()}
-              title="Gắn sao yêu thích"
-              className={`text-sm leading-none transition ${
-                disc?.isBookmarked
-                  ? "text-[var(--status-warn)]"
-                  : "text-ink-muted hover:text-[var(--status-warn)]"
-              }`}
-            >
-              ★
-            </button>
-            <span className="text-ink-secondary">
-              {disc?.sourceName ?? story.sourceTitle}
-            </span>
-            <span>·</span>
-            <span>
-              {(story.originalText?.length ?? 0).toLocaleString("vi-VN")} ký tự
-            </span>
-            {disc?.extractor && (
-              <StatusPill tone="ok">{disc.extractor}</StatusPill>
-            )}
-          </div>
-
-          <h3 className="sc-display mt-2 text-lg">{story.title}</h3>
-
-          {story.sourceUrl && (
-            <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px]">
-              <a
-                href={story.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-vermilion hover:underline"
-              >
-                Mở bài gốc ↗
-              </a>
-              <button
-                type="button"
-                disabled={reExtracting}
-                onClick={() => void handleReExtract(false)}
-                className="text-ink-muted hover:text-ink disabled:opacity-50"
-              >
-                {reExtracting ? "Đang bóc..." : "Bóc lại (Readability)"}
-              </button>
-              <button
-                type="button"
-                disabled={reExtracting}
-                onClick={() => void handleReExtract(true)}
-                className="text-ink-muted hover:text-ink disabled:opacity-50"
-              >
-                Bóc lại (Jina)
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <StudioButton
-            variant="ghost"
-            size="sm"
-            onClick={() => setEditing((v) => !v)}
+    <article className="min-w-0">
+      <EyebrowLabel>PHIẾU BIÊN TẬP</EyebrowLabel>
+      <div className="mt-2 mb-4 flex items-start justify-between gap-3">
+        <h2>{story.title}</h2>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void handleToggleBookmark()}
+          title="Gắn sao yêu thích"
+          className="grid h-11 w-11 shrink-0 place-items-center border border-hairline text-lg transition hover:bg-canvas"
+        >
+          <span
+            className={
+              disc?.isBookmarked
+                ? "text-[var(--status-warn)]"
+                : "text-ink-secondary"
+            }
           >
-            {editing ? "Đóng sửa" : "Sửa nhanh"}
-          </StudioButton>
-          <StudioButton
-            variant="secondary"
-            size="sm"
-            disabled={busy}
-            onClick={() => void onScore(story.id)}
-          >
-            Chấm lại
-          </StudioButton>
-          <StudioButton
-            variant="secondary"
-            size="sm"
-            disabled={busy}
-            onClick={() => void onDecision(story.id, "REJECTED", false)}
-          >
-            Bỏ qua (R)
-          </StudioButton>
-          <StudioButton
-            size="sm"
-            disabled={busy}
-            onClick={() => void onDecision(story.id, "APPROVED", true)}
-          >
-            Duyệt (A)
-          </StudioButton>
-          <StudioButton
-            variant="danger"
-            size="sm"
-            disabled={busy}
-            onClick={() => void onDelete(story.id)}
-            title="Xóa vĩnh viễn khỏi cơ sở dữ liệu (Del)"
-          >
-            Xóa
-          </StudioButton>
-        </div>
+            {disc?.isBookmarked ? "★" : "☆"}
+          </span>
+        </button>
       </div>
 
-      {/* AI Score Breakdown */}
+      {/* 4-Cell AI Score Grid matching prototype Collector.tsx line 68 */}
       {disc?.score && (
-        <div className="mt-4 border border-hairline bg-canvas p-4">
-          <div className="grid grid-cols-4 gap-px bg-hairline text-center">
-            <div className="bg-surface p-2.5">
-              <div className="sc-eyebrow">TỔNG</div>
-              <div className="mt-1 font-mono text-base font-medium text-vermilion">
-                {disc.score.overallScore}
+        <div className="grid grid-cols-2 divide-x divide-hairline border border-hairline sm:grid-cols-4">
+          {[
+            { label: "TỔNG", val: disc.score.overallScore },
+            { label: "HOOK", val: disc.score.hookScore },
+            { label: "HÌNH ẢNH", val: disc.score.visualScore },
+            { label: "CẢM XÚC", val: disc.score.emotionScore },
+          ].map((item) => (
+            <div key={item.label} className="p-2.5 sm:p-3">
+              <div className="font-mono text-xs text-ink-secondary">
+                {item.label}
               </div>
+              <strong className="font-mono text-2xl text-ink">
+                {item.val}
+              </strong>
             </div>
-            <div className="bg-surface p-2.5">
-              <div className="sc-eyebrow">HOOK</div>
-              <div className="mt-1 font-mono text-base font-medium text-ink">
-                {disc.score.hookScore}
-              </div>
-            </div>
-            <div className="bg-surface p-2.5">
-              <div className="sc-eyebrow">HÌNH ẢNH</div>
-              <div className="mt-1 font-mono text-base font-medium text-ink">
-                {disc.score.visualScore}
-              </div>
-            </div>
-            <div className="bg-surface p-2.5">
-              <div className="sc-eyebrow">CẢM XÚC</div>
-              <div className="mt-1 font-mono text-base font-medium text-ink">
-                {disc.score.emotionScore}
-              </div>
-            </div>
-          </div>
+          ))}
+        </div>
+      )}
 
-          {disc.score.reasoning && (
-            <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
-              <strong className="text-ink">Nhận xét AI:</strong>{" "}
-              {disc.score.reasoning}
-            </p>
-          )}
-          {Array.isArray(disc.score.tags) && disc.score.tags.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {disc.score.tags.map((tag: string) => (
-                <span
-                  key={tag}
-                  className="border border-hairline bg-surface px-2 py-0.5 font-mono text-[10px] text-ink-secondary"
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
+      {disc?.score?.reasoning && (
+        <p className="my-3 text-ink-secondary">{disc.score.reasoning}</p>
+      )}
+
+      <div className="my-3 flex flex-wrap items-center gap-2">
+        <span className="sc-tag">
+          {disc?.sourceName ?? story.sourceTitle ?? "Nguồn"}
+        </span>
+        <span className="sc-tag">
+          {(story.originalText?.length ?? 0).toLocaleString("vi-VN")} ký tự
+        </span>
+        {disc?.extractor && <span className="sc-tag">{disc.extractor}</span>}
+        {Array.isArray(disc?.score?.tags) &&
+          disc.score.tags.map((tag: string) => (
+            <span key={tag} className="sc-tag">
+              #{tag}
+            </span>
+          ))}
+      </div>
+
+      {story.sourceUrl && (
+        <div className="mb-3 flex flex-wrap items-center gap-4 font-mono text-xs">
+          <a
+            href={story.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="text-vermilion hover:underline"
+          >
+            Mở bài gốc ↗
+          </a>
+          <button
+            type="button"
+            disabled={reExtracting}
+            onClick={() => void handleReExtract(false)}
+            className="text-ink-secondary hover:text-ink disabled:opacity-50"
+          >
+            {reExtracting ? "Đang bóc..." : "Bóc lại (Readability)"}
+          </button>
+          <button
+            type="button"
+            disabled={reExtracting}
+            onClick={() => void handleReExtract(true)}
+            className="text-ink-secondary hover:text-ink disabled:opacity-50"
+          >
+            Bóc lại (Jina)
+          </button>
         </div>
       )}
 
       {/* Editor Note */}
-      <div className="mt-4 flex items-center gap-2">
-        <input
-          type="text"
-          value={editorNote}
-          onChange={(e) => setEditorNote(e.target.value)}
-          placeholder="Ghi chú biên tập (VD: cảnh mưa chiều làm khung 1, nhấn mạnh chiếc ô rách)..."
-          className="flex-1 rounded-md border border-hairline bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
-        />
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid min-w-[220px] flex-1 gap-2">
+          <span>Ghi chú biên tập</span>
+          <input
+            type="text"
+            value={editorNote}
+            onChange={(e) => setEditorNote(e.target.value)}
+            placeholder="Ghi chú bối cảnh, điểm nhấn..."
+            className="w-full"
+          />
+        </label>
         <StudioButton
           variant="secondary"
-          size="sm"
           disabled={saving}
           onClick={() => void handleSaveNote()}
         >
@@ -288,52 +228,84 @@ export function CandidateDetailPane({
         </StudioButton>
       </div>
 
-      {/* Inline Quick Edit OR Full Reader */}
+      {/* Action Buttons matching prototype Collector.tsx line 68 */}
+      <div className="my-4 flex flex-wrap gap-2">
+        <StudioButton
+          variant="secondary"
+          onClick={() => setEditing((v) => !v)}
+        >
+          {editing ? "Đóng sửa" : "Sửa nhanh"}
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void onScore(story.id)}
+        >
+          Chấm lại
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void onDecision(story.id, "REJECTED", false)}
+        >
+          Bỏ qua
+        </StudioButton>
+        <StudioButton
+          disabled={busy}
+          onClick={() => void onDecision(story.id, "APPROVED", true)}
+        >
+          Duyệt
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void onDelete(story.id)}
+        >
+          Xóa
+        </StudioButton>
+      </div>
+
+      {/* Inline Edit OR Full Text Reader */}
       {editing ? (
-        <div className="mt-4 space-y-3 border border-hairline bg-canvas p-4">
-          <label className="sc-eyebrow block">Tiêu đề</label>
-          <input
-            type="text"
-            value={editTitle}
-            onChange={(e) => setEditTitle(e.target.value)}
-            className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-vermilion"
-          />
-          <label className="sc-eyebrow block">
-            Nội dung câu chuyện (originalText)
+        <div className="grid gap-3 border-t border-hairline pt-4">
+          <label className="grid gap-2">
+            <span>Tiêu đề</span>
+            <input
+              type="text"
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              className="w-full"
+            />
           </label>
-          <textarea
-            rows={12}
-            value={editText}
-            onChange={(e) => setEditText(e.target.value)}
-            className="w-full rounded-md border border-line-strong bg-surface p-3 text-xs leading-6 text-ink outline-none focus:border-vermilion"
-          />
-          <div className="flex justify-end gap-2">
+          <label className="grid gap-2">
+            <span>Toàn văn</span>
+            <textarea
+              rows={10}
+              value={editText}
+              onChange={(e) => setEditText(e.target.value)}
+              className="w-full"
+            />
+          </label>
+          <div className="flex gap-2">
             <StudioButton
-              variant="ghost"
-              size="sm"
+              variant="secondary"
               onClick={() => setEditing(false)}
             >
               Hủy
             </StudioButton>
-            <StudioButton
-              size="sm"
-              disabled={saving}
-              onClick={() => void handleSaveEdit()}
-            >
-              {saving ? "Đang lưu..." : "Lưu thay đổi"}
+            <StudioButton disabled={saving} onClick={() => void handleSaveEdit()}>
+              {saving ? "Đang lưu..." : "Lưu nội dung"}
             </StudioButton>
           </div>
         </div>
       ) : (
-        <div className="mt-5">
-          <span className="sc-eyebrow block">
-            NỘI DUNG CÂU CHUYỆN ĐÃ BÓC TÁCH
-          </span>
-          <div className="mt-2 whitespace-pre-line border border-hairline bg-canvas p-4 text-xs leading-7 text-ink-secondary">
-            {story.originalText}
-          </div>
+        <div className="border-t border-hairline pt-4">
+          <h3 className="mb-2 font-bold text-ink">Toàn văn</h3>
+          <p className="whitespace-pre-wrap break-words leading-7 text-ink-secondary">
+            {story.originalText || "Chưa có toàn văn. Dùng Sửa nhanh để bổ sung."}
+          </p>
         </div>
       )}
-    </div>
+    </article>
   );
 }

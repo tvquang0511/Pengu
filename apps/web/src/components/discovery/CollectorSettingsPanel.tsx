@@ -61,78 +61,68 @@ export function CollectorSettingsPanel({
   };
 
   return (
-    <section className="sc-panel p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="sc-panel max-w-3xl p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <EyebrowLabel index="PRE-FILTER">
-            BỘ LỌC RÁC &amp; TỪ KHÓA
-          </EyebrowLabel>
-          <p className="mt-1.5 text-xs text-ink-secondary">
-            Loại bài quá ngắn, từ khóa rác hoặc chỉ giữ bài chứa từ khóa đúng
-            ngách trước khi tốn lượt AI chấm điểm.
+          <EyebrowLabel index="PRE-FILTER">TIỀN KIỂM</EyebrowLabel>
+          <h2 className="my-2">Quy tắc lọc bài thu thập</h2>
+          <p className="text-ink-secondary">
+            Áp dụng cho các bài mới từ RSS và liên kết. Bài đã lưu và bài nhập
+            tay không bị thay đổi.
           </p>
         </div>
-        <StudioButton
-          variant="ghost"
-          size="sm"
-          onClick={() => setOpen((v) => !v)}
-        >
+        <StudioButton variant="secondary" onClick={() => setOpen((v) => !v)}>
           {open ? "Thu gọn" : "Mở cài đặt"}
         </StudioButton>
       </div>
 
       {open && (
-        <form
-          onSubmit={(e) => void handleSave(e)}
-          className="mt-4 space-y-4 border-t border-hairline pt-4"
-        >
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div>
-              <label className="sc-eyebrow block">
-                Độ dài tối thiểu (ký tự)
-              </label>
-              <input
-                type="number"
-                min={20}
-                max={5000}
-                value={minLength}
-                onChange={(e) => setMinLength(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-md border border-line-strong bg-canvas px-3 py-2 font-mono text-xs text-ink outline-none focus:border-vermilion"
-              />
-            </div>
+        <form onSubmit={(e) => void handleSave(e)} className="mt-4 grid gap-4">
+          <label className="grid gap-2">
+            <span>Độ dài tối thiểu (ký tự)</span>
+            <input
+              type="number"
+              min={20}
+              max={5000}
+              value={minLength}
+              onChange={(e) => setMinLength(Number(e.target.value))}
+              className="max-w-56 font-mono"
+            />
+          </label>
 
-            <div>
-              <label className="sc-eyebrow block">
-                Từ khóa cấm (cách nhau bằng dấu phẩy)
-              </label>
-              <textarea
-                rows={2}
-                value={blacklistText}
-                onChange={(e) => setBlacklistText(e.target.value)}
-                placeholder="tuyển dụng, khuyến mãi, quảng cáo..."
-                className="mt-1.5 w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-vermilion"
-              />
-            </div>
+          <label className="grid gap-2">
+            <span>Từ khóa loại trừ</span>
+            <textarea
+              rows={3}
+              value={blacklistText}
+              onChange={(e) => setBlacklistText(e.target.value)}
+              placeholder="Ví dụ: quảng cáo, tuyển dụng, khuyến mãi"
+              className="w-full"
+            />
+          </label>
 
-            <div>
-              <label className="sc-eyebrow block">
-                Từ khóa ưu tiên (trống = lấy mọi bài)
-              </label>
-              <textarea
-                rows={2}
-                value={includeText}
-                onChange={(e) => setIncludeText(e.target.value)}
-                placeholder="VD: tình yêu, chia tay, vợ chồng, gia đình..."
-                className="mt-1.5 w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-vermilion"
-              />
-            </div>
-          </div>
+          <label className="grid gap-2">
+            <span>Từ khóa cần có (trống = lấy mọi bài)</span>
+            <textarea
+              rows={3}
+              value={includeText}
+              onChange={(e) => setIncludeText(e.target.value)}
+              placeholder="Ví dụ: truyện ngắn, hồi ức, tình yêu"
+              className="w-full"
+            />
+          </label>
 
-          <div className="flex justify-end">
-            <StudioButton type="submit" size="sm" disabled={saving}>
-              {saving ? "Đang lưu..." : "Lưu cài đặt bộ lọc"}
-            </StudioButton>
-          </div>
+          <p className="text-ink-secondary">
+            Phân tách bằng dấu phẩy hoặc xuống dòng.
+          </p>
+
+          <StudioButton
+            type="submit"
+            disabled={saving}
+            className="justify-self-start"
+          >
+            {saving ? "Đang lưu..." : "Lưu cài đặt bộ lọc"}
+          </StudioButton>
         </form>
       )}
     </section>
