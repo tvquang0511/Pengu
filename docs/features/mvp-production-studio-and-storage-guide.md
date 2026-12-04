@@ -166,6 +166,9 @@ Toàn bộ 4 bước trong `/comics/[id]/*` dùng chung `layout.tsx` và `ComicW
 | `GET /api/v1/art-styles` | `Comics (ArtStyles)` | Lấy danh sách ArtStyle đang kích hoạt |
 | `POST /api/v1/art-styles` | `Comics (ArtStyles)` | Tạo ArtStyle mới (data-driven) |
 | `PATCH /api/v1/art-styles/:id` | `Comics (ArtStyles)` | Cập nhật prompt, bảng màu, font, kiểu khung của ArtStyle |
+| `POST /api/v1/art-styles/:id/style-reference` | `Comics (ArtStyles)` | Upload ảnh mẫu phong cách (Style Reference) lưu vào `visualRules.styleReferenceStorageKey` |
+| `GET /api/v1/art-styles/:id/style-reference/content` | `Comics (ArtStyles)` | Xem/stream ảnh mẫu phong cách của `ArtStyle` |
+| `DELETE /api/v1/art-styles/:id/style-reference` | `Comics (ArtStyles)` | Gỡ ảnh mẫu phong cách khỏi `ArtStyle` |
 | `PATCH /api/v1/comics/:id/art-style` | `Comics` | Đổi ArtStyle trực tiếp cho bộ Comic đang làm |
 | `GET /api/v1/comics/:id/versions/:versionId/batch-prompt` | `Images` | Sinh Master Prompt cả bộ cho Gemini Pro / Google Whisk |
 | `GET /api/v1/panels/:id/prompt` | `Images` | Lấy prompt vẽ ảnh chuẩn cho 1 panel |
@@ -173,6 +176,52 @@ Toàn bộ 4 bước trong `/comics/[id]/*` dùng chung `layout.tsx` và `ComicW
 | `POST /api/v1/comics/:id/versions/:versionId/render` | `Renderer` | Render bộ slide PNG `1080×1350` bằng Sharp + SVG |
 | `GET /api/v1/comics/:id/publish-package` | `Publish` | Lấy Tiêu đề, Caption, Hashtags & danh sách slide đã render |
 | `GET /api/v1/comics/:id/versions/:versionId/export-zip` | `Publish` | Tải file `.zip` chứa toàn bộ slide PNG + `caption-tiktok.txt` |
+
+---
+
+## 8. Luồng Vẽ Tự Động 2 Neo Cố Định (2-Anchor Labeled Reference Flow — Gemini Image API)
+
+Để vừa giữ **đúng nét vẽ phong cách** ngay từ Khung #1, vừa giữ **đồng nhất khuôn mặt/trang phục nhân vật** xuyên suốt Khung #2 → #N mà **không bị trôi nét (visual drift)**, hệ thống áp dụng chiến lược **2 Neo Cố Định có Gắn Nhãn Vai Trò** trong `ImageGenerationProcessor.loadReferenceImages()` và `GeminiImageProvider`:
+
+```mermaid
+flowchart TD
+    S["Ảnh mẫu ArtStyle<br/>(role: style — 512px)"] --> P1["Khung #1<br/>Gửi IMAGE 1 (Style Reference)"]
+    P1 --> A1["Ảnh Khung #1 thành phẩm<br/>(role: anchor_panel — 512px)"]
+    S --> PN["Khung #2 → #N<br/>Gửi IMAGE 1 (Style) + IMAGE 2 (Khung #1)<br/>+ IMAGE 3 (Character Sheet nếu có)"]
+    A1 --> PN
+    CS["Character Sheet (tuỳ chọn)<br/>(role: character_sheet — 512px)"] -.-> PN
+```
+
+### 8.1. Cấu trúc payload `contents.parts` gửi sang Gemini Image API
+Thay vì gửi chung nhiều ảnh không nhãn, `GeminiImageProvider` chèn **nhãn vai trò rõ ràng ngay trước từng ảnh**:
+
+1. **IMAGE 1 (`role: "style"` — gắn cho MỌI khung, kể cả Khung #1):**
+   - Text nhãn: `IMAGE 1 (STYLE REFERENCE ONLY): Match ONLY the drawing style, ink line weight, shading, and minimalist aesthetic of this reference image. Do NOT copy the characters, pose, or scene from this image.`
+   - Image: Ảnh mẫu của `ArtStyle` lưu trong `art-styles/<id>/style-ref-<uuid>.png` (tự resize về tối đa `512px` để tiết kiệm input token).
+2. **IMAGE 2 (`role: "anchor_panel"` — gắn từ Khung #2 trở đi):**
+   - Text nhãn: `IMAGE 2 (CHARACTER & CONTINUITY ANCHOR FROM PANEL #1): Keep the exact same character faces, hairstyles, proportions, outfits, and visual continuity from this panel while drawing a brand-new scene.`
+   - Image: Ảnh đang chọn (`isSelected: true`, bỏ qua `fallback` SVG) của **Khung #1** trong cùng `ComicVersion`.
+3. **IMAGE 3 (`role: "character_sheet"` — tuỳ chọn, nếu nhân vật trong khung đã vẽ Character Sheet):**
+   - Text nhãn: `IMAGE 3 (CHARACTER DESIGN REFERENCE — <Tên nhân vật>): Keep this character's exact face, hairstyle, body proportions, and outfit.`
+   - Image: Ảnh tham chiếu chính của nhân vật đó (tổng cộng tối đa 3 ảnh `512px`/request).
+4. **Prompt cuối (`GENERATION RULES` + `fullPrompt`):**
+   - Ép khung dọc `4:5`, chừa ~22% khoảng trắng phía trên cho hộp chữ tiếng Việt, **cấm tuyệt đối chữ / bóng thoại / watermark**.
+
+### 8.2. Tại sao chọn 2 Neo Cố Định thay vì truyền dây chuyền (`1→2→3...`)?
+- **Không bị trôi nét (drift):** Truyền dây chuyền dễ bị lệch dần khuôn mặt ở khung #6–#10 nếu 1 khung giữa vẽ hơi lỗi. Neo cứng vào `Style Reference` + `Khung #1` giữ chất lượng đồng đều từ đầu đến cuối.
+- **Chi phí ảnh input gần như bằng 0đ:** Mỗi ảnh `512px` chỉ tốn ~258 input tokens (~2 VNĐ/lần), gần như không làm tăng chi phí so với gọi không ảnh tham chiếu.
+
+### 8.3. Các API Provider vẽ ảnh miễn phí & Chuỗi tự động chuyển tiếp (Cascading Fallback)
+Khi chọn `Provider: Tự động`, `ImageGenerationService` chạy theo thứ tự:
+`cloudflare` → `huggingface` → `together` → `pollinations` → `gemini` → `openai` → `fallback (SVG)`.
+- **`pollinations`** (`pollinations-image.provider.ts`): **0đ, không cần API key**, chạy Flux tỷ lệ `768×960`.
+- **`huggingface`** (`huggingface-image.provider.ts`): Free Tier (`HUGGINGFACE_API_TOKEN`, mặc định `black-forest-labs/FLUX.1-schnell`).
+- **`together`** (`together-image.provider.ts`): 0đ (`TOGETHER_API_KEY`, mặc định `black-forest-labs/FLUX.1-schnell-Free`).
+
+### 8.4. Cách gắn Ảnh mẫu Style trên giao diện
+1. Mở bất kỳ bộ Comic nào (`/comics/[id]/artwork`).
+2. Ngay cạnh dropdown **`Phong cách: 🎨 ...`** ở góc trên bên phải, bấm nút **`🖼 Gắn ảnh mẫu`** (hoặc **`🖼 Ảnh mẫu ✓`** nếu đã có).
+3. Tải 1 ảnh mẫu nét vẽ lên (VD: 1 trong các ảnh trắng đen bạn ưng ý) → ảnh tự lưu vào MinIO và áp dụng cho mọi bộ truyện dùng ArtStyle đó.
 
 ---
 
