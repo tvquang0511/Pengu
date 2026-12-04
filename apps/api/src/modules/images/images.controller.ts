@@ -75,11 +75,13 @@ export class ImagesController {
 
     const buffer = await this.storage.readFileBuffer(asset.storageKey);
     const meta = (asset.metadata as Record<string, unknown> | null) ?? {};
-    const pageNumber = meta.pageNumber ?? 1;
+    const pageNumber = String(meta.pageNumber ?? 1).padStart(2, "0");
+    const versionNum = meta.versionNumber ?? 1;
+    const shortId = asset.id.replace(/-/g, "").slice(0, 6);
     res.setHeader("Content-Type", asset.mimeType ?? "image/png");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="storycanvas-page-${pageNumber}.png"`,
+      `attachment; filename="storycanvas_v${versionNum}_slide-${pageNumber}_${shortId}.png"`,
     );
     res.send(buffer);
   }

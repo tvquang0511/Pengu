@@ -3,6 +3,24 @@ import { StorageService } from "../../core/storage/storage.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { buildZipBuffer } from "./zip-builder.util.js";
 
+function slugifyFileName(raw: string, maxLen = 45): string {
+  const slug = raw
+    .replace(/[đĐ]/g, "d")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, maxLen)
+    .replace(/-+$/g, "");
+  return slug || "comic";
+}
+
+function formatTimestampCompact(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
+}
+
 @Injectable()
 export class PublishPackageService {
   constructor(
@@ -144,8 +162,12 @@ export class PublishPackageService {
       data: Buffer.from(`${pkg.title}\n\n${pkg.caption}\n`, "utf8"),
     });
 
+    const stamp = formatTimestampCompact();
+    const titleSlug = slugifyFileName(pkg.title, 45);
+    const shortId = pkg.comicId.replace(/-/g, "").slice(0, 6);
+
     return {
-      fileName: `storycanvas-v${pkg.versionNumber}-tiktok-slides.zip`,
+      fileName: `${stamp}_${titleSlug}_v${pkg.versionNumber}_${shortId}.zip`,
       buffer: buildZipBuffer(zipEntries),
     };
   }
