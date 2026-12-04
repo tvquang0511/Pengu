@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { StudioButton } from "@/shared/ui/primitives";
 import type { ExternalImageTool } from "../config/external-ai-tools";
 
 interface AiToolsConfigPanelProps {
@@ -32,38 +33,46 @@ export function AiToolsConfigPanel({
   }
 
   return (
-    <div className="mt-3 rounded-xl border border-indigo-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
-          Danh sách AI Web tạo ảnh của bạn (lưu trên trình duyệt)
-        </span>
-        <button
-          type="button"
-          onClick={onResetDefaults}
-          className="text-[11px] font-medium text-indigo-600 hover:underline"
-        >
+    <div className="sc-panel mt-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+        <div>
+          <span className="sc-eyebrow block">WEB AI SHORTCUTS</span>
+          <span className="mt-1 block text-xs font-medium text-ink">
+            Danh sách công cụ Web AI tạo ảnh (lưu trên trình duyệt)
+          </span>
+        </div>
+        <StudioButton variant="ghost" size="sm" onClick={onResetDefaults}>
           Khôi phục {defaultCount} mặc định
-        </button>
+        </StudioButton>
       </div>
 
-      <div className="mt-2.5 space-y-1.5">
+      <div className="mt-3 divide-y divide-hairline">
         {tools.map((t) => (
           <div
             key={t.id}
-            className="flex items-center justify-between gap-2 rounded-lg border border-zinc-100 bg-zinc-50 px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950"
+            className="flex items-center justify-between gap-3 py-2.5 text-xs"
           >
             <div className="min-w-0 flex-1">
-              <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                {t.name}
-              </span>
-              <span className="mx-1.5 text-zinc-400">•</span>
-              <span className="truncate text-indigo-600">{t.url}</span>
-              {t.tip && <span className="ml-1.5 text-zinc-500">— {t.tip}</span>}
+              <span className="font-medium text-ink">{t.name}</span>
+              <span className="mx-2 text-ink-muted">/</span>
+              <a
+                href={t.url}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-[11px] text-ink-secondary underline decoration-hairline underline-offset-2 hover:text-vermilion"
+              >
+                {t.url}
+              </a>
+              {t.tip && (
+                <span className="ml-2 text-[11px] text-ink-muted">
+                  — {t.tip}
+                </span>
+              )}
             </div>
             <button
               type="button"
               onClick={() => onRemove(t.id)}
-              className="shrink-0 rounded px-1.5 py-0.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+              className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted hover:text-[var(--status-danger)]"
             >
               Xóa
             </button>
@@ -73,35 +82,32 @@ export function AiToolsConfigPanel({
 
       <form
         onSubmit={handleSubmit}
-        className="mt-3 grid gap-2 border-t border-zinc-100 pt-3 sm:grid-cols-4 dark:border-zinc-800"
+        className="mt-4 grid gap-2.5 border-t border-hairline pt-4 sm:grid-cols-4"
       >
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Tên AI (VD: Midjourney)"
-          className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+          className="rounded-md border border-line-strong bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
         />
         <input
           type="text"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="URL (VD: https://midjourney.com)"
-          className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+          placeholder="URL (https://...)"
+          className="rounded-md border border-line-strong bg-canvas px-3 py-1.5 font-mono text-xs text-ink outline-none focus:border-vermilion"
         />
         <input
           type="text"
           value={tip}
           onChange={(e) => setTip(e.target.value)}
           placeholder="Ghi chú ngắn (tuỳ chọn)"
-          className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+          className="rounded-md border border-line-strong bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
         />
-        <button
-          type="submit"
-          className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          + Thêm AI Tool
-        </button>
+        <StudioButton type="submit" size="sm">
+          + Thêm công cụ
+        </StudioButton>
       </form>
     </div>
   );

@@ -41,6 +41,12 @@ export interface PublishPackageResponse {
 }
 
 export const imagesApi = {
+  getImagesProviderStatus: () =>
+    request<{
+      defaultPriority: string[];
+      configured: Record<string, boolean>;
+    }>("/images/status"),
+
   getAssetContentUrl: (assetId: string) =>
     `${API_BASE_URL}/assets/${assetId}/content`,
 
