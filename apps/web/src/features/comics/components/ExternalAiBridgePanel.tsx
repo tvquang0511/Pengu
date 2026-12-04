@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
+import { StudioButton } from "@/shared/ui/primitives";
 import { useExternalAiTools } from "../hooks/useExternalAiTools";
 import { AiToolsConfigPanel } from "./AiToolsConfigPanel";
 import { BatchUploadDropzone } from "./BatchUploadDropzone";
@@ -43,7 +44,6 @@ export function ExternalAiBridgePanel({
         .writeText(JSON.stringify(payload))
         .catch(() => undefined);
 
-      // Wait briefly to see if the Chrome Extension content script acknowledges receipt
       const acked = await new Promise<boolean>((resolve) => {
         const timer = setTimeout(() => {
           window.removeEventListener("message", onAck);
@@ -70,13 +70,13 @@ export function ExternalAiBridgePanel({
 
       if (acked) {
         toast.success(
-          `Đã đẩy gói ${payload.panels.length} khung sang Chrome Extension!`,
-          "Chuyển sang tab Gemini Pro và bấm '▶ Bắt đầu vẽ' trên bảng nổi góc phải.",
+          `Đã đẩy gói ${payload.panels.length} khung sang Chrome Extension.`,
+          "Chuyển sang tab Gemini Pro và bấm Bắt đầu vẽ trên bảng nổi góc phải.",
         );
       } else {
         toast.info(
-          `Đã copy JSON ${payload.panels.length} khung vào clipboard!`,
-          "Nếu chưa cài Extension, vào chrome://extensions -> Load unpacked thư mục tools/gemini-assistant-extension (hoặc bấm nút 📋 JSON trên bảng nổi).",
+          `Đã copy JSON ${payload.panels.length} khung vào clipboard.`,
+          "Nếu chưa cài Extension, vào chrome://extensions -> Load unpacked thư mục tools/gemini-assistant-extension.",
         );
       }
     } catch (error) {
@@ -94,13 +94,13 @@ export function ExternalAiBridgePanel({
       if (openExternal && selectedTool?.url) {
         window.open(selectedTool.url, "_blank", "noopener,noreferrer");
         toast.success(
-          `Đã copy Master Prompt (${res.totalPanels} khung) & mở ${selectedTool.name}!`,
-          "Chỉ cần nhấn Ctrl+V vào ô chat (có thể đính kèm thêm 1 ảnh mẫu) để vẽ lần lượt.",
+          `Đã copy Master Prompt (${res.totalPanels} khung) & mở ${selectedTool.name}.`,
+          "Nhấn Ctrl+V vào ô chat để vẽ lần lượt từng khung.",
         );
       } else {
         toast.success(
-          `Đã copy Master Prompt (${res.totalPanels} khung)!`,
-          `Dán vào ${selectedTool?.name ?? "AI tạo ảnh"} để vẽ lần lượt Panel 1 → ${res.totalPanels}.`,
+          `Đã copy Master Prompt (${res.totalPanels} khung).`,
+          `Dán vào ${selectedTool?.name ?? "AI tạo ảnh"} để vẽ Panel 1 → ${res.totalPanels}.`,
         );
       }
     } catch (error) {
@@ -111,59 +111,57 @@ export function ExternalAiBridgePanel({
   }
 
   return (
-    <section className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/50 p-4 shadow-sm dark:border-indigo-900/60 dark:from-indigo-950/30 dark:via-zinc-900 dark:to-violet-950/20">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xs font-bold text-indigo-950 dark:text-indigo-200">
-            ✨ Cầu nối AI Web tạo ảnh (0đ) &amp; Tải hàng loạt
-          </h3>
-          <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400">
-            Chọn bất kỳ AI web nào bạn hay dùng → Copy Master Prompt &amp; Mở → vẽ cả bộ → kéo-thả ảnh vào khung dưới.
+          <p className="text-xs font-medium text-ink">
+            Đẩy sang Chrome Extension hoặc Copy Master Prompt sang Web AI
+          </p>
+          <p className="mt-0.5 text-[11px] text-ink-secondary">
+            Chọn công cụ AI web → Copy Prompt &amp; Mở → vẽ cả bộ → kéo-thả ảnh
+            vào khung bên dưới.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <StudioButton
+            size="sm"
             disabled={dispatchingExt}
             onClick={() => void handleDispatchToExtension()}
-            className="rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-violet-700 disabled:opacity-50"
-            title="Đẩy trọn bộ kịch bản từng khung sang Chrome Extension Trợ Lý (chạy ngay trên Chrome thật của bạn)"
+            title="Đẩy trọn bộ kịch bản từng khung sang Chrome Extension Trợ Lý"
           >
-            {dispatchingExt
-              ? "Đang gửi..."
-              : "🚀 Đẩy sang Gemini Extension"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowConfig((v) => !v)}
-            className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:bg-zinc-900 dark:text-indigo-300"
-          >
-            ⚙ Cấu hình AI Tools ({tools.length})
-          </button>
-          <button
-            type="button"
-            disabled={copyingPrompt}
-            onClick={() => void handleCopyMasterPrompt(false)}
-            className="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:border-indigo-800 dark:bg-zinc-900 dark:text-indigo-300"
-          >
-            📋 Chỉ Copy Prompt
-          </button>
-          <button
-            type="button"
+            {dispatchingExt ? "Đang gửi..." : "Đẩy sang Gemini Extension"}
+          </StudioButton>
+          <StudioButton
+            variant="secondary"
+            size="sm"
             disabled={copyingPrompt}
             onClick={() => void handleCopyMasterPrompt(true)}
-            className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
           >
             {copyingPrompt
               ? "Đang tạo..."
-              : `📋 Copy Prompt & Mở ${selectedTool?.name ?? "AI"} ↗`}
-          </button>
+              : `Copy Prompt & Mở ${selectedTool?.name ?? "AI"} ↗`}
+          </StudioButton>
+          <StudioButton
+            variant="ghost"
+            size="sm"
+            disabled={copyingPrompt}
+            onClick={() => void handleCopyMasterPrompt(false)}
+          >
+            Chỉ Copy Prompt
+          </StudioButton>
+          <StudioButton
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowConfig((v) => !v)}
+          >
+            Cấu hình ({tools.length})
+          </StudioButton>
         </div>
       </div>
 
       {/* Tool selector pills */}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {tools.map((tool) => {
           const active = tool.id === selectedTool?.id;
           return (
@@ -172,10 +170,10 @@ export function ExternalAiBridgePanel({
               type="button"
               onClick={() => setSelectedToolId(tool.id)}
               title={tool.tip}
-              className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+              className={`rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition ${
                 active
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "border border-zinc-200 bg-white text-zinc-700 hover:border-indigo-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                  ? "border-vermilion bg-vermilion-soft text-ink"
+                  : "border-hairline bg-canvas text-ink-secondary hover:border-line-strong hover:text-ink"
               }`}
             >
               {tool.name}
@@ -185,13 +183,14 @@ export function ExternalAiBridgePanel({
       </div>
 
       {selectedTool?.tip && (
-        <p className="mt-2 text-[11px] text-indigo-800/80 dark:text-indigo-300/80">
-          💡 <strong>{selectedTool.name}:</strong> {selectedTool.tip} (
+        <p className="border-l-2 border-hairline pl-3 text-[11px] text-ink-secondary">
+          <strong className="text-ink">{selectedTool.name}:</strong>{" "}
+          {selectedTool.tip} (
           <a
             href={selectedTool.url}
             target="_blank"
             rel="noreferrer"
-            className="underline"
+            className="font-mono underline decoration-hairline underline-offset-2 hover:text-vermilion"
           >
             {selectedTool.url}
           </a>
@@ -210,6 +209,6 @@ export function ExternalAiBridgePanel({
       )}
 
       <BatchUploadDropzone panels={panels} onUploaded={onUploaded} />
-    </section>
+    </div>
   );
 }

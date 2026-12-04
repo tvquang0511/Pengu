@@ -8,6 +8,7 @@ import {
   downloadFileFromApi,
   type PanelAssetDetail,
 } from "@/lib/api";
+import { PrintMatFrame, StudioButton } from "@/shared/ui/primitives";
 
 export interface RenderedSlideItem {
   pageNumber: number;
@@ -35,6 +36,12 @@ export function TikTokSlidePreviewer({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (slides.length === 0) return;
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest("input,textarea,select,[contenteditable=true]")
+      ) {
+        return;
+      }
       if (e.key === "ArrowLeft") {
         setActiveSlideIdx((i) => Math.max(0, i - 1));
       } else if (e.key === "ArrowRight") {
@@ -48,27 +55,25 @@ export function TikTokSlidePreviewer({
   const currentSlide = slides[activeSlideIdx];
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-        <div className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-          Đang xem Slide{" "}
-          <span className="font-mono text-indigo-600">
-            {activeSlideIdx + 1} / {slides.length}
-          </span>{" "}
-          <span className="font-normal text-zinc-400">
-            (Dùng phím ← → trên bàn phím để lướt nhanh)
+    <div className="sc-panel min-w-0">
+      {/* Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <strong className="font-mono text-sm text-ink">
+            SLIDE {String(activeSlideIdx + 1).padStart(2, "0")} /{" "}
+            {String(slides.length).padStart(2, "0")}
+          </strong>
+          <span className="text-sm text-ink-secondary">
+            (Dùng phím ← → để lướt nhanh)
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/comics/${comicId}/artwork`}
-            className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700"
-          >
-            Sửa ảnh gốc
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/comics/${comicId}/artwork`}>
+            <StudioButton variant="secondary">Sửa ảnh gốc</StudioButton>
           </Link>
           {currentSlide && (
-            <button
-              type="button"
+            <StudioButton
+              variant="secondary"
               onClick={() =>
                 void downloadFileFromApi(
                   apiClient.getAssetDownloadUrl(currentSlide.asset.id),
@@ -77,33 +82,37 @@ export function TikTokSlidePreviewer({
                   toast.fromError(err, "Không thể tải slide này"),
                 )
               }
-              className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700"
             >
-              ⬇ Tải slide này
-            </button>
+              Tải slide này
+            </StudioButton>
           )}
         </div>
       </div>
 
-      {/* Centered 4:5 TikTok Phone Frame */}
-      <div className="flex items-center justify-center gap-4">
+      {/* Centered 4:5 Archival Print Frame matching prototype grid */}
+      <div className="mx-auto grid max-w-[610px] grid-cols-[44px_minmax(0,420px)_44px] items-center justify-center gap-2 px-2 py-6 sm:gap-5 sm:px-5 sm:py-8">
         <button
           type="button"
           disabled={activeSlideIdx === 0}
           onClick={() => setActiveSlideIdx((i) => Math.max(0, i - 1))}
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white text-sm font-bold shadow-sm hover:bg-zinc-100 disabled:opacity-30 dark:border-zinc-700 dark:bg-zinc-800"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-transparent font-mono text-base text-ink transition hover:bg-canvas disabled:opacity-35"
           aria-label="Slide trước"
         >
           ←
         </button>
 
-        <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-zinc-300 bg-white shadow-lg dark:border-zinc-700">
+        <div className="min-w-0">
           {currentSlide && (
-            <img
-              src={apiClient.getAssetContentUrl(currentSlide.asset.id)}
-              alt={`Slide ${currentSlide.pageNumber}`}
-              className="aspect-[4/5] w-full object-contain"
-            />
+            <PrintMatFrame
+              frameCode={`SLIDE #${String(currentSlide.pageNumber).padStart(2, "0")}`}
+              className="sm:p-3"
+            >
+              <img
+                src={apiClient.getAssetContentUrl(currentSlide.asset.id)}
+                alt={`Slide ${currentSlide.pageNumber}`}
+                className="aspect-[4/5] w-full object-contain bg-white"
+              />
+            </PrintMatFrame>
           )}
         </div>
 
@@ -113,36 +122,40 @@ export function TikTokSlidePreviewer({
           onClick={() =>
             setActiveSlideIdx((i) => Math.min(slides.length - 1, i + 1))
           }
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white text-sm font-bold shadow-sm hover:bg-zinc-100 disabled:opacity-30 dark:border-zinc-700 dark:bg-zinc-800"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-transparent font-mono text-base text-ink transition hover:bg-canvas disabled:opacity-35"
           aria-label="Slide tiếp theo"
         >
           →
         </button>
       </div>
 
-      {/* Thumbnail Strip */}
-      <div className="mt-5 flex items-center gap-2 overflow-x-auto pb-2">
-        {slides.map((item, idx) => (
-          <button
-            key={item.asset.id}
-            type="button"
-            onClick={() => setActiveSlideIdx(idx)}
-            className={`relative shrink-0 overflow-hidden rounded-lg border-2 transition ${
-              idx === activeSlideIdx
-                ? "border-indigo-600 shadow-sm"
-                : "border-zinc-200 opacity-65 hover:opacity-100 dark:border-zinc-700"
-            }`}
-          >
-            <img
-              src={apiClient.getAssetContentUrl(item.asset.id)}
-              alt={`Slide ${item.pageNumber}`}
-              className="h-24 w-[76px] object-cover"
-            />
-            <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-              {item.pageNumber}
-            </span>
-          </button>
-        ))}
+      {/* Cream-Mat Thumbnail Strip */}
+      <div className="border-t border-hairline px-4 py-3">
+        <div className="flex max-w-full gap-2 overflow-x-auto p-1">
+          {slides.map((item, idx) => (
+            <button
+              key={item.asset.id}
+              type="button"
+              aria-label={`Xem slide ${String(item.pageNumber).padStart(2, "0")}`}
+              aria-pressed={idx === activeSlideIdx}
+              onClick={() => setActiveSlideIdx(idx)}
+              className={`relative w-[72px] shrink-0 border-2 bg-mat p-1 transition ${
+                idx === activeSlideIdx
+                  ? "border-vermilion"
+                  : "border-hairline opacity-75 hover:opacity-100"
+              }`}
+            >
+              <img
+                src={apiClient.getAssetContentUrl(item.asset.id)}
+                alt={`Slide ${item.pageNumber}`}
+                className="aspect-[4/5] w-full object-cover bg-white"
+              />
+              <span className="absolute bottom-1 left-1 bg-mat px-1 py-0.5 font-mono text-[11px] text-[#171412]">
+                {String(item.pageNumber).padStart(2, "0")}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

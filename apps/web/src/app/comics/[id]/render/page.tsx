@@ -9,6 +9,7 @@ import {
   type RenderedSlideItem,
 } from "@/features/comics/components/TikTokSlidePreviewer";
 import { apiClient, type PanelAssetDetail } from "@/lib/api";
+import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 
 export default function ComicRenderPage() {
   const { comicId, activeVersion, refreshComic } = useComicWorkspace();
@@ -50,7 +51,7 @@ export default function ComicRenderPage() {
         layoutMode,
       );
       toast.success(
-        `Đã render xong ${res.totalPages} slide PNG (1080×1350)!`,
+        `Đã render xong ${res.totalPages} slide PNG (1080×1350).`,
         "Dùng phím mũi tên ← → để soi từng slide như trên TikTok.",
       );
       await refreshComic();
@@ -63,22 +64,23 @@ export default function ComicRenderPage() {
 
   if (!activeVersion) {
     return (
-      <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="sc-panel p-12 text-center text-xs text-ink-muted">
         Chưa có phiên bản Comic nào để render.
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="sc-panel flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <h2 className="text-sm font-bold">
-            Ghép khung + chữ tiếng Việt (Sharp — 0đ, ~2 giây)
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            Kiểm tra toàn bộ slide ở tỷ lệ 4:5 (1080×1350) trước khi xuất bản TikTok.
+          <EyebrowLabel index="SHARP">
+            GHÉP KHUNG &amp; CHỮ TIẾNG VIỆT
+          </EyebrowLabel>
+          <p className="mt-1.5 text-xs text-ink-secondary">
+            Kiểm tra toàn bộ slide ở tỷ lệ 4:5 (1080×1350) trước khi xuất bản
+            TikTok Photo Mode.
           </p>
         </div>
 
@@ -90,7 +92,7 @@ export default function ComicRenderPage() {
                 e.target.value as "CAROUSEL" | "VERTICAL" | "GRID",
               )
             }
-            className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-950"
+            className="rounded-md border border-line-strong bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
           >
             <option value="CAROUSEL">
               TikTok Carousel (1 khung / slide 1080×1350)
@@ -99,19 +101,18 @@ export default function ComicRenderPage() {
             <option value="GRID">Lưới 2×2 (4 khung / trang)</option>
           </select>
 
-          <button
-            type="button"
+          <StudioButton
+            size="sm"
             disabled={rendering}
             onClick={() => void handleRender()}
-            className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
           >
             {rendering ? "Đang render PNG..." : "Render Comic PNG"}
-          </button>
+          </StudioButton>
 
           {renderedPages.length > 0 && (
             <Link
               href={`/comics/${comicId}/publish`}
-              className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              className="inline-flex items-center rounded-md border border-line-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink transition hover:bg-elevated"
             >
               Sang bước Xuất bản →
             </Link>
@@ -120,13 +121,17 @@ export default function ComicRenderPage() {
       </div>
 
       {renderedPages.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-14 text-center dark:border-zinc-700 dark:bg-zinc-900">
-          <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <div className="sc-panel p-14 text-center">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+            NO RENDERED PLATES
+          </p>
+          <p className="mt-2 text-sm text-ink-secondary">
             Chưa có slide PNG nào được render cho Version v
             {activeVersion.versionNumber}.
           </p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Bấm nút <strong>Render Comic PNG</strong> ở góc trên để ghép ảnh thô và chữ tiếng Việt ngay.
+          <p className="mt-1 text-xs text-ink-muted">
+            Bấm nút <strong className="text-ink">Render Comic PNG</strong> ở góc
+            trên để ghép ảnh thô và lời dẫn tiếng Việt.
           </p>
         </div>
       ) : (

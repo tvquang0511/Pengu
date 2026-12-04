@@ -18,6 +18,11 @@ import {
   type ComicDetailResponse,
   type ComicVersionDetail,
 } from "@/lib/api";
+import {
+  EyebrowLabel,
+  StatusPill,
+  StudioButton,
+} from "@/shared/ui/primitives";
 import type { ArtStyleResponseDto } from "@/types/api";
 
 interface ComicWorkspaceContextValue {
@@ -86,7 +91,7 @@ export function ComicWorkspaceProvider({
       );
       setComic(updated);
       toast.success(
-        `Đã đổi phong cách vẽ sang "${updated.artStyle?.name ?? "mới"}"`,
+        `Đã đổi phong cách sang "${updated.artStyle?.name ?? "mới"}"`,
         "Bấm Vẽ lại hoặc Render Comic PNG để áp dụng phong cách mới.",
       );
     } catch (error) {
@@ -155,26 +160,35 @@ export function ComicWorkspaceProvider({
 
   const steps = [
     {
+      code: "01",
       href: `/comics/${comicId}/storyboard`,
-      label: "1. Kịch bản khung",
-      badge: `${panelStats.total} panels`,
+      label: "Kịch bản",
+      badge: `${panelStats.total}`,
     },
     {
+      code: "02",
       href: `/comics/${comicId}/artwork`,
-      label: "2. Nhân vật & Vẽ tranh",
-      badge: `${panelStats.withImage}/${panelStats.total} ảnh`,
+      label: "Vẽ tranh",
+      badge: `${panelStats.withImage}/${panelStats.total}`,
     },
     {
+      code: "03",
       href: `/comics/${comicId}/render`,
-      label: "3. Render & Soi slide",
-      badge: `${panelStats.withRender} slides`,
+      label: "Render & Soi slide",
+      badge: `${panelStats.withRender}`,
     },
     {
+      code: "04",
       href: `/comics/${comicId}/publish`,
-      label: "4. Xuất bản & ZIP",
-      badge: comic?.status === "APPROVED" ? "Đã duyệt" : "Sẵn sàng",
+      label: "Xuất bản & ZIP",
+      badge: comic?.status === "APPROVED" ? "OK" : "",
     },
   ];
+
+  const activeArtStyle = artStyles.find((s) => s.id === comic?.artStyleId);
+  const hasStyleRef = Boolean(
+    activeArtStyle?.visualRules?.styleReferenceStorageKey,
+  );
 
   return (
     <ComicWorkspaceContext.Provider
@@ -188,142 +202,152 @@ export function ComicWorkspaceProvider({
         refreshComic,
       }}
     >
-      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-        {/* Top Breadcrumb + Title + Version Switcher */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-zinc-500">
-              <Link href="/comics" className="hover:text-indigo-600">
-                ← Thư viện Comic
+      <div>
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-3 pt-6 text-sm text-ink-secondary">
+          <Link
+            href="/comics"
+            className="inline-flex min-h-11 items-center transition hover:text-ink"
+          >
+            ← Thư viện Comic
+          </Link>
+          {comic?.story?.id && (
+            <>
+              <span>/</span>
+              <Link
+                href={`/stories/${comic.story.id}`}
+                className="inline-flex min-h-11 items-center transition hover:text-ink"
+              >
+                Truyện gốc
               </Link>
-              {comic?.story?.id && (
-                <>
-                  <span>/</span>
-                  <Link
-                    href={`/stories/${comic.story.id}`}
-                    className="hover:text-indigo-600"
-                  >
-                    Truyện gốc
-                  </Link>
-                </>
-              )}
-            </div>
-            <h1 className="mt-1 text-lg font-bold text-zinc-900 dark:text-zinc-100">
+            </>
+          )}
+        </div>
+
+        {/* Monumental Title + Controls */}
+        <section className="flex flex-wrap items-end justify-between gap-5 pt-1 pb-7">
+          <div className="min-w-0 flex-1">
+            <EyebrowLabel index="XƯỞNG TRUYỆN TRANH" className="mb-2">
+              {comic?.status ?? "STUDIO"}
+            </EyebrowLabel>
+            <h1 className="sc-display text-[clamp(32px,4.8vw,60px)]">
               {comic?.title ?? "Đang tải Comic..."}
+              <span className="text-vermilion">.</span>
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-              {comic?.artStyle?.name && (
-                <span className="rounded bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                  Style: {comic.artStyle.name}
-                </span>
-              )}
-              {comic?.status && (
-                <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                  {comic.status}
-                </span>
-              )}
-              {isBusy && (
-                <span className="animate-pulse rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                  ● Đang xử lý nền (tự cập nhật)...
-                </span>
-              )}
-            </div>
+            {isBusy && (
+              <div className="mt-3">
+                <StatusPill tone="vermilion" pulse>
+                  Đang xử lý nền (tự đồng bộ)
+                </StatusPill>
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-end gap-3">
             {artStyles.length > 0 && comic && (
               <>
-                <label className="flex items-center gap-1.5 text-xs text-zinc-500">
-                  <span className="hidden sm:inline">Phong cách:</span>
+                <label className="grid gap-1.5 text-xs text-ink-secondary">
+                  <span>Phong cách</span>
                   <select
                     value={comic.artStyleId}
                     disabled={changingStyle}
                     onChange={(e) => void handleChangeArtStyle(e.target.value)}
-                    className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 outline-none focus:border-indigo-500 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                    className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion disabled:opacity-50"
                   >
                     {artStyles.map((st) => (
                       <option key={st.id} value={st.id}>
-                        🎨 {st.name}
+                        {st.name}
                       </option>
                     ))}
                   </select>
                 </label>
-                <button
-                  type="button"
+
+                <StudioButton
+                  variant="secondary"
+                  className="!text-ink-secondary"
                   onClick={() => setShowStyleRefModal(true)}
-                  className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300"
-                  title="Tải ảnh mẫu phong cách (Style Reference) cho ArtStyle đang chọn"
                 >
-                  🖼{" "}
-                  {artStyles.find((s) => s.id === comic.artStyleId)?.visualRules
-                    ?.styleReferenceStorageKey
-                    ? "Ảnh mẫu ✓"
-                    : "Gắn ảnh mẫu"}
-                </button>
+                  Ảnh mẫu style · {hasStyleRef ? "OK" : "Chưa có"}
+                </StudioButton>
               </>
             )}
+
             {comic?.versions && comic.versions.length > 0 && (
-              <select
-                value={activeVersion?.id ?? ""}
-                onChange={(e) => setSelectedVersionId(e.target.value)}
-                className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
-              >
-                {comic.versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    Version v{v.versionNumber} ({v.totalPanels} khung)
-                  </option>
-                ))}
-              </select>
+              <label className="grid gap-1.5 text-xs text-ink-secondary">
+                <span>Phiên bản</span>
+                <select
+                  value={activeVersion?.id ?? ""}
+                  onChange={(e) => setSelectedVersionId(e.target.value)}
+                  className="min-h-11 border border-hairline bg-canvas px-3 font-mono text-sm text-ink outline-none focus:border-vermilion"
+                >
+                  {comic.versions.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      v{v.versionNumber} ({v.totalPanels} khung)
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-            <button
-              type="button"
+
+            <StudioButton
+              variant="secondary"
               onClick={() => void refreshComic()}
-              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
             >
               Làm mới
-            </button>
+            </StudioButton>
           </div>
-        </div>
+        </section>
 
-        {/* 4-Step Horizontal Stepper */}
-        <nav className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-zinc-200 bg-white p-2 shadow-sm sm:grid-cols-4 dark:border-zinc-800 dark:bg-zinc-900">
+        {/* 4-Step Architectural Underline Stepper */}
+        <nav
+          aria-label="Các bước làm comic"
+          className="mb-6 flex flex-wrap gap-x-6 border-b border-hairline"
+        >
           {steps.map((step) => {
             const active = pathname === step.href;
             return (
               <Link
                 key={step.href}
                 href={step.href}
-                className={`flex flex-col rounded-xl px-3.5 py-2.5 transition ${
+                aria-current={active ? "step" : undefined}
+                className={`-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 text-sm transition ${
                   active
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    ? "border-vermilion text-ink"
+                    : "border-transparent text-ink-secondary hover:text-ink"
                 }`}
               >
-                <span className="text-xs font-semibold">{step.label}</span>
                 <span
-                  className={`mt-0.5 text-[11px] ${
-                    active ? "text-indigo-100" : "text-zinc-500"
+                  className={`font-mono text-xs ${
+                    active ? "text-vermilion" : "text-ink-secondary"
                   }`}
                 >
-                  {step.badge}
+                  {step.code}
                 </span>
+                <span>{step.label}</span>
+                {step.badge && (
+                  <span className="font-mono text-xs text-ink-muted">
+                    ({step.badge})
+                  </span>
+                )}
               </Link>
             );
           })}
         </nav>
 
         {/* Active Step Content */}
-        <div className="mt-5">
+        <div>
           {loading ? (
-            <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="sc-panel p-12 text-center font-mono text-xs uppercase tracking-[0.12em] text-ink-secondary">
               Đang tải dữ liệu bộ Comic...
             </div>
           ) : !comic ? (
-            <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900">
-              <p className="text-sm text-zinc-600">Không tìm thấy Comic này.</p>
+            <div className="sc-panel p-12 text-center">
+              <p className="text-sm text-ink-secondary">
+                Không tìm thấy Comic này.
+              </p>
               <Link
                 href="/comics"
-                className="mt-3 inline-block text-xs text-indigo-600 underline"
+                className="mt-3 inline-block font-mono text-xs text-vermilion underline"
               >
                 ← Quay lại Thư viện Comic
               </Link>
@@ -333,18 +357,17 @@ export function ComicWorkspaceProvider({
           )}
         </div>
       </div>
-      {showStyleRefModal &&
-        comic &&
-        artStyles.find((s) => s.id === comic.artStyleId) && (
-          <StyleReferenceModal
-            artStyle={artStyles.find((s) => s.id === comic.artStyleId)!}
-            onClose={() => setShowStyleRefModal(false)}
-            onUpdated={async () => {
-              await loadArtStyles();
-              await refreshComic();
-            }}
-          />
-        )}
+
+      {showStyleRefModal && activeArtStyle && (
+        <StyleReferenceModal
+          artStyle={activeArtStyle}
+          onClose={() => setShowStyleRefModal(false)}
+          onUpdated={async () => {
+            await loadArtStyles();
+            await refreshComic();
+          }}
+        />
+      )}
     </ComicWorkspaceContext.Provider>
   );
 }

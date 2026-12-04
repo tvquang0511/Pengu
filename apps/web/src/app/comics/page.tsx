@@ -3,11 +3,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import { apiClient } from "@/lib/api";
+import { apiClient, downloadFileFromApi } from "@/lib/api";
+import {
+  EditorialHeader,
+  PrintMatFrame,
+  StatusPill,
+  StudioButton,
+} from "@/shared/ui/primitives";
 import type { ComicResponseDto } from "@/types/api";
 
 interface ComicCardSummary {
   comic: ComicResponseDto;
+  latestVersionId: string | null;
   totalPanels: number;
   generatedCount: number;
   renderedCount: number;
@@ -49,6 +56,7 @@ function summarizeComic(comic: ComicResponseDto): ComicCardSummary {
 
   return {
     comic,
+    latestVersionId: latestVersion?.id ?? null,
     totalPanels,
     generatedCount,
     renderedCount,
@@ -62,7 +70,10 @@ export default function ComicsLibraryPage() {
   const [comics, setComics] = useState<ComicResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"ALL" | "RENDERED" | "GENERATED" | "DRAFT">("ALL");
+  const [filter, setFilter] = useState<
+    "ALL" | "RENDERED" | "GENERATED" | "DRAFT"
+  >("ALL");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const loadComics = useCallback(async () => {
     setLoading(true);
@@ -87,7 +98,10 @@ export default function ComicsLibraryPage() {
     return summaries.filter((item) => {
       if (filter === "RENDERED" && item.renderedCount === 0) return false;
       if (filter === "GENERATED" && item.generatedCount === 0) return false;
-      if (filter === "DRAFT" && (item.generatedCount > 0 || item.renderedCount > 0)) {
+      if (
+        filter === "DRAFT" &&
+        (item.generatedCount > 0 || item.renderedCount > 0)
+      ) {
         return false;
       }
       if (!q) return true;
@@ -99,185 +113,213 @@ export default function ComicsLibraryPage() {
     });
   }, [summaries, search, filter]);
 
+  async function handleQuickZip(item: ComicCardSummary) {
+    if (!item.latestVersionId) return;
+    setDownloadingId(item.comic.id);
+    try {
+      await downloadFileFromApi(
+        apiClient.getVersionExportZipUrl(item.comic.id, item.latestVersionId),
+        `storycanvas-${item.comic.id}.zip`,
+      );
+      toast.success("Đang tải gói ZIP về máy.");
+    } catch (error) {
+      toast.fromError(error, "Không thể tải file ZIP");
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            3. Thư viện Comic &amp; Bộ ảnh đã tạo
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500">
-            Xem lại toàn bộ truyện đã sinh, kiểm tra tiến độ vẽ/render và mở thẳng vào từng bước.
-          </p>
-        </div>
+    <div>
+      <EditorialHeader
+        eyebrow="XƯỞNG TRUYỆN TRANH"
+        eyebrowIndex="04"
+        title="Thư viện Comic"
+        serifSubtitle="Từ kịch bản phân cảnh đến bộ slide hoàn chỉnh."
+        actions={
+          <>
+            <StudioButton variant="secondary" onClick={() => void loadComics()}>
+              Làm mới
+            </StudioButton>
+            <Link href="/stories">
+              <StudioButton variant="primary">+ Tạo Comic</StudioButton>
+            </Link>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadComics()}
-            className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            Làm mới
-          </button>
-          <Link
-            href="/stories"
-            className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
-          >
-            + Tạo Comic từ Kho truyện
-          </Link>
-        </div>
-      </div>
-
-      {/* Filter Bar */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm theo tên bộ Comic, truyện gốc hoặc ArtStyle..."
-          className="w-full max-w-md rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
-        />
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Underline Filter Bar matching prototype */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-hairline">
+        <div className="flex flex-wrap gap-x-6">
           {[
-            { key: "ALL", label: `Tất cả (${summaries.length})` },
+            { key: "ALL", label: "Tất cả", count: summaries.length },
             {
               key: "RENDERED",
-              label: `Đã Render (${summaries.filter((s) => s.renderedCount > 0).length})`,
+              label: "Đã Render",
+              count: summaries.filter((s) => s.renderedCount > 0).length,
             },
             {
               key: "GENERATED",
-              label: `Đã có ảnh vẽ (${summaries.filter((s) => s.generatedCount > 0).length})`,
+              label: "Có ảnh vẽ",
+              count: summaries.filter((s) => s.generatedCount > 0).length,
             },
             {
               key: "DRAFT",
-              label: `Chưa vẽ (${summaries.filter((s) => s.generatedCount === 0 && s.renderedCount === 0).length})`,
+              label: "Chưa vẽ",
+              count: summaries.filter(
+                (s) => s.generatedCount === 0 && s.renderedCount === 0,
+              ).length,
             },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setFilter(tab.key as typeof filter)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                filter === tab.key
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                  : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ].map((tab) => {
+            const active = filter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilter(tab.key as typeof filter)}
+                className={`-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 text-sm transition ${
+                  active
+                    ? "border-vermilion text-ink"
+                    : "border-transparent text-ink-secondary hover:text-ink"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="font-mono text-xs">({tab.count})</span>
+              </button>
+            );
+          })}
         </div>
+
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Tìm tên comic…"
+          className="mb-2 min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion sm:w-64"
+        />
       </div>
 
       {/* Comic Card Grid */}
-      <div className="mt-5">
-        {loading ? (
-          <div className="rounded-xl border border-zinc-200 bg-white p-12 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
-            Đang tải thư viện Comic...
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-12 text-center dark:border-zinc-700 dark:bg-zinc-900">
-            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Chưa có bộ Comic nào trong mục này.
-            </p>
-            <Link
-              href="/stories"
-              className="mt-3 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
-            >
-              Đi tới Kho truyện để tạo mới →
-            </Link>
-          </div>
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((item) => {
-              const { comic, totalPanels, generatedCount, renderedCount, thumbnailAssetId } = item;
-              return (
-                <div
-                  key={comic.id}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
-                >
-                  {/* Thumbnail */}
-                  <Link
-                    href={item.recommendedHref}
-                    className="relative block aspect-[4/3] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-950"
-                  >
-                    {thumbnailAssetId ? (
-                      <img
-                        src={apiClient.getAssetContentUrl(thumbnailAssetId)}
-                        alt={comic.title}
-                        className="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center text-zinc-400">
-                        <span className="text-2xl">🎨</span>
-                        <span className="mt-1 text-xs">Chưa có ảnh xem trước</span>
-                      </div>
-                    )}
-                    <span className="absolute right-2.5 top-2.5 rounded-full bg-black/70 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur">
-                      {comic.status}
+      {loading ? (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="sc-panel h-96 animate-pulse" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="sc-panel p-12 text-center">
+          <p className="text-sm text-ink-secondary">
+            Không tìm thấy comic phù hợp.
+          </p>
+          <Link href="/stories" className="mt-4 inline-block">
+            <StudioButton variant="primary">Đi tới Kho truyện →</StudioButton>
+          </Link>
+        </div>
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((item, idx) => {
+            const {
+              comic,
+              totalPanels,
+              generatedCount,
+              renderedCount,
+              thumbnailAssetId,
+            } = item;
+            const statusTone =
+              comic.status === "APPROVED"
+                ? "ok"
+                : comic.status === "FAILED"
+                  ? "danger"
+                  : comic.status === "GENERATING" || comic.status === "QUEUED"
+                    ? "vermilion"
+                    : "neutral";
+
+            return (
+              <article
+                key={comic.id}
+                className="sc-panel flex min-w-0 flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 px-4 py-3">
+                    <span className="font-mono text-xs text-ink-secondary">
+                      ISSUE {String(idx + 1).padStart(2, "0")}
                     </span>
+                    <StatusPill tone={statusTone}>{comic.status}</StatusPill>
+                  </div>
+
+                  {/* Cream Print Mat 4:3 */}
+                  <Link href={item.recommendedHref} className="mx-4 block">
+                    <PrintMatFrame
+                      frameCode={`${generatedCount}/${totalPanels} PANELS`}
+                    >
+                      {thumbnailAssetId ? (
+                        <img
+                          src={apiClient.getAssetContentUrl(thumbnailAssetId)}
+                          alt={comic.title}
+                          className="aspect-[4/3] w-full object-cover transition duration-300 hover:scale-[1.02]"
+                        />
+                      ) : (
+                        <div className="grid aspect-[4/3] w-full place-items-center text-center text-xs text-[#302a23]">
+                          Chưa có ảnh xem trước
+                        </div>
+                      )}
+                    </PrintMatFrame>
                   </Link>
 
-                  {/* Body */}
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <div>
-                      <Link
-                        href={item.recommendedHref}
-                        className="line-clamp-2 text-sm font-semibold text-zinc-900 group-hover:text-indigo-600 dark:text-zinc-100"
-                      >
-                        {comic.title}
-                      </Link>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
-                        {comic.artStyle?.name && (
-                          <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">
-                            {comic.artStyle.name}
-                          </span>
-                        )}
-                        <span>
-                          • {generatedCount}/{totalPanels} ảnh vẽ
-                        </span>
-                        {renderedCount > 0 && (
-                          <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                            • {renderedCount} slide PNG
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Quick step jump links */}
-                    <div className="mt-4 grid grid-cols-4 gap-1 border-t border-zinc-100 pt-3 text-center text-[11px] font-medium dark:border-zinc-800">
-                      <Link
-                        href={`/comics/${comic.id}/storyboard`}
-                        className="rounded-md py-1 text-zinc-600 hover:bg-zinc-100 hover:text-indigo-600 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                      >
-                        1. Kịch bản
-                      </Link>
-                      <Link
-                        href={`/comics/${comic.id}/artwork`}
-                        className="rounded-md py-1 text-zinc-600 hover:bg-zinc-100 hover:text-indigo-600 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                      >
-                        2. Tranh
-                      </Link>
-                      <Link
-                        href={`/comics/${comic.id}/render`}
-                        className="rounded-md py-1 text-zinc-600 hover:bg-zinc-100 hover:text-indigo-600 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                      >
-                        3. Soi slide
-                      </Link>
-                      <Link
-                        href={`/comics/${comic.id}/publish`}
-                        className="rounded-md py-1 text-zinc-600 hover:bg-zinc-100 hover:text-indigo-600 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                      >
-                        4. Xuất bản
-                      </Link>
-                    </div>
+                  <div className="grid gap-2.5 p-4">
+                    <Link
+                      href={item.recommendedHref}
+                      className="line-clamp-2 text-[20px] leading-snug font-bold tracking-[-0.03em] text-ink transition hover:text-vermilion"
+                    >
+                      {comic.title}
+                    </Link>
+                    {comic.artStyle?.name && (
+                      <span className="sc-tag justify-self-start">
+                        {comic.artStyle.name}
+                      </span>
+                    )}
+                    <StudioButton
+                      variant="secondary"
+                      className="justify-self-start"
+                      disabled={
+                        renderedCount === 0 ||
+                        !item.latestVersionId ||
+                        downloadingId === comic.id
+                      }
+                      onClick={() => void handleQuickZip(item)}
+                    >
+                      {downloadingId === comic.id
+                        ? "Đang tải ZIP..."
+                        : "Tải nhanh gói ZIP ↓"}
+                    </StudioButton>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </main>
+
+                {/* 2x2 Step Links matching prototype */}
+                <div className="grid grid-cols-2 border-t border-hairline">
+                  {[
+                    { code: "01", label: "Kịch bản", slug: "storyboard" },
+                    { code: "02", label: "Tranh", slug: "artwork" },
+                    { code: "03", label: "Slide", slug: "render" },
+                    { code: "04", label: "Xuất", slug: "publish" },
+                  ].map((s) => (
+                    <Link
+                      key={s.slug}
+                      href={`/comics/${comic.id}/${s.slug}`}
+                      className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-ink transition hover:bg-canvas"
+                    >
+                      <span className="font-mono text-xs text-ink-secondary">
+                        {s.code}
+                      </span>
+                      <span>{s.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

@@ -36,8 +36,8 @@ export function PanelUploadControls({
       const res = await apiClient.getPanelPrompt(panelId);
       await navigator.clipboard.writeText(res.prompt);
       toast.success(
-        `Đã copy prompt Panel #${panelNumber}`,
-        "Dán trực tiếp sang Gemini Pro / ImageFX để vẽ ảnh không chữ",
+        `Đã copy prompt Panel #${panelNumber}.`,
+        "Dán trực tiếp sang Gemini Pro / ImageFX để vẽ ảnh không chữ.",
       );
     } catch (err) {
       toast.fromError(err, `Không thể lấy prompt Panel #${panelNumber}`);
@@ -65,8 +65,8 @@ export function PanelUploadControls({
         fileName: file.name,
       });
       toast.success(
-        `Đã upload ảnh cho Panel #${panelNumber}`,
-        "Ảnh đã được đặt làm ảnh chính để Render Comic PNG",
+        `Đã upload ảnh cho Panel #${panelNumber}.`,
+        "Ảnh đã được đặt làm ảnh chính để Render Comic PNG.",
       );
       await onUploaded();
     } catch (err) {
@@ -103,10 +103,10 @@ export function PanelUploadControls({
       }}
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
-      className={`mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md border border-dashed p-1.5 transition ${
+      className={`flex flex-wrap items-center gap-1.5 rounded border border-dashed p-1.5 transition ${
         isDragOver
-          ? "border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40"
-          : "border-zinc-200 bg-zinc-50/60 dark:border-zinc-700 dark:bg-zinc-950/40"
+          ? "border-vermilion bg-vermilion-soft"
+          : "border-hairline bg-canvas"
       }`}
     >
       <input
@@ -120,19 +120,19 @@ export function PanelUploadControls({
         type="button"
         disabled={copying}
         onClick={() => void handleCopyPrompt()}
-        className="rounded border border-zinc-300 bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+        className="rounded border border-hairline bg-surface px-2 py-0.5 font-mono text-[10px] text-ink-secondary transition hover:border-line-strong hover:text-ink disabled:opacity-50"
       >
-        {copying ? "Đang lấy..." : "📋 Copy Prompt"}
+        {copying ? "Đang lấy..." : "Copy Prompt"}
       </button>
       <button
         type="button"
         disabled={uploading}
         onClick={() => inputRef.current?.click()}
-        className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+        className="rounded border border-line-strong bg-surface px-2 py-0.5 font-mono text-[10px] text-ink transition hover:border-vermilion hover:text-vermilion disabled:opacity-50"
       >
-        {uploading ? "Đang tải lên..." : "⬆️ Upload Ảnh"}
+        {uploading ? "Đang tải..." : "Upload Ảnh"}
       </button>
-      <span className="text-[10px] text-zinc-400">hoặc kéo-thả ảnh vào đây</span>
+      <span className="text-[10px] text-ink-muted">hoặc kéo-thả</span>
     </div>
   );
 }
