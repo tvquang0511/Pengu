@@ -18,7 +18,6 @@ export type {
   PanelGenerationJobDetail,
 } from "./comics.api";
 export type {
-  BrowserAutomationStatusResponse,
   ExtensionJobPayload,
   PublishPackageResponse,
 } from "./images.api";

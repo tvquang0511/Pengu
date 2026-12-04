@@ -23,25 +23,6 @@ export interface ExtensionJobPayload {
   }>;
 }
 
-export interface BrowserAutomationStatusResponse {
-  status: "DISCONNECTED" | "CONNECTING" | "CONNECTED" | "BUSY" | "NEEDS_LOGIN";
-  inUse: boolean;
-  stopRequested: boolean;
-  lastConnectedAt?: string | null;
-  lastCheckedAt?: string | null;
-  lastError?: string | null;
-  savedChatUrl?: string | null;
-  profileDir: string;
-  activeProgress?: {
-    comicId: string;
-    versionId: string;
-    currentPanel: number;
-    totalPanels: number;
-    step: string;
-    startedAt: string;
-  } | null;
-}
-
 export interface PublishPackageResponse {
   comicId: string;
   comicVersionId: string;
@@ -173,40 +154,4 @@ export const imagesApi = {
       method: "POST",
       body: JSON.stringify(layoutMode ? { layoutMode } : {}),
     }),
-
-  getBrowserAutomationStatus: (versionId?: string) => {
-    const qs = versionId ? `?versionId=${encodeURIComponent(versionId)}` : "";
-    return request<BrowserAutomationStatusResponse>(
-      `/browser-automation/status${qs}`,
-    );
-  },
-
-  connectBrowserAutomation: () =>
-    request<{ connected: boolean; message: string }>(
-      "/browser-automation/connect",
-      { method: "POST" },
-    ),
-
-  runGeminiWebBatch: (
-    comicId: string,
-    versionId: string,
-    payload?: { startPanelNumber?: number; useSavedChat?: boolean },
-  ) =>
-    request<{
-      jobId: string;
-      comicId: string;
-      versionId: string;
-      startPanelNumber: number;
-      useSavedChat: boolean;
-      status: string;
-    }>(`/browser-automation/comics/${comicId}/versions/${versionId}/run`, {
-      method: "POST",
-      body: JSON.stringify(payload ?? {}),
-    }),
-
-  stopBrowserAutomation: () =>
-    request<{ stopRequested: boolean; inUse: boolean }>(
-      "/browser-automation/stop",
-      { method: "POST" },
-    ),
 };
