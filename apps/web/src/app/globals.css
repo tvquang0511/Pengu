@@ -1,26 +1,219 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   STORYCANVAS — "DARKROOM & ARCHIVAL PRINT" EDITORIAL DESIGN TOKENS
+   Aligned with Figma Make prototype: sharp 0px architectural borders,
+   warm espresso darkroom (#12100E), warm paper light (#F5F0E8), single
+   vermilion accent (#EB4526), 44px touch targets, 3-voice typography.
+   ============================================================================ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Light Mode (Paper): Warm Unbleached Archival Sketchbook */
+  --bg-canvas: #f5f0e8;
+  --bg-surface: #fcf9f4;
+  --bg-elevated: #efe9de;
+  --bg-subtle: #e6ddd0;
+
+  --fg-primary: #171412;
+  --fg-secondary: #62594f;
+  --fg-muted: #8a8075;
+
+  --border-hairline: #d8cfc4;
+  --border-strong: #bdb2a4;
+
+  /* Signature Vermilion Stamp Accent (deep ink #120d09 on vermilion) */
+  --accent: #eb4526;
+  --accent-hover: #d63a1d;
+  --accent-fg: #120d09;
+  --accent-soft: rgba(235, 69, 38, 0.1);
+
+  /* Semantic Status (Analog sage green & warm ochre) */
+  --status-ok: #456843;
+  --status-warn: #805016;
+  --status-danger: #b53827;
+
+  /* Archival Print Mat (#EDE6DA) */
+  --mat-paper: #ede6da;
+  --mat-border: #d8cfc4;
+}
+
+.dark {
+  /* Dark Mode (Default Darkroom): Warm Espresso */
+  --bg-canvas: #12100e;
+  --bg-surface: #191614;
+  --bg-elevated: #211d1a;
+  --bg-subtle: #28231f;
+
+  --fg-primary: #f2ece4;
+  --fg-secondary: #a89f94;
+  --fg-muted: #787066;
+
+  --border-hairline: #2a2521;
+  --border-strong: #3f3832;
+
+  --accent: #eb4526;
+  --accent-hover: #f35739;
+  --accent-fg: #120d09;
+  --accent-soft: rgba(235, 69, 38, 0.14);
+
+  --status-ok: #8aaa83;
+  --status-warn: #e3b66e;
+  --status-danger: #e56a54;
+
+  --mat-paper: #ede6da;
+  --mat-border: #2a2521;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-subtle: var(--bg-subtle);
+
+  --color-ink: var(--fg-primary);
+  --color-ink-secondary: var(--fg-secondary);
+  --color-ink-muted: var(--fg-muted);
+
+  --color-hairline: var(--border-hairline);
+  --color-line-strong: var(--border-strong);
+
+  --color-vermilion: var(--accent);
+  --color-vermilion-hover: var(--accent-hover);
+  --color-vermilion-fg: var(--accent-fg);
+  --color-vermilion-soft: var(--accent-soft);
+
+  --color-mat: var(--mat-paper);
+  --color-mat-border: var(--mat-border);
+
+  --font-sans: var(--font-sc-sans), "Be Vietnam Pro", system-ui, sans-serif;
+  --font-serif: var(--font-sc-serif), "Newsreader", Georgia, serif;
+  --font-mono: var(--font-sc-mono), "JetBrains Mono", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--fg-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--fg-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button,
+  a,
+  select {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ============================================================================
+   ARCHITECTURAL EDITORIAL UTILITIES (Sharp 0px corners, 1px hairlines)
+   ============================================================================ */
+
+/* Film-roll metadata index: "• 01 — STUDIO ĐIỀU PHỐI" */
+.sc-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem; /* 12px */
+  line-height: 1.4;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--fg-secondary);
+}
+
+/* Monumental display headline matching prototype */
+.sc-display {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1.12;
+  color: var(--fg-primary);
+}
+
+/* Expressive italic serif counterpoint (Newsreader italic) */
+.sc-serif-italic {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--fg-secondary);
+}
+
+/* Sharp 0px architectural surface panel */
+.sc-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 0;
+}
+
+/* Sharp 0px archival cream print mat (#EDE6DA) */
+.sc-print-mat {
+  background-color: var(--mat-paper);
+  padding: 0.5rem;
+  color: #171412;
+  border-radius: 0;
+}
+
+/* Bordered monospace tag */
+.sc-tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-hairline);
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-secondary);
+}
+
+/* Tactile Paper/Dark pill switch (prototype style) */
+.sc-switch {
+  display: inline-flex;
+  align-items: center;
+  width: 26px;
+  height: 14px;
+  border: 1px solid var(--fg-secondary);
+  border-radius: 9999px;
+  padding: 2px;
+}
+
+.sc-switch::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: var(--fg-secondary);
+  border-radius: 9999px;
+  transition: transform 0.15s ease;
+}
+
+.sc-switch[data-checked="true"]::before {
+  transform: translateX(12px);
+}
+
+/* Minimalist custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 0;
 }

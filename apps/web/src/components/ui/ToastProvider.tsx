@@ -29,34 +29,18 @@ interface ToastApi {
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-const SEVERITY_STYLES: Record<
-  ToastSeverity,
-  { wrapper: string; badge: string; icon: string }
-> = {
-  success: {
-    wrapper:
-      "border-emerald-200 bg-white text-zinc-900 dark:border-emerald-800 dark:bg-zinc-900 dark:text-zinc-100",
-    badge: "bg-emerald-500 text-white",
-    icon: "✓",
-  },
-  warning: {
-    wrapper:
-      "border-amber-200 bg-white text-zinc-900 dark:border-amber-800 dark:bg-zinc-900 dark:text-zinc-100",
-    badge: "bg-amber-500 text-white",
-    icon: "!",
-  },
-  error: {
-    wrapper:
-      "border-red-200 bg-white text-zinc-900 dark:border-red-800 dark:bg-zinc-900 dark:text-zinc-100",
-    badge: "bg-red-500 text-white",
-    icon: "✕",
-  },
-  info: {
-    wrapper:
-      "border-indigo-200 bg-white text-zinc-900 dark:border-indigo-800 dark:bg-zinc-900 dark:text-zinc-100",
-    badge: "bg-indigo-500 text-white",
-    icon: "i",
-  },
+const SEVERITY_DOT: Record<ToastSeverity, string> = {
+  success: "bg-[var(--status-ok)]",
+  warning: "bg-[var(--status-warn)]",
+  error: "bg-[var(--status-danger)]",
+  info: "bg-vermilion",
+};
+
+const SEVERITY_LABEL: Record<ToastSeverity, string> = {
+  success: "OK",
+  warning: "LƯU Ý",
+  error: "LỖI",
+  info: "THÔNG BÁO",
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -67,47 +51,40 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const push = useCallback(
-    (item: Omit<ToastItem, "id">, durationMs = 4500) => {
+    (
+      severity: ToastSeverity,
+      title: string,
+      description?: string,
+      requestId?: string,
+    ) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-4), { ...item, id }]);
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, severity, title, description, requestId },
+      ]);
+      const durationMs = severity === "error" ? 6500 : 4000;
       setTimeout(() => {
-        dismiss(id);
+        setToasts((prev) => prev.filter((t) => t.id !== id));
       }, durationMs);
     },
-    [dismiss],
+    [],
   );
 
   const api = useMemo<ToastApi>(
     () => ({
-      success: (title, description) =>
-        push({ severity: "success", title, description }, 4000),
-      warning: (title, description) =>
-        push({ severity: "warning", title, description }, 5500),
+      success: (title, description) => push("success", title, description),
+      warning: (title, description) => push("warning", title, description),
       error: (title, description, requestId) =>
-        push({ severity: "error", title, description, requestId }, 6500),
-      info: (title, description) =>
-        push({ severity: "info", title, description }, 4000),
-      fromError: (err, fallbackTitle = "Có lỗi xảy ra") => {
+        push("error", title, description, requestId),
+      info: (title, description) => push("info", title, description),
+      fromError: (err, fallbackTitle = "Thao tác thất bại") => {
         if (err instanceof ApiError) {
-          const isBusinessConflict = err.statusCode === 409;
-          push(
-            {
-              severity: isBusinessConflict ? "warning" : "error",
-              title: err.message || fallbackTitle,
-              description: err.errorCode ? `Mã: ${err.errorCode}` : undefined,
-              requestId: err.requestId,
-            },
-            isBusinessConflict ? 5500 : 6500,
-          );
-          return;
+          push("error", fallbackTitle, err.message, err.requestId);
+        } else if (err instanceof Error) {
+          push("error", fallbackTitle, err.message);
+        } else {
+          push("error", fallbackTitle, String(err));
         }
-        push(
-          {
-            severity: "error",
-            title: err instanceof Error ? err.message : fallbackTitle,
-          },
-          6000,
-        );
       },
     }),
     [push],
@@ -116,47 +93,49 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {/* Floating Toast Stack (Bottom-Right) */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-full max-w-sm flex-col gap-2"
+        className="pointer-events-none fixed bottom-5 right-5 z-50 flex w-full max-w-sm flex-col gap-2"
       >
-        {toasts.map((item) => {
-          const style = SEVERITY_STYLES[item.severity];
-          return (
-            <div
-              key={item.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg transition-all ${style.wrapper}`}
-            >
-              <span
-                className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${style.badge}`}
-              >
-                {style.icon}
-              </span>
-              <div className="min-w-0 flex-1 text-xs">
-                <p className="font-semibold leading-snug">{item.title}</p>
+        {toasts.map((item) => (
+          <div
+            key={item.id}
+            role="status"
+            className="pointer-events-auto sc-panel px-4 py-3 text-ink"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${SEVERITY_DOT[item.severity]}`}
+                  />
+                  <span>{SEVERITY_LABEL[item.severity]}</span>
+                  {item.requestId && (
+                    <span className="ml-auto text-ink-muted">
+                      #{item.requestId.slice(0, 8)}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-xs font-semibold text-ink">
+                  {item.title}
+                </div>
                 {item.description && (
-                  <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
                     {item.description}
-                  </p>
-                )}
-                {item.requestId && (
-                  <p className="mt-1 font-mono text-[10px] text-zinc-400">
-                    requestId: {item.requestId}
                   </p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
-                className="shrink-0 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                className="shrink-0 px-1 font-mono text-xs text-ink-muted transition hover:text-ink"
                 aria-label="Đóng thông báo"
               >
-                ✕
+                ×
               </button>
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
     </ToastContext.Provider>
   );
@@ -165,7 +144,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 export function useToast(): ToastApi {
   const ctx = useContext(ToastContext);
   if (!ctx) {
-    throw new Error("useToast must be used inside <ToastProvider>");
+    throw new Error("useToast must be used within a ToastProvider");
   }
   return ctx;
 }
