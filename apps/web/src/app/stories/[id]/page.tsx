@@ -5,7 +5,23 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
-import type { ArtStyleResponseDto, StoryResponseDto } from "@/types/api";
+import {
+  EyebrowLabel,
+  StatusPill,
+  StudioButton,
+} from "@/shared/ui/primitives";
+import type {
+  ArtStyleResponseDto,
+  CharacterDraftDto,
+  StoryResponseDto,
+} from "@/types/api";
+
+const EMPTY_CHARACTER: CharacterDraftDto = {
+  name: "",
+  description: "",
+  appearance: { hairStyle: "", distinctiveFeatures: "" },
+  clothing: { top: "" },
+};
 
 export default function StoryDetailPage() {
   const params = useParams<{ id: string }>();
@@ -17,15 +33,14 @@ export default function StoryDetailPage() {
   const [artStyles, setArtStyles] = useState<ArtStyleResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Adaptation form state
   const [summary, setSummary] = useState("");
   const [openingHook, setOpeningHook] = useState("");
   const [coreConflict, setCoreConflict] = useState("");
   const [ending, setEnding] = useState("");
+  const [characters, setCharacters] = useState<CharacterDraftDto[]>([]);
   const [adapting, setAdapting] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Create Comic state
   const [selectedArtStyleId, setSelectedArtStyleId] = useState("");
   const [targetPanelCount, setTargetPanelCount] = useState(10);
   const [comicTitle, setComicTitle] = useState("");
@@ -44,6 +59,7 @@ export default function StoryDetailPage() {
       setOpeningHook(storyData.metadata?.adaptation?.openingHook ?? "");
       setCoreConflict(storyData.coreConflict ?? "");
       setEnding(storyData.ending ?? "");
+      setCharacters(storyData.characters ?? []);
       setComicTitle((prev) => prev || storyData.title);
 
       if (!selectedArtStyleId && stylesData.length > 0) {
@@ -63,7 +79,6 @@ export default function StoryDetailPage() {
 
   const adaptStatus = story?.metadata?.adaptation?.adaptationStatus ?? "IDLE";
 
-  // Poll while adaptation is QUEUED or RUNNING
   useEffect(() => {
     if (adaptStatus !== "QUEUED" && adaptStatus !== "RUNNING") return;
     const timer = setInterval(() => {
@@ -71,6 +86,13 @@ export default function StoryDetailPage() {
     }, 2500);
     return () => clearInterval(timer);
   }, [adaptStatus, loadData]);
+
+  function updateCharacter(
+    index: number,
+    updater: (ch: CharacterDraftDto) => CharacterDraftDto,
+  ) {
+    setCharacters((prev) => prev.map((c, i) => (i === index ? updater(c) : c)));
+  }
 
   async function handleRunAdaptation() {
     setAdapting(true);
@@ -90,9 +112,12 @@ export default function StoryDetailPage() {
 
   async function handleCopyAdaptPrompt() {
     try {
-      const res = await apiClient.getAdaptationPrompt(storyId, targetPanelCount);
+      const res = await apiClient.getAdaptationPrompt(
+        storyId,
+        targetPanelCount,
+      );
       await navigator.clipboard.writeText(res.prompt);
-      toast.success("Đã copy prompt chuyển thể vào clipboard!");
+      toast.success("Đã copy prompt chuyển thể vào clipboard.");
     } catch (error) {
       toast.fromError(error, "Không copy được prompt");
     }
@@ -110,10 +135,11 @@ export default function StoryDetailPage() {
         tone: story.metadata?.adaptation?.tone ?? "dramatic",
         recommendedPanelCount: targetPanelCount,
         emotionalBeats: story.metadata?.adaptation?.emotionalBeats ?? [],
-        characters: story.characters ?? [],
+        characters: characters.filter((c) => c.name.trim().length > 0),
       });
       setStory(updated);
-      toast.success("Đã lưu kịch bản chuyển thể!");
+      setCharacters(updated.characters ?? []);
+      toast.success("Đã lưu kịch bản chuyển thể & thông tin nhân vật.");
     } catch (error) {
       toast.fromError(error, "Lưu chuyển thể thất bại");
     } finally {
@@ -121,7 +147,8 @@ export default function StoryDetailPage() {
     }
   }
 
-  async function handleCreateComic() {
+  async function handleCreateComic(e: React.FormEvent) {
+    e.preventDefault();
     setCreatingComic(true);
     try {
       const res = await apiClient.createComic({
@@ -130,7 +157,7 @@ export default function StoryDetailPage() {
         title: comicTitle.trim() || story?.title,
         targetPanelCount,
       });
-      toast.success("Đã khởi tạo Comic & đang sinh Storyboard!");
+      toast.success("Đã khởi tạo Comic & đang sinh Storyboard.");
       router.push(`/comics/${res.comicId}/storyboard`);
     } catch (error) {
       toast.fromError(error, "Tạo Comic thất bại");
@@ -141,227 +168,361 @@ export default function StoryDetailPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-10 text-center text-xs text-zinc-500">
+      <div className="mt-8 sc-panel p-12 text-center font-mono text-xs uppercase tracking-[0.12em] text-ink-secondary">
         Đang tải truyện...
-      </main>
+      </div>
     );
   }
 
   if (!story) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-10 text-center">
-        <p className="text-sm text-zinc-600">Không tìm thấy truyện.</p>
-        <Link href="/stories" className="mt-3 inline-block text-xs text-indigo-600 underline">
+      <div className="mt-8 sc-panel p-12 text-center">
+        <p className="text-sm text-ink-secondary">Không tìm thấy truyện.</p>
+        <Link
+          href="/stories"
+          className="mt-3 inline-block font-mono text-xs text-vermilion underline"
+        >
           ← Quay lại Kho truyện
         </Link>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/stories" className="text-xs text-zinc-500 hover:text-indigo-600">
-            ← Kho truyện
-          </Link>
-          <h1 className="mt-1 text-lg font-bold text-zinc-900 dark:text-zinc-100">
-            {story.title}
-          </h1>
-        </div>
-        <span className="rounded-full bg-zinc-100 px-3 py-1 font-mono text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-          Trạng thái kịch bản: {adaptStatus}
-        </span>
+    <div>
+      {/* Breadcrumb */}
+      <div className="pt-5">
+        <Link
+          href="/stories"
+          className="inline-flex min-h-11 items-center text-sm text-ink-secondary transition hover:text-ink"
+        >
+          ← Kho truyện
+        </Link>
       </div>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-12">
+      {/* Header */}
+      <section className="flex flex-wrap items-end justify-between gap-4 pt-0 pb-7">
+        <div className="min-w-0 flex-1">
+          <EyebrowLabel index="PHÒNG BIÊN TẬP" className="mb-2">
+            HỒ SƠ BẢN THẢO
+          </EyebrowLabel>
+          <h1 className="sc-display text-[clamp(32px,4.8vw,60px)]">
+            {story.title}
+            <span className="text-vermilion">.</span>
+          </h1>
+        </div>
+        <StatusPill
+          tone={
+            adaptStatus === "COMPLETED"
+              ? "ok"
+              : adaptStatus === "FAILED"
+                ? "danger"
+                : adaptStatus === "QUEUED" || adaptStatus === "RUNNING"
+                  ? "vermilion"
+                  : "neutral"
+          }
+          pulse={adaptStatus === "QUEUED" || adaptStatus === "RUNNING"}
+        >
+          Kịch bản: {adaptStatus}
+        </StatusPill>
+      </section>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Left: Original Story */}
-        <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm lg:col-span-5 dark:border-zinc-800 dark:bg-zinc-900">
-          <h2 className="text-sm font-semibold">Nội dung truyện gốc</h2>
+        <article className="sc-panel p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[22px] font-bold tracking-[-0.045em] text-ink">
+              Truyện gốc
+            </h2>
+            <span className="font-mono text-xs text-ink-secondary">
+              {(story.originalText?.length ?? 0).toLocaleString("vi-VN")} KÝ TỰ
+            </span>
+          </div>
           {story.sourceUrl && (
             <a
               href={story.sourceUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-1 block truncate text-xs text-indigo-600 hover:underline"
+              className="mt-2 block truncate font-mono text-xs text-ink-secondary underline decoration-hairline hover:text-vermilion"
             >
               {story.sourceUrl}
             </a>
           )}
-          <div className="mt-3 max-h-[540px] overflow-y-auto whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 text-xs leading-relaxed text-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+          <div className="mt-4 max-h-[680px] overflow-y-auto border-t border-hairline pt-4 whitespace-pre-wrap break-words text-base leading-8 text-ink">
             {story.originalText || "Không có nội dung gốc."}
           </div>
-        </section>
+        </article>
 
         {/* Right: Adaptation + Create Comic */}
-        <div className="space-y-5 lg:col-span-7">
-          {/* Adaptation Card */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">1. Chuyển thể kịch bản &amp; Nhân vật</h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyAdaptPrompt}
-                  className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700"
+        <div className="grid min-w-0 gap-5">
+          {/* Card 1: Adaptation */}
+          <section className="sc-panel p-5">
+            <EyebrowLabel index="01">CHUYỂN THỂ</EyebrowLabel>
+            <div className="my-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[22px] font-bold tracking-[-0.045em] text-ink">
+                Hồ sơ chuyển thể
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                <StudioButton
+                  variant="secondary"
+                  onClick={() => void handleCopyAdaptPrompt()}
                 >
                   Copy Prompt
-                </button>
-                <button
-                  type="button"
-                  disabled={adapting || adaptStatus === "QUEUED" || adaptStatus === "RUNNING"}
-                  onClick={handleRunAdaptation}
-                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                </StudioButton>
+                <StudioButton
+                  disabled={
+                    adapting ||
+                    adaptStatus === "QUEUED" ||
+                    adaptStatus === "RUNNING"
+                  }
+                  onClick={() => void handleRunAdaptation()}
                 >
                   {adaptStatus === "QUEUED" || adaptStatus === "RUNNING"
                     ? "AI đang chuyển thể..."
                     : "Chạy AI Chuyển thể"}
-                </button>
+                </StudioButton>
               </div>
             </div>
 
-            <div className="mt-4 space-y-3">
-              <div>
-                <label className="block text-[11px] font-medium text-zinc-500">
-                  Câu mở đầu (Opening Hook — Slide 1)
-                </label>
-                <input
-                  type="text"
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm text-ink-secondary">
+                <span>Điểm mở (Hook)</span>
+                <textarea
+                  rows={3}
                   value={openingHook}
                   onChange={(e) => setOpeningHook(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="w-full border border-hairline bg-canvas p-3 text-sm text-ink outline-none focus:border-vermilion"
                 />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-zinc-500">Tóm tắt</label>
+              </label>
+              <label className="grid gap-1.5 text-sm text-ink-secondary">
+                <span>Tóm tắt</span>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="w-full border border-hairline bg-canvas p-3 text-sm text-ink outline-none focus:border-vermilion"
                 />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-[11px] font-medium text-zinc-500">
-                    Xung đột chính
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={coreConflict}
-                    onChange={(e) => setCoreConflict(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-zinc-500">
-                    Cái kết / Thông điệp
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={ending}
-                    onChange={(e) => setEnding(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
-                  />
-                </div>
-              </div>
+              </label>
+              <label className="grid gap-1.5 text-sm text-ink-secondary">
+                <span>Mâu thuẫn</span>
+                <textarea
+                  rows={3}
+                  value={coreConflict}
+                  onChange={(e) => setCoreConflict(e.target.value)}
+                  className="w-full border border-hairline bg-canvas p-3 text-sm text-ink outline-none focus:border-vermilion"
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm text-ink-secondary">
+                <span>Kết truyện</span>
+                <textarea
+                  rows={3}
+                  value={ending}
+                  onChange={(e) => setEnding(e.target.value)}
+                  className="w-full border border-hairline bg-canvas p-3 text-sm text-ink outline-none focus:border-vermilion"
+                />
+              </label>
+            </div>
 
-              {/* Characters summary */}
-              {story.characters && story.characters.length > 0 && (
-                <div className="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950">
-                  <div className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
-                    Nhân vật đã trích xuất ({story.characters.length})
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {story.characters.map((ch, idx) => (
-                      <div
-                        key={ch.id ?? idx}
-                        className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-900"
-                      >
-                        <span className="font-semibold">{ch.name}</span>
-                        {ch.description && (
-                          <span className="ml-1.5 text-zinc-500">— {ch.description}</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+            {/* Inline Cast Editor */}
+            <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[20px] font-bold tracking-[-0.04em] text-ink">
+                Nhân vật ({characters.length})
+              </h2>
+              <StudioButton
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  setCharacters((prev) => [...prev, { ...EMPTY_CHARACTER }])
+                }
+              >
+                + Thêm nhân vật
+              </StudioButton>
+            </div>
 
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleSaveAdaptation}
-                  className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700"
+            <div className="grid gap-3">
+              {characters.map((ch, idx) => (
+                <article
+                  key={ch.id ?? idx}
+                  className="border border-hairline p-3.5"
                 >
-                  {saving ? "Đang lưu..." : "Lưu chỉnh sửa kịch bản"}
-                </button>
-              </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-ink-secondary">
+                      CAST {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <StudioButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        setCharacters((prev) =>
+                          prev.filter((_, j) => j !== idx),
+                        )
+                      }
+                    >
+                      Gỡ nhân vật
+                    </StudioButton>
+                  </div>
+                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                    <label className="grid gap-1 text-xs text-ink-secondary">
+                      <span>Tên</span>
+                      <input
+                        type="text"
+                        value={ch.name}
+                        onChange={(e) =>
+                          updateCharacter(idx, (cur) => ({
+                            ...cur,
+                            name: e.target.value,
+                          }))
+                        }
+                        className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs text-ink-secondary">
+                      <span>Vai trò</span>
+                      <input
+                        type="text"
+                        value={ch.description ?? ""}
+                        onChange={(e) =>
+                          updateCharacter(idx, (cur) => ({
+                            ...cur,
+                            description: e.target.value,
+                          }))
+                        }
+                        className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs text-ink-secondary">
+                      <span>Kiểu tóc</span>
+                      <input
+                        type="text"
+                        value={ch.appearance?.hairStyle ?? ""}
+                        onChange={(e) =>
+                          updateCharacter(idx, (cur) => ({
+                            ...cur,
+                            appearance: {
+                              ...(cur.appearance ?? {}),
+                              hairStyle: e.target.value,
+                            },
+                          }))
+                        }
+                        className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs text-ink-secondary">
+                      <span>Đặc điểm</span>
+                      <input
+                        type="text"
+                        value={ch.appearance?.distinctiveFeatures ?? ""}
+                        onChange={(e) =>
+                          updateCharacter(idx, (cur) => ({
+                            ...cur,
+                            appearance: {
+                              ...(cur.appearance ?? {}),
+                              distinctiveFeatures: e.target.value,
+                            },
+                          }))
+                        }
+                        className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs text-ink-secondary sm:col-span-2">
+                      <span>Trang phục</span>
+                      <input
+                        type="text"
+                        value={ch.clothing?.top ?? ""}
+                        onChange={(e) =>
+                          updateCharacter(idx, (cur) => ({
+                            ...cur,
+                            clothing: {
+                              ...(cur.clothing ?? {}),
+                              top: e.target.value,
+                            },
+                          }))
+                        }
+                        className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                      />
+                    </label>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className="mt-4 flex justify-end border-t border-hairline pt-4">
+              <StudioButton
+                variant="secondary"
+                disabled={saving}
+                onClick={() => void handleSaveAdaptation()}
+              >
+                {saving ? "Đang lưu..." : "Lưu chỉnh sửa kịch bản"}
+              </StudioButton>
             </div>
           </section>
 
-          {/* Create Comic Card */}
-          <section className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5 shadow-sm dark:border-indigo-900/60 dark:bg-indigo-950/20">
-            <h2 className="text-sm font-semibold text-indigo-950 dark:text-indigo-200">
-              2. Khởi tạo bộ Comic mới từ truyện này
+          {/* Card 2: Create Comic (vermilion left border matching prototype) */}
+          <section className="sc-panel !border-l-2 !border-l-vermilion p-5">
+            <EyebrowLabel index="02">KHỞI TẠO COMIC</EyebrowLabel>
+            <h2 className="my-2 text-[22px] font-bold tracking-[-0.045em] text-ink">
+              Tạo bản phân cảnh
             </h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-                  Tên bộ Comic
-                </label>
+
+            <form
+              onSubmit={(e) => void handleCreateComic(e)}
+              className="grid gap-4"
+            >
+              <label className="grid gap-1.5 text-sm text-ink-secondary">
+                <span>Tiêu đề comic</span>
                 <input
                   type="text"
+                  required
                   value={comicTitle}
                   onChange={(e) => setComicTitle(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
                 />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-                  Số khung tranh (slides)
-                </label>
-                <input
-                  type="number"
-                  min={4}
-                  max={20}
-                  value={targetPanelCount}
-                  onChange={(e) => setTargetPanelCount(Number(e.target.value) || 10)}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
-                />
-              </div>
-              <div className="sm:col-span-3">
-                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-                  Phong cách vẽ (ArtStyle)
-                </label>
-                <select
-                  value={selectedArtStyleId}
-                  onChange={(e) => setSelectedArtStyleId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
-                >
-                  {artStyles.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.name} {st.isDefault ? "(Mặc định)" : ""} — {st.slug}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+              </label>
 
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="grid gap-1.5 text-sm text-ink-secondary">
+                  <span>Số khung</span>
+                  <input
+                    type="number"
+                    min={4}
+                    max={20}
+                    value={targetPanelCount}
+                    onChange={(e) =>
+                      setTargetPanelCount(Number(e.target.value) || 10)
+                    }
+                    className="min-h-11 w-full border border-hairline bg-canvas px-3 font-mono text-sm text-ink outline-none focus:border-vermilion"
+                  />
+                </label>
+
+                <label className="grid gap-1.5 text-sm text-ink-secondary">
+                  <span>Phong cách</span>
+                  <select
+                    value={selectedArtStyleId}
+                    onChange={(e) => setSelectedArtStyleId(e.target.value)}
+                    className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                  >
+                    {artStyles.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name} {st.isDefault ? "(Mặc định)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <StudioButton
+                type="submit"
                 disabled={creatingComic}
-                onClick={handleCreateComic}
-                className="rounded-lg bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                className="justify-self-start"
               >
-                {creatingComic ? "Đang khởi tạo..." : "Tạo Comic & Sinh Storyboard →"}
-              </button>
-            </div>
+                {creatingComic
+                  ? "Đang khởi tạo..."
+                  : "Tạo Comic & Sinh Storyboard →"}
+              </StudioButton>
+            </form>
           </section>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 
 interface QuickCollectBarProps {
   onCollected: () => void | Promise<void>;
@@ -90,54 +91,44 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
   };
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="sc-panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
         <div>
-          <h3 className="text-sm font-semibold">
-            Thu thập nhanh &amp; Nhập truyện tay
-          </h3>
-          <p className="text-xs text-zinc-500">
-            Test 1 link RSS, dán link bài báo lẻ, hoặc dán trực tiếp câu chuyện từ Facebook/Threads để AI chấm điểm chung.
+          <EyebrowLabel index="QUICK">
+            THU THẬP NHANH &amp; NHẬP TRUYỆN TAY
+          </EyebrowLabel>
+          <p className="mt-1 text-xs text-ink-secondary">
+            Test 1 link RSS, dán link bài báo lẻ hoặc dán trực tiếp câu chuyện
+            từ Facebook/Threads để AI chấm điểm chung.
           </p>
         </div>
-        <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 text-xs dark:bg-zinc-800">
-          <button
-            type="button"
-            onClick={() => setMode("rss")}
-            className={`rounded-md px-3 py-1 font-medium transition ${
-              mode === "rss"
-                ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white"
-                : "text-zinc-500"
-            }`}
-          >
-            Test RSS Feed
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("url")}
-            className={`rounded-md px-3 py-1 font-medium transition ${
-              mode === "url"
-                ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white"
-                : "text-zinc-500"
-            }`}
-          >
-            Test Link bài viết
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("manual")}
-            className={`rounded-md px-3 py-1 font-medium transition ${
-              mode === "manual"
-                ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white"
-                : "text-zinc-500"
-            }`}
-          >
-            + Nhập truyện tay
-          </button>
+
+        <div className="flex items-center gap-4 text-xs">
+          {[
+            { key: "rss", label: "Test RSS" },
+            { key: "url", label: "Link bài viết" },
+            { key: "manual", label: "+ Nhập tay" },
+          ].map((tab) => {
+            const active = mode === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setMode(tab.key as typeof mode)}
+                className={`border-b-2 pb-1 font-medium transition ${
+                  active
+                    ? "border-vermilion text-ink"
+                    : "border-transparent text-ink-muted hover:text-ink-secondary"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-3 space-y-2">
+      <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
         {mode === "rss" && (
           <div className="flex flex-wrap gap-2">
             <input
@@ -145,15 +136,11 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
               value={rssUrl}
               onChange={(e) => setRssUrl(e.target.value)}
               placeholder="https://vnexpress.net/rss/tam-su.rss"
-              className="min-w-[260px] flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="min-w-[260px] flex-1 rounded-md border border-line-strong bg-canvas px-3 py-2 font-mono text-xs text-ink outline-none focus:border-vermilion"
             />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-            >
+            <StudioButton type="submit" size="sm" disabled={submitting}>
               {submitting ? "Đang lấy bài..." : "Chạy thử"}
-            </button>
+            </StudioButton>
           </div>
         )}
 
@@ -164,34 +151,30 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
               value={singleUrl}
               onChange={(e) => setSingleUrl(e.target.value)}
               placeholder="Dán 1 hoặc nhiều link bài báo (cách nhau bằng dấu phẩy)"
-              className="min-w-[260px] flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="min-w-[260px] flex-1 rounded-md border border-line-strong bg-canvas px-3 py-2 font-mono text-xs text-ink outline-none focus:border-vermilion"
             />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-            >
+            <StudioButton type="submit" size="sm" disabled={submitting}>
               {submitting ? "Đang bóc bài..." : "Chạy thử"}
-            </button>
+            </StudioButton>
           </div>
         )}
 
         {mode === "manual" && (
-          <div className="space-y-2">
+          <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               <input
                 type="text"
                 value={manualTitle}
                 onChange={(e) => setManualTitle(e.target.value)}
                 placeholder="Tiêu đề câu chuyện..."
-                className="min-w-[240px] flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                className="min-w-[240px] flex-1 rounded-md border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-vermilion"
               />
               <input
                 type="text"
                 value={manualSource}
                 onChange={(e) => setManualSource(e.target.value)}
                 placeholder="Nguồn (VD: Facebook Confession, Threads...)"
-                className="w-56 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                className="w-56 rounded-md border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-vermilion"
               />
             </div>
             <textarea
@@ -199,20 +182,22 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
               value={manualText}
               onChange={(e) => setManualText(e.target.value)}
               placeholder="Dán hoặc gõ nội dung câu chuyện ngắn tại đây (tối thiểu 20 ký tự)..."
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-xs leading-relaxed text-ink outline-none focus:border-vermilion"
             />
             <div className="flex justify-end">
-              <button
+              <StudioButton
                 type="submit"
-                disabled={submitting || !manualTitle.trim() || !manualText.trim()}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                size="sm"
+                disabled={
+                  submitting || !manualTitle.trim() || !manualText.trim()
+                }
               >
                 {submitting ? "Đang lưu..." : "Lưu & Chấm điểm AI"}
-              </button>
+              </StudioButton>
             </div>
           </div>
         )}
       </form>
-    </div>
+    </section>
   );
 }

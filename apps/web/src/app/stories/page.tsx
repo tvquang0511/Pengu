@@ -5,6 +5,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
+import {
+  EditorialHeader,
+  EyebrowLabel,
+  StatusPill,
+  StudioButton,
+} from "@/shared/ui/primitives";
 import type { StoryResponseDto } from "@/types/api";
 
 export default function StoriesPage() {
@@ -14,7 +20,9 @@ export default function StoriesPage() {
   const [stories, setStories] = useState<StoryResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "DRAFT" | "READY">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "READY" | "DRAFT">(
+    "ALL",
+  );
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -65,7 +73,7 @@ export default function StoriesPage() {
         sourceUrl: newSourceUrl.trim() || undefined,
         language: "vi",
       });
-      toast.success("Đã tạo truyện mới!");
+      toast.success("Đã tạo truyện mới.");
       setShowCreateModal(false);
       setNewTitle("");
       setNewText("");
@@ -79,199 +87,187 @@ export default function StoriesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            2. Kho truyện &amp; Chuyển thể kịch bản
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500">
-            Chọn truyện đã duyệt từ Collector (hoặc nhập tay) để chuyển thể nhân vật và khởi tạo Comic mới.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href="/collector"
-            className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            ← Quay lại Săn truyện
-          </Link>
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
-          >
+    <div>
+      <EditorialHeader
+        eyebrow="PHÒNG BIÊN TẬP"
+        eyebrowIndex="03"
+        title="Kho truyện"
+        serifSubtitle="Mỗi tập truyện bắt đầu từ một nhịp cảm xúc."
+        actions={
+          <StudioButton onClick={() => setShowCreateModal(true)}>
             + Nhập truyện mới
-          </button>
-        </div>
-      </div>
+          </StudioButton>
+        }
+      />
 
-      {/* Filters */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+      {/* Underline Filter Bar matching prototype */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-hairline">
+        <div className="flex flex-wrap gap-6">
+          {(["ALL", "READY", "DRAFT"] as const).map((st) => {
+            const active = statusFilter === st;
+            const count =
+              st === "ALL"
+                ? stories.length
+                : stories.filter((s) => s.status === st).length;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 text-sm transition ${
+                  active
+                    ? "border-vermilion text-ink"
+                    : "border-transparent text-ink-secondary hover:text-ink"
+                }`}
+              >
+                <span>{st === "ALL" ? "Tất cả" : st}</span>
+                <span className="font-mono text-xs">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+
         <input
-          type="text"
+          type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm theo tiêu đề hoặc nội dung truyện..."
-          className="w-full max-w-md rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+          placeholder="Tìm trong kho truyện…"
+          className="mb-2 min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion sm:w-72"
         />
-        <div className="flex items-center gap-1.5">
-          {(["ALL", "DRAFT", "READY"] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                statusFilter === st
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                  : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              }`}
-            >
-              {st === "ALL" ? `Tất cả (${stories.length})` : st === "READY" ? "Đã duyệt (READY)" : "Bản nháp (DRAFT)"}
-            </button>
+      </div>
+
+      {/* Story Grid */}
+      {loading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="sc-panel h-52 animate-pulse" />
           ))}
         </div>
-      </div>
+      ) : filteredStories.length === 0 ? (
+        <div className="sc-panel p-12 text-center text-sm text-ink-secondary">
+          Không tìm thấy truyện phù hợp.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredStories.map((story, idx) => {
+            const adaptStatus =
+              story.metadata?.adaptation?.adaptationStatus ?? "IDLE";
+            const charCount = story.characters?.length ?? 0;
 
-      {/* Story List */}
-      <div className="mt-5">
-        {loading ? (
-          <div className="rounded-xl border border-zinc-200 bg-white p-10 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
-            Đang tải kho truyện...
-          </div>
-        ) : filteredStories.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-12 text-center dark:border-zinc-700 dark:bg-zinc-900">
-            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Chưa có truyện nào phù hợp.
-            </p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Bạn có thể bấm &quot;+ Nhập truyện mới&quot; hoặc duyệt ứng viên bên tab Săn truyện.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {filteredStories.map((story) => {
-              const adaptStatus = story.metadata?.adaptation?.adaptationStatus ?? "IDLE";
-              const charCount = story.characters?.length ?? 0;
-              return (
-                <Link
-                  key={story.id}
-                  href={`/stories/${story.id}`}
-                  className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-indigo-400 hover:shadow dark:border-zinc-800 dark:bg-zinc-900"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="line-clamp-2 text-sm font-semibold text-zinc-900 group-hover:text-indigo-600 dark:text-zinc-100">
-                        {story.title}
-                      </h2>
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          story.status === "READY"
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                            : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                        }`}
-                      >
-                        {story.status}
-                      </span>
-                    </div>
-
-                    <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                      {story.summary || story.originalText || "Chưa có tóm tắt"}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-[11px] text-zinc-500 dark:border-zinc-800">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] dark:bg-zinc-800">
-                        Kịch bản: {adaptStatus}
-                      </span>
-                      {charCount > 0 && <span>• {charCount} nhân vật</span>}
-                    </div>
-                    <span className="font-medium text-indigo-600 group-hover:underline">
-                      Mở chuyển thể →
+            return (
+              <article
+                key={story.id}
+                className="sc-panel flex min-w-0 flex-col justify-between"
+              >
+                <div className="p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-ink-secondary">
+                      SCRIPT {String(idx + 1).padStart(2, "0")}
                     </span>
+                    <StatusPill
+                      tone={story.status === "READY" ? "ok" : "neutral"}
+                    >
+                      {story.status}
+                    </StatusPill>
                   </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
+
+                  <h2 className="my-3 line-clamp-2 text-[20px] leading-snug font-bold tracking-[-0.03em] text-ink">
+                    {story.title}
+                  </h2>
+
+                  <p className="line-clamp-3 text-sm leading-6 text-ink-secondary">
+                    {story.summary || story.originalText || "Chưa có tóm tắt"}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-hairline px-4">
+                  <span className="font-mono text-xs text-ink-secondary">
+                    ADAPT: {adaptStatus} · {charCount} CAST
+                  </span>
+                  <Link
+                    href={`/stories/${story.id}`}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-ink transition hover:text-vermilion"
+                  >
+                    Mở →
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       {/* Create Story Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold">Nhập truyện mới</h2>
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="text-xs text-zinc-500 hover:text-zinc-900"
-              >
-                Đóng ✕
-              </button>
-            </div>
-            <form onSubmit={handleCreateStory} className="mt-4 space-y-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="sc-panel max-h-[90dvh] w-full max-w-xl overflow-auto p-6">
+            <div className="flex items-start justify-between gap-4 border-b border-hairline pb-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Tiêu đề truyện *
-                </label>
+                <EyebrowLabel index="NEW">NHẬP TRUYỆN THỦ CÔNG</EyebrowLabel>
+                <h2 className="sc-display mt-2 text-2xl">
+                  Nhập truyện mới<span className="text-vermilion">.</span>
+                </h2>
+              </div>
+              <StudioButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowCreateModal(false)}
+              >
+                Đóng
+              </StudioButton>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleCreateStory(e)}
+              className="mt-5 grid gap-4"
+            >
+              <label className="grid gap-1.5 text-sm text-ink-secondary">
+                <span>Tiêu đề *</span>
                 <input
                   type="text"
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="VD: Tôi và cô ấy chia tay sau 5 năm bên nhau..."
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Nội dung gốc *
-                </label>
+              </label>
+              <label className="grid gap-1.5 text-sm text-ink-secondary">
+                <span>Nội dung truyện *</span>
                 <textarea
                   required
-                  rows={6}
+                  rows={7}
                   value={newText}
                   onChange={(e) => setNewText(e.target.value)}
                   placeholder="Dán nội dung câu chuyện ngắn vào đây..."
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="w-full border border-hairline bg-canvas p-3 text-sm leading-relaxed text-ink outline-none focus:border-vermilion"
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Link nguồn (tuỳ chọn)
-                </label>
+              </label>
+              <label className="grid gap-1.5 text-sm text-ink-secondary">
+                <span>Link nguồn (tuỳ chọn)</span>
                 <input
                   type="url"
                   value={newSourceUrl}
                   onChange={(e) => setNewSourceUrl(e.target.value)}
                   placeholder="https://..."
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="min-h-11 w-full border border-hairline bg-canvas px-3 font-mono text-sm text-ink outline-none focus:border-vermilion"
                 />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
+              </label>
+              <div className="flex gap-2 pt-2">
+                <StudioButton
+                  variant="secondary"
                   onClick={() => setShowCreateModal(false)}
-                  className="rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700"
                 >
                   Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                >
+                </StudioButton>
+                <StudioButton type="submit" disabled={creating}>
                   {creating ? "Đang lưu..." : "Lưu & Chuyển thể →"}
-                </button>
+                </StudioButton>
               </div>
             </form>
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

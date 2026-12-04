@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { StatusPill, StudioButton } from "@/shared/ui/primitives";
 import type { StoryResponseDto } from "@/types/api";
 import { CandidateDetailPane } from "./CandidateDetailPane";
 
@@ -35,7 +36,6 @@ export function CollectorInbox({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Basic + Advanced filters
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState("ALL");
   const [decisionFilter, setDecisionFilter] = useState("ALL");
@@ -104,8 +104,10 @@ export function CollectorInbox({
       if (decisionFilter !== "ALL" && decision !== decisionFilter) return false;
       if (minScore > 0 && overall < minScore) return false;
       if (minChars > 0 && charLen < minChars) return false;
-      if (extractorFilter !== "ALL" && extractor !== extractorFilter) return false;
-      if (scoringFilter !== "ALL" && scoringStatus !== scoringFilter) return false;
+      if (extractorFilter !== "ALL" && extractor !== extractorFilter)
+        return false;
+      if (scoringFilter !== "ALL" && scoringStatus !== scoringFilter)
+        return false;
       if (bookmarkedOnly && !disc?.isBookmarked) return false;
 
       if (tagFilter !== "ALL") {
@@ -118,13 +120,16 @@ export function CollectorInbox({
       if (dateFilter !== "ALL") {
         const createdMs = new Date(item.createdAt).getTime();
         const maxAgeMs =
-          dateFilter === "today" ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
+          dateFilter === "today"
+            ? 24 * 60 * 60 * 1000
+            : 7 * 24 * 60 * 60 * 1000;
         if (now - createdMs > maxAgeMs) return false;
       }
 
       if (search.trim()) {
         const q = search.trim().toLowerCase();
-        const hay = `${item.title} ${item.originalText ?? ""} ${sourceName} ${disc?.editorNote ?? ""}`.toLowerCase();
+        const hay =
+          `${item.title} ${item.originalText ?? ""} ${sourceName} ${disc?.editorNote ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -135,7 +140,9 @@ export function CollectorInbox({
       const discB = (b.metadata as Record<string, any> | undefined)?.discovery;
 
       if (sortBy === "newest") {
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return (
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
       }
       if (sortBy === "emotionScore") {
         return (
@@ -188,7 +195,7 @@ export function CollectorInbox({
       setBusyId(storyId);
       try {
         await apiClient.scoreCandidate(storyId);
-        toast.info("Đã đẩy bài vào hàng đợi AI chấm điểm");
+        toast.info("Đã đẩy bài vào hàng đợi AI chấm điểm.");
         await onActionDone();
       } catch (err) {
         toast.fromError(err, "Không thể đẩy chấm điểm AI");
@@ -210,11 +217,11 @@ export function CollectorInbox({
         await apiClient.decideCandidate(storyId, { decision, autoAdapt });
         if (decision === "APPROVED") {
           toast.success(
-            "Đã duyệt câu chuyện",
-            "Đã tự động đẩy sang Công đoạn 2 (Xưởng Comic)",
+            "Đã duyệt câu chuyện.",
+            "Đã tự động đẩy sang Kho truyện để chuyển thể.",
           );
         } else {
-          toast.info("Đã bỏ qua bài viết");
+          toast.info("Đã bỏ qua bài viết.");
         }
         await onActionDone();
       } catch (err) {
@@ -228,7 +235,9 @@ export function CollectorInbox({
 
   const handleDelete = useCallback(
     async (storyId: string) => {
-      if (!window.confirm("Xóa vĩnh viễn câu chuyện này khỏi cơ sở dữ liệu?")) {
+      if (
+        !window.confirm("Xóa vĩnh viễn câu chuyện này khỏi cơ sở dữ liệu?")
+      ) {
         return;
       }
       setBusyId(storyId);
@@ -239,7 +248,7 @@ export function CollectorInbox({
           next.delete(storyId);
           return next;
         });
-        toast.success("Đã xóa vĩnh viễn câu chuyện");
+        toast.success("Đã xóa vĩnh viễn câu chuyện.");
         await onActionDone();
       } catch (err) {
         toast.fromError(err, "Không thể xóa câu chuyện này");
@@ -250,7 +259,6 @@ export function CollectorInbox({
     [onActionDone, toast],
   );
 
-  // Keyboard shortcuts: Up/Down navigate, A approve, R reject, Delete delete
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -331,7 +339,9 @@ export function CollectorInbox({
           `Giữ lại ${res.skippedLinkedCount} bài vì đã có Comic liên kết`,
         );
       } else {
-        toast.success(`Đã thực hiện ${action} cho ${res.processedCount} câu chuyện`);
+        toast.success(
+          `Đã thực hiện ${action} cho ${res.processedCount} câu chuyện.`,
+        );
       }
       await onActionDone();
     } catch (err) {
@@ -342,9 +352,9 @@ export function CollectorInbox({
   };
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="sc-panel">
       {/* Main Filter & Sort Bar */}
-      <div className="space-y-3 border-b border-zinc-100 p-4 dark:border-zinc-800">
+      <div className="space-y-3 border-b border-hairline p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -352,12 +362,12 @@ export function CollectorInbox({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm tiêu đề, nội dung, ghi chú..."
-              className="w-56 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="w-56 rounded-md border border-line-strong bg-canvas px-3 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
             />
             <select
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
-              className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="rounded-md border border-line-strong bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
             >
               <option value="ALL">Tất cả nguồn ({candidates.length})</option>
               {availableSources.map((src) => (
@@ -369,56 +379,52 @@ export function CollectorInbox({
             <select
               value={decisionFilter}
               onChange={(e) => setDecisionFilter(e.target.value)}
-              className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="rounded-md border border-line-strong bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
             >
               <option value="ALL">Mọi trạng thái</option>
-              <option value="PENDING">Chờ duyệt (PENDING)</option>
-              <option value="APPROVED">Đã duyệt (APPROVED)</option>
-              <option value="REJECTED">Đã loại (REJECTED)</option>
+              <option value="PENDING">Chờ duyệt</option>
+              <option value="APPROVED">Đã duyệt</option>
+              <option value="REJECTED">Đã loại</option>
             </select>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortMode)}
-              className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="rounded-md border border-line-strong bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none focus:border-vermilion"
             >
-              <option value="newest">Sắp xếp: Mới thu thập nhất</option>
-              <option value="overallScore">Sắp xếp: Điểm tổng AI cao nhất</option>
-              <option value="emotionScore">Sắp xếp: Điểm Cảm xúc cao nhất</option>
-              <option value="visualScore">Sắp xếp: Điểm Hình ảnh cao nhất</option>
-              <option value="longest">Sắp xếp: Dài → Ngắn</option>
-              <option value="shortest">Sắp xếp: Ngắn → Dài</option>
+              <option value="newest">Mới thu thập nhất</option>
+              <option value="overallScore">Điểm tổng AI cao nhất</option>
+              <option value="emotionScore">Điểm Cảm xúc cao nhất</option>
+              <option value="visualScore">Điểm Hình ảnh cao nhất</option>
+              <option value="longest">Dài → Ngắn</option>
+              <option value="shortest">Ngắn → Dài</option>
             </select>
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <StudioButton
+              variant={showAdvanced ? "primary" : "secondary"}
+              size="sm"
               onClick={() => setShowAdvanced((v) => !v)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                showAdvanced
-                  ? "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300"
-                  : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-              }`}
             >
-              Lọc nâng cao {showAdvanced ? "▲" : "▼"}
-            </button>
-            <button
-              type="button"
+              Lọc nâng cao {showAdvanced ? "−" : "+"}
+            </StudioButton>
+            <StudioButton
+              variant="ghost"
+              size="sm"
               onClick={() => void onRefresh()}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
             >
               Làm mới ({filtered.length})
-            </button>
+            </StudioButton>
           </div>
         </div>
 
         {/* Advanced Filter Drawer */}
         {showAdvanced && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
+          <div className="flex flex-wrap items-center gap-2 border border-hairline bg-canvas p-3 text-xs">
             <select
               value={minScore}
               onChange={(e) => setMinScore(Number(e.target.value))}
-              className="rounded border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded border border-line-strong bg-surface px-2 py-1 text-ink"
             >
               <option value={0}>Mọi điểm AI</option>
               <option value={60}>Điểm &gt;= 60</option>
@@ -428,7 +434,7 @@ export function CollectorInbox({
             <select
               value={minChars}
               onChange={(e) => setMinChars(Number(e.target.value))}
-              className="rounded border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded border border-line-strong bg-surface px-2 py-1 text-ink"
             >
               <option value={0}>Mọi độ dài</option>
               <option value={400}>&gt;= 400 ký tự</option>
@@ -438,7 +444,7 @@ export function CollectorInbox({
             <select
               value={extractorFilter}
               onChange={(e) => setExtractorFilter(e.target.value)}
-              className="rounded border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded border border-line-strong bg-surface px-2 py-1 text-ink"
             >
               <option value="ALL">Mọi bộ bóc bài</option>
               <option value="readability">Readability</option>
@@ -449,7 +455,7 @@ export function CollectorInbox({
             <select
               value={scoringFilter}
               onChange={(e) => setScoringFilter(e.target.value)}
-              className="rounded border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded border border-line-strong bg-surface px-2 py-1 text-ink"
             >
               <option value="ALL">Mọi trạng thái AI</option>
               <option value="COMPLETED">Đã chấm xong</option>
@@ -462,7 +468,7 @@ export function CollectorInbox({
               onChange={(e) =>
                 setDateFilter(e.target.value as "ALL" | "today" | "7d")
               }
-              className="rounded border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded border border-line-strong bg-surface px-2 py-1 text-ink"
             >
               <option value="ALL">Mọi thời gian</option>
               <option value="today">24 giờ qua</option>
@@ -472,7 +478,7 @@ export function CollectorInbox({
               <select
                 value={tagFilter}
                 onChange={(e) => setTagFilter(e.target.value)}
-                className="rounded border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+                className="rounded border border-line-strong bg-surface px-2 py-1 text-ink"
               >
                 <option value="ALL">Mọi tag</option>
                 {availableTags.map((t) => (
@@ -482,18 +488,19 @@ export function CollectorInbox({
                 ))}
               </select>
             )}
-            <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-line-strong bg-surface px-2.5 py-1 text-ink-secondary">
               <input
                 type="checkbox"
                 checked={bookmarkedOnly}
                 onChange={(e) => setBookmarkedOnly(e.target.checked)}
+                className="accent-[var(--accent-vermilion)]"
               />
-              <span>Chỉ bài gắn sao ★</span>
+              <span>Chỉ bài gắn sao</span>
             </label>
             <button
               type="button"
               onClick={resetFilters}
-              className="ml-auto text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+              className="ml-auto font-mono text-[11px] uppercase tracking-[0.1em] text-vermilion hover:underline"
             >
               Reset bộ lọc
             </button>
@@ -503,76 +510,76 @@ export function CollectorInbox({
         {/* Bulk Actions + Keyboard Shortcut Hint */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-zinc-600 dark:text-zinc-300">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-ink-secondary">
               <input
                 type="checkbox"
                 checked={
                   filtered.length > 0 && checkedIds.size === filtered.length
                 }
                 onChange={toggleSelectAllFiltered}
+                className="accent-[var(--accent-vermilion)]"
               />
-              <span>
+              <span className="font-mono text-[11px]">
                 Chọn tất cả ({checkedIds.size}/{filtered.length})
               </span>
             </label>
             {checkedIds.size > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
+                <StudioButton
+                  size="sm"
                   disabled={bulkBusy}
                   onClick={() => void handleBulkAction("APPROVE")}
-                  className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
                   Duyệt ({checkedIds.size})
-                </button>
-                <button
-                  type="button"
+                </StudioButton>
+                <StudioButton
+                  variant="secondary"
+                  size="sm"
                   disabled={bulkBusy}
                   onClick={() => void handleBulkAction("REJECT")}
-                  className="rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800 disabled:opacity-50"
                 >
                   Bỏ qua ({checkedIds.size})
-                </button>
-                <button
-                  type="button"
+                </StudioButton>
+                <StudioButton
+                  variant="ghost"
+                  size="sm"
                   disabled={bulkBusy}
                   onClick={() => void handleBulkAction("RESCORE")}
-                  className="rounded border border-zinc-300 px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
                 >
                   Chấm lại ({checkedIds.size})
-                </button>
-                <button
-                  type="button"
+                </StudioButton>
+                <StudioButton
+                  variant="danger"
+                  size="sm"
                   disabled={bulkBusy}
                   onClick={() => void handleBulkAction("DELETE")}
-                  className="rounded bg-red-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-red-700 disabled:opacity-50"
                 >
-                  Xóa hẳn ({checkedIds.size})
-                </button>
+                  Xóa ({checkedIds.size})
+                </StudioButton>
               </div>
             )}
           </div>
-          <span className="hidden text-[11px] text-zinc-400 sm:inline">
-            Phím tắt: ↑/↓ chuyển bài • A duyệt • R bỏ qua • Del xóa hẳn
+          <span className="hidden font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted sm:inline">
+            ↑/↓ chuyển bài · A duyệt · R bỏ qua · Del xóa
           </span>
         </div>
       </div>
 
       {/* 2-Column Master-Detail */}
       {loading ? (
-        <div className="p-8 text-center text-xs text-zinc-500">
+        <div className="p-10 text-center font-mono text-xs uppercase tracking-[0.12em] text-ink-muted">
           Đang tải dữ liệu thu thập...
         </div>
       ) : filtered.length === 0 ? (
-        <div className="p-10 text-center text-xs text-zinc-500">
+        <div className="p-12 text-center text-xs text-ink-secondary">
           Chưa có bài viết nào khớp bộ lọc. Hãy bấm{" "}
-          <strong>Reset bộ lọc</strong> hoặc{" "}
-          <strong>Quét tất cả nguồn đang bật</strong> ở trên.
+          <strong className="text-ink">Reset bộ lọc</strong> hoặc{" "}
+          <strong className="text-ink">Quét tất cả nguồn đang bật</strong>.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left Column */}
-          <div className="max-h-[700px] divide-y divide-zinc-100 overflow-y-auto border-b border-zinc-100 lg:col-span-5 lg:border-r lg:border-b-0 dark:divide-zinc-800 dark:border-zinc-800">
+          <div className="max-h-[700px] divide-y divide-hairline overflow-y-auto border-b border-hairline lg:col-span-5 lg:border-r lg:border-b-0">
             {visibleItems.map((story) => {
               const disc = (story.metadata as Record<string, any> | undefined)
                 ?.discovery;
@@ -588,10 +595,10 @@ export function CollectorInbox({
                 <div
                   key={story.id}
                   onClick={() => setSelectedId(story.id)}
-                  className={`flex cursor-pointer gap-2.5 p-3.5 transition ${
+                  className={`flex cursor-pointer gap-2.5 border-l-2 p-3.5 transition ${
                     isSelected
-                      ? "bg-indigo-50/70 dark:bg-indigo-950/40"
-                      : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                      ? "border-l-vermilion bg-elevated"
+                      : "border-l-transparent hover:bg-canvas/70"
                   }`}
                 >
                   <input
@@ -599,61 +606,65 @@ export function CollectorInbox({
                     checked={checkedIds.has(story.id)}
                     onClick={(e) => e.stopPropagation()}
                     onChange={() => toggleCheck(story.id)}
-                    className="mt-1 shrink-0"
+                    className="mt-1 shrink-0 accent-[var(--accent-vermilion)]"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <h4 className="line-clamp-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      <h4 className="line-clamp-2 text-xs font-semibold leading-snug text-ink">
                         {disc?.isBookmarked && (
-                          <span className="mr-1 text-amber-500">★</span>
+                          <span className="mr-1 text-[var(--status-warn)]">
+                            ★
+                          </span>
                         )}
                         {isNew && (
-                          <span className="mr-1.5 rounded bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                          <span className="mr-1.5 font-mono text-[9px] uppercase text-vermilion">
                             NEW
                           </span>
                         )}
                         {story.title}
                       </h4>
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`shrink-0 font-mono text-[11px] font-medium ${
                           typeof score === "number"
                             ? score >= 75
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-                              : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-                            : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                              ? "text-[var(--status-ok)]"
+                              : "text-[var(--status-warn)]"
+                            : "text-ink-muted"
                         }`}
                       >
                         {typeof score === "number"
                           ? `${score}đ`
-                          : disc?.scoringStatus ?? "IDLE"}
+                          : (disc?.scoringStatus ?? "IDLE")}
                       </span>
                     </div>
 
-                    <p className="mt-1 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-ink-secondary">
                       {story.originalText}
                     </p>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
-                      <span className="font-medium text-indigo-700 dark:text-indigo-300">
+                    <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[10px] text-ink-muted">
+                      <span className="text-ink-secondary">
                         {disc?.sourceName ?? story.sourceTitle ?? "Nguồn"}
                       </span>
-                      <span>•</span>
-                      <span>{charLen.toLocaleString("vi-VN")} ký tự</span>
+                      <span>·</span>
+                      <span>{charLen.toLocaleString("vi-VN")} kt</span>
                       {disc?.extractor && (
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] dark:bg-zinc-800">
+                        <span className="border border-hairline px-1 py-0.5">
                           {disc.extractor}
                         </span>
                       )}
-                      <span
-                        className={`ml-auto rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                          decision === "APPROVED"
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
-                            : decision === "REJECTED"
-                              ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
-                              : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                        }`}
-                      >
-                        {decision}
+                      <span className="ml-auto">
+                        <StatusPill
+                          tone={
+                            decision === "APPROVED"
+                              ? "ok"
+                              : decision === "REJECTED"
+                                ? "danger"
+                                : "neutral"
+                          }
+                        >
+                          {decision}
+                        </StatusPill>
                       </span>
                     </div>
                   </div>
@@ -663,13 +674,13 @@ export function CollectorInbox({
 
             {visibleCount < filtered.length && (
               <div className="p-3 text-center">
-                <button
-                  type="button"
+                <StudioButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-                  className="rounded-lg border border-zinc-300 px-4 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                 >
                   Tải thêm ({filtered.length - visibleCount} bài còn lại)
-                </button>
+                </StudioButton>
               </div>
             )}
           </div>
@@ -689,6 +700,6 @@ export function CollectorInbox({
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

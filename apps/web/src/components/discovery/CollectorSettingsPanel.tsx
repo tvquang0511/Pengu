@@ -3,10 +3,15 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 
-export function CollectorSettingsPanel() {
+export function CollectorSettingsPanel({
+  defaultOpen = true,
+}: {
+  defaultOpen?: boolean;
+}) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [minLength, setMinLength] = useState(120);
   const [blacklistText, setBlacklistText] = useState("");
   const [includeText, setIncludeText] = useState("");
@@ -45,10 +50,9 @@ export function CollectorSettingsPanel() {
         includeKeywords,
       });
       toast.success(
-        "Đã lưu cài đặt bộ lọc",
-        `Tối thiểu ${minLength} ký tự • ${blacklistKeywords.length} từ cấm • ${includeKeywords.length} từ ưu tiên`,
+        "Đã lưu cài đặt bộ lọc.",
+        `Tối thiểu ${minLength} ký tự · ${blacklistKeywords.length} từ cấm · ${includeKeywords.length} từ ưu tiên`,
       );
-      setOpen(false);
     } catch (err) {
       toast.fromError(err, "Lưu cài đặt thất bại");
     } finally {
@@ -57,30 +61,34 @@ export function CollectorSettingsPanel() {
   };
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex items-center justify-between gap-2">
+    <section className="sc-panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold">
-            Cài đặt Bộ lọc Rác &amp; Từ khóa (Pre-Filter)
-          </h3>
-          <p className="text-xs text-zinc-500">
-            Tự động loại bài quá ngắn, từ khóa rác hoặc chỉ giữ bài chứa từ khóa đúng ngách trước khi tốn lượt AI chấm điểm.
+          <EyebrowLabel index="PRE-FILTER">
+            BỘ LỌC RÁC &amp; TỪ KHÓA
+          </EyebrowLabel>
+          <p className="mt-1.5 text-xs text-ink-secondary">
+            Loại bài quá ngắn, từ khóa rác hoặc chỉ giữ bài chứa từ khóa đúng
+            ngách trước khi tốn lượt AI chấm điểm.
           </p>
         </div>
-        <button
-          type="button"
+        <StudioButton
+          variant="ghost"
+          size="sm"
           onClick={() => setOpen((v) => !v)}
-          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
         >
-          {open ? "Thu gọn" : "Mở cài đặt bộ lọc"}
-        </button>
+          {open ? "Thu gọn" : "Mở cài đặt"}
+        </StudioButton>
       </div>
 
       {open && (
-        <form onSubmit={handleSave} className="mt-4 space-y-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <form
+          onSubmit={(e) => void handleSave(e)}
+          className="mt-4 space-y-4 border-t border-hairline pt-4"
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="sc-eyebrow block">
                 Độ dài tối thiểu (ký tự)
               </label>
               <input
@@ -89,12 +97,12 @@ export function CollectorSettingsPanel() {
                 max={5000}
                 value={minLength}
                 onChange={(e) => setMinLength(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                className="mt-1.5 w-full rounded-md border border-line-strong bg-canvas px-3 py-2 font-mono text-xs text-ink outline-none focus:border-vermilion"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="sc-eyebrow block">
                 Từ khóa cấm (cách nhau bằng dấu phẩy)
               </label>
               <textarea
@@ -102,35 +110,31 @@ export function CollectorSettingsPanel() {
                 value={blacklistText}
                 onChange={(e) => setBlacklistText(e.target.value)}
                 placeholder="tuyển dụng, khuyến mãi, quảng cáo..."
-                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                className="mt-1.5 w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-vermilion"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Từ khóa ưu tiên (để trống = lấy mọi bài)
+              <label className="sc-eyebrow block">
+                Từ khóa ưu tiên (trống = lấy mọi bài)
               </label>
               <textarea
                 rows={2}
                 value={includeText}
                 onChange={(e) => setIncludeText(e.target.value)}
-                placeholder="VD: tình yêu, người yêu, chia tay, vợ chồng, nghèo..."
-                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                placeholder="VD: tình yêu, chia tay, vợ chồng, gia đình..."
+                className="mt-1.5 w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-vermilion"
               />
             </div>
           </div>
 
           <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-            >
+            <StudioButton type="submit" size="sm" disabled={saving}>
               {saving ? "Đang lưu..." : "Lưu cài đặt bộ lọc"}
-            </button>
+            </StudioButton>
           </div>
         </form>
       )}
-    </div>
+    </section>
   );
 }
