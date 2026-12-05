@@ -4,7 +4,10 @@ import sharp, { type OverlayOptions } from "sharp";
 import { StorageService } from "../../core/storage/storage.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { postProcessArtworkForStyle } from "./image-postprocess.util.js";
-import { buildPanelOverlaySvg } from "./sketchy-svg.builder.js";
+import {
+  buildPanelOverlaySvg,
+  resolveEffectiveNarration,
+} from "./sketchy-svg.builder.js";
 import {
   hexToRgba,
   resolveStyleFromArtStyle,
@@ -40,9 +43,17 @@ export class ComicRendererService {
     const selectedAsset =
       panel.assets.find((a) => a.isSelected) ?? panel.assets[0];
 
+    const dialogue = Array.isArray(panel.dialogue)
+      ? (panel.dialogue as DialogueBubble[])
+      : [];
+    const effectiveNarration = resolveEffectiveNarration(
+      panel.narration,
+      dialogue,
+    );
+
     const reserveTopPx =
       isSingleSlide &&
-      panel.narration?.trim() &&
+      effectiveNarration.length > 0 &&
       style.narrationPosition === "top-center" &&
       style.artworkFit === "contain"
         ? Math.round(slotHeight * style.topReserveRatio)
@@ -107,16 +118,12 @@ export class ComicRendererService {
         .toBuffer();
     }
 
-    const dialogue = Array.isArray(panel.dialogue)
-      ? (panel.dialogue as DialogueBubble[])
-      : [];
-
     const overlaySvg = buildPanelOverlaySvg({
       slotWidth,
       slotHeight,
       panelNumber: panel.panelNumber,
-      narration: panel.narration,
-      dialogue,
+      narration: effectiveNarration,
+      dialogue: [],
       style,
       isSingleSlide,
     });

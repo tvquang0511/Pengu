@@ -41,13 +41,13 @@ export function ArtStyleFormModal({
     artStyle?.negativePrompt ?? "",
   );
   const [borderStyle, setBorderStyle] = useState(
-    String(artStyle?.visualRules?.borderStyle ?? "clean_thin"),
+    String(artStyle?.visualRules?.borderStyle ?? "sketchy-ink"),
   );
   const [boxStyle, setBoxStyle] = useState(
-    String(artStyle?.visualRules?.boxStyle ?? "minimal_card"),
+    String(artStyle?.visualRules?.boxStyle ?? "sketchy-rect"),
   );
   const [narrationPosition, setNarrationPosition] = useState(
-    String(artStyle?.visualRules?.narrationPosition ?? "bottom"),
+    String(artStyle?.visualRules?.narrationPosition ?? "top-center"),
   );
   const [fontSize, setFontSize] = useState(
     Number(artStyle?.visualRules?.fontSize ?? 32),
@@ -197,8 +197,8 @@ export function ArtStyleFormModal({
                 value={borderStyle}
                 onChange={(e) => setBorderStyle(e.target.value)}
               >
-                <option value="clean_thin">clean_thin</option>
-                <option value="thick_comic">thick_comic</option>
+                <option value="sketchy-ink">sketchy-ink</option>
+                <option value="clean-solid">clean-solid</option>
                 <option value="none">none</option>
               </select>
             </label>
@@ -209,9 +209,10 @@ export function ArtStyleFormModal({
                 value={boxStyle}
                 onChange={(e) => setBoxStyle(e.target.value)}
               >
-                <option value="minimal_card">minimal_card</option>
-                <option value="solid_dark">solid_dark</option>
-                <option value="caption_strip">caption_strip</option>
+                <option value="sketchy-rect">sketchy-rect</option>
+                <option value="clean-double">clean-double</option>
+                <option value="rounded-card">rounded-card</option>
+                <option value="subtitle-bar">subtitle-bar</option>
               </select>
             </label>
 
@@ -221,8 +222,9 @@ export function ArtStyleFormModal({
                 value={narrationPosition}
                 onChange={(e) => setNarrationPosition(e.target.value)}
               >
-                <option value="bottom">bottom</option>
-                <option value="top">top</option>
+                <option value="top-center">top-center</option>
+                <option value="top-left">top-left</option>
+                <option value="bottom-center">bottom-center</option>
               </select>
             </label>
 

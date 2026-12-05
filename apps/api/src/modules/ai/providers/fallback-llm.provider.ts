@@ -132,10 +132,22 @@ export class FallbackLlmProvider implements LlmProvider {
 
     const panels = Array.from({ length: input.targetPanelCount }, (_, idx) => {
       const panelNumber = idx + 1;
-      const sentence =
-        sentences[idx % Math.max(sentences.length, 1)] ?? input.title;
+      const sentenceIdx =
+        sentences.length > 0
+          ? Math.min(
+              sentences.length - 1,
+              Math.floor((idx * sentences.length) / input.targetPanelCount),
+            )
+          : 0;
+      const sentence = sentences[sentenceIdx] ?? input.title;
       const isFirst = panelNumber === 1;
       const isLast = panelNumber === input.targetPanelCount;
+
+      const narrationText = isFirst
+        ? (input.openingHook ?? sentence)
+        : isLast
+          ? (input.ending ?? sentence)
+          : sentence;
 
       return {
         panelNumber,
@@ -149,26 +161,15 @@ export class FallbackLlmProvider implements LlmProvider {
           : isLast
             ? `${primaryChar} thực hiện hành động chốt lại câu chuyện`
             : `${primaryChar} phản ứng trước tình huống`,
-        expressionDescription: isLast ? "bất ngờ hoặc mỉm cười nhẹ" : "tập trung, biểu cảm đời thường",
+        expressionDescription: isLast
+          ? "bất ngờ hoặc mỉm cười nhẹ"
+          : "tập trung, biểu cảm đời thường",
         cameraAngle: angles[idx % angles.length],
         background: isFirst
           ? "Bối cảnh đời thường đơn giản, ít chi tiết"
           : "Nền tối giản tập trung vào biểu cảm nhân vật",
-        narration: isFirst
-          ? (input.openingHook ?? sentence).slice(0, 180)
-          : isLast
-            ? (input.ending ?? sentence).slice(0, 180)
-            : null,
-        dialogue:
-          panelNumber % 2 === 0 || isLast
-            ? [
-                {
-                  speaker: primaryChar,
-                  text: sentence.slice(0, 110),
-                  position: "top-right" as const,
-                },
-              ]
-            : [],
+        narration: narrationText.trim().slice(0, 140),
+        dialogue: [],
         characters: input.characters.slice(0, 2).map((c) => ({
           characterId: c.id,
           characterName: c.name,

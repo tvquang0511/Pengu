@@ -81,6 +81,26 @@ export function buildSketchyRectSvg(params: {
   return lines.join("");
 }
 
+/**
+ * Resolve the single rectangular narration caption for a panel:
+ * 1) Prefer panel.narration when present.
+ * 2) Fallback to merging dialogue lines into narration (for legacy comics that only had dialogue)
+ *    so NO panel ever renders blank without text.
+ */
+export function resolveEffectiveNarration(
+  narration?: string | null,
+  dialogue?: DialogueBubble[],
+): string {
+  const cleanNarration = narration?.trim() ?? "";
+  if (cleanNarration.length > 0) return cleanNarration;
+
+  const spoken = (dialogue ?? [])
+    .map((d) => d?.text?.trim() ?? "")
+    .filter(Boolean);
+
+  return spoken.join(" — ");
+}
+
 export function buildPanelOverlaySvg(params: {
   slotWidth: number;
   slotHeight: number;
@@ -122,8 +142,9 @@ export function buildPanelOverlaySvg(params: {
     );
   }
 
-  // 2. Narration Box
-  if (narration && narration.trim().length > 0) {
+  // 2. Single Rectangular Narration Box (100% consistent top box; no round speech bubbles)
+  const effectiveNarration = resolveEffectiveNarration(narration, dialogue);
+  if (effectiveNarration.length > 0) {
     const fontSize = isSingleSlide
       ? style.fontSize
       : Math.max(18, Math.round(style.fontSize * 0.65));
@@ -138,7 +159,7 @@ export function buildPanelOverlaySvg(params: {
       18,
       Math.floor((maxBoxW - 64) / charWidthApprox),
     );
-    const lines = wrapVietnameseText(narration, maxChars).slice(0, 5);
+    const lines = wrapVietnameseText(effectiveNarration, maxChars).slice(0, 5);
     const longestLine = Math.max(...lines.map((l) => l.length));
 
     const boxWidth =
@@ -200,70 +221,6 @@ export function buildPanelOverlaySvg(params: {
       );
     });
   }
-
-  // 3. Speech Bubbles
-  const bubbles = dialogue.filter((d) => d.text?.trim()).slice(0, 3);
-  const bubbleFontSize = isSingleSlide ? 24 : 18;
-  const bubbleLineH = Math.round(bubbleFontSize * 1.32);
-
-  bubbles.forEach((bubble, idx) => {
-    const pos =
-      bubble.position ??
-      (idx === 0 ? "top-right" : idx === 1 ? "bottom-left" : "bottom-right");
-    const maxChars = Math.max(
-      14,
-      Math.floor((slotWidth * 0.44) / (bubbleFontSize * 0.56)),
-    );
-    const lines = wrapVietnameseText(bubble.text, maxChars).slice(0, 4);
-    const bubbleW = Math.min(
-      Math.round(slotWidth * 0.54),
-      Math.max(
-        180,
-        Math.round(
-          Math.max(...lines.map((l) => l.length)) * (bubbleFontSize * 0.58) +
-            52,
-        ),
-      ),
-    );
-    const bubbleH = 30 + lines.length * bubbleLineH;
-
-    const isLeft = pos.includes("left");
-    const isBottom = pos.includes("bottom");
-    const bx = isLeft ? 32 : slotWidth - bubbleW - 32;
-    const baseTopOffset = narration ? (isSingleSlide ? 250 : 120) : 36;
-    const by = isBottom
-      ? slotHeight -
-        bubbleH -
-        36 -
-        (idx > 0 && pos === bubbles[0]?.position ? 95 : 0)
-      : baseTopOffset + idx * 18;
-
-    const rx = Math.round(bubbleW / 2);
-    const ry = Math.round(bubbleH / 2);
-    const cx = bx + rx;
-    const cy = by + ry;
-
-    const tailTipX = isLeft ? cx + 18 : cx - 18;
-    const tailTipY = isBottom ? by - 16 : by + bubbleH + 18;
-    const tailBase1X = cx - 10;
-    const tailBase2X = cx + 10;
-    const tailBaseY = isBottom ? by + 4 : by + bubbleH - 4;
-
-    parts.push(
-      `<polygon points="${tailBase1X},${tailBaseY} ${tailBase2X},${tailBaseY} ${tailTipX},${tailTipY}" fill="${style.boxFill}" stroke="${style.boxStroke}" stroke-width="2.5"/>`,
-      `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${style.boxFill}" stroke="${style.boxStroke}" stroke-width="2.6"/>`,
-    );
-
-    const startTextY =
-      cy -
-      ((lines.length - 1) * bubbleLineH) / 2 +
-      Math.round(bubbleFontSize * 0.32);
-    lines.forEach((line, lIdx) => {
-      parts.push(
-        `<text x="${cx}" y="${Math.round(startTextY + lIdx * bubbleLineH)}" text-anchor="middle" font-family="${escapeXml(style.fontFamily)}" font-size="${bubbleFontSize}" font-weight="500" fill="${style.textColor}">${escapeXml(line)}</text>`,
-      );
-    });
-  });
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${slotWidth}" height="${slotHeight}" viewBox="0 0 ${slotWidth} ${slotHeight}">${parts.join("")}</svg>`;
   return Buffer.from(svg);

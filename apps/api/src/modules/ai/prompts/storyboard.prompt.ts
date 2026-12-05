@@ -1,6 +1,6 @@
 import type { StoryboardPromptInput } from "../llm-provider.interface.js";
 
-export const STORYBOARD_PROMPT_VERSION = "v1.0.0";
+export const STORYBOARD_PROMPT_VERSION = "v1.1.0";
 
 export function buildStoryboardPrompt(input: StoryboardPromptInput): {
   systemInstruction: string;
@@ -29,14 +29,8 @@ Hãy chia câu chuyện thành ĐÚNG ${input.targetPanelCount} panels và trả
       "expressionDescription": "Biểu cảm khuôn mặt (VD: thở dài, mắt tròn xoe ngạc nhiên, mỉm cười nhẹ)",
       "cameraAngle": "WIDE_SHOT | MEDIUM_SHOT | CLOSE_UP | OVER_SHOULDER | TOP_DOWN",
       "background": "Mô tả ngắn bối cảnh nền (VD: phòng khách đơn giản, cửa phòng ngủ)",
-      "narration": "Lời dẫn ngắn gọn (tối đa 180 ký tự bằng ngôn ngữ ${language}, hoặc null nếu không cần)",
-      "dialogue": [
-        {
-          "speaker": "Tên nhân vật nói",
-          "text": "Câu thoại ngắn gọn tự nhiên (tối đa 120 ký tự bằng ngôn ngữ ${language})",
-          "position": "top-left | top-right | bottom-left | bottom-right"
-        }
-      ],
+      "narration": "BẮT BUỘC có lời dẫn kể chuyện bằng ngôn ngữ ${language} (55–95 ký tự, tối đa 110 ký tự; nếu có câu nói nhân vật thì lồng trực tiếp dạng trích dẫn trong lời dẫn này)",
+      "dialogue": [],
       "characters": [
         {
           "characterName": "Tên nhân vật (khớp danh sách nhân vật)",
@@ -48,7 +42,7 @@ Hãy chia câu chuyện thành ĐÚNG ${input.targetPanelCount} panels và trả
   ]
 }
 Quy tắc quan trọng:
-1. Lời thoại (dialogue.text) phải ngắn gọn, súc tích (<= 120 ký tự) để không bị tràn bong bóng thoại khi render.
+1. MỌI panel đều BẮT BUỘC có "narration" khác rỗng (55–95 ký tự, giàu cảm xúc, tự nhiên) để render vào hộp chữ vuông ở trên cùng slide; luôn để "dialogue": [] để không sinh bong bóng tròn che mất tranh.
 2. Không đưa chữ viết hay bong bóng thoại vào sceneDescription.
 3. Số lượng phần tử trong mảng "panels" phải đúng ${input.targetPanelCount}.`;
 
