@@ -457,8 +457,8 @@ export default function StoryDetailPage() {
             </div>
           </section>
 
-          {/* Card 2: Create Comic (vermilion left border matching prototype) */}
-          <section className="sc-panel !border-l-2 !border-l-vermilion p-5">
+          {/* Card 2: Create Comic */}
+          <section className="sc-panel p-5">
             <EyebrowLabel index="02">KHỞI TẠO COMIC</EyebrowLabel>
             <h2 className="my-2 text-[22px] font-bold tracking-[-0.045em] text-ink">
               Tạo bản phân cảnh

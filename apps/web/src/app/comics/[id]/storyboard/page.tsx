@@ -201,7 +201,7 @@ export default function ComicStoryboardPage() {
       </div>
 
       {hasGeneratedImages && (
-        <div className="mb-4 border-l-2 border-[var(--status-warn)] bg-surface px-4 py-3 text-ink-secondary">
+        <div className="mb-4 border border-hairline bg-surface px-4 py-3 text-ink-secondary">
           Phiên bản này đã có ảnh vẽ sẵn. Nếu chỉ muốn xem ảnh hoặc ghép slide,
           hãy chuyển thẳng sang bước{" "}
           <strong className="text-ink">02 Vẽ tranh</strong> hoặc{" "}

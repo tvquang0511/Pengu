@@ -87,7 +87,7 @@ export function StyleReferenceModal({
         <EyebrowLabel index="ANCHOR 01">STYLE REFERENCE</EyebrowLabel>
         <h2 className="mt-2">Ảnh mẫu phong cách — {artStyle.name}</h2>
 
-        <p className="my-4 border-l-2 border-vermilion pl-3 text-ink-secondary">
+        <p className="my-4 text-ink-secondary">
           <strong className="text-ink">IMAGE 1 (Style)</strong> giữ nét mực và
           tương phản. <strong className="text-ink">IMAGE 2 (Panel #1)</strong>{" "}
           giữ nhân vật và bố cục từ khung đầu tiên.

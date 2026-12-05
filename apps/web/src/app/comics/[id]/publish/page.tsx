@@ -77,7 +77,7 @@ export default function ComicPublishPage() {
 
   if (loadError) {
     return (
-      <div className="sc-panel border-l-2 border-l-[var(--status-danger)] p-8 text-center">
+      <div className="sc-panel p-8 text-center">
         <p className="text-ink">Không tải được gói xuất bản: {loadError}</p>
         <div className="mt-4">
           <StudioButton onClick={() => void loadPackage()}>

@@ -14,7 +14,7 @@ When editing or adding any UI in `apps/web/`:
 
 1. **Design Tokens Only (`src/app/globals.css`):** Use `bg-canvas`, `bg-surface`, `bg-elevated`, `text-ink`, `text-ink-secondary`, `text-ink-muted`, `border-hairline`, `border-line-strong`, `bg-vermilion`, `text-vermilion`, `text-vermilion-fg`, `bg-mat`, `.sc-panel`, `.sc-print-mat`, `.sc-tag`.
 2. **Strict Anti-AI-Slop Guardrails:**
-   - **ZERO** `indigo-*`, `violet-*`, `purple-*`, `sky-*`, `bg-gradient-to-*`, `rounded-2xl`, or decorative emojis anywhere in UI JSX.
+   - **ZERO** `indigo-*`, `violet-*`, `purple-*`, `sky-*`, `bg-gradient-to-*`, `rounded-2xl`, decorative emojis, or decorative **left accent stripes** (`border-l-2`, `border-l-4`, `border-left: 2px+`) on cards/panels/banners/callouts anywhere in UI JSX. Use clean uniform 1px borders (`border-hairline`) and typographic hierarchy instead.
    - **Sharp `0px` corners** on all panels, buttons, form controls, and print mats (only status pills, switches, and circular `←/→` slide arrows use `rounded-full`).
    - **44px (`min-h-11`)** minimum height for primary controls, inputs, selects, and underline tabs.
 3. **Reuse Shared Primitives (`@/shared/ui/primitives`):** Always use `EditorialHeader`, `EyebrowLabel`, `StatusPill`, `StudioButton`, `PrintMatFrame`, `StudioInput`, `StudioTextarea`, `StudioSelect`. Do not wrap pages in a second `<main>` container (`src/app/layout.tsx` already provides the `1360px` frame and editorial footer).

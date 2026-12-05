@@ -22,6 +22,7 @@ Mọi thay đổi, màn hình mới hoặc tính năng mới trong `apps/web/` *
 - **Góc vuông `0px` (`rounded-none`)** cho mọi `.sc-panel`, nút bấm, ô nhập (`input/textarea/select`), thẻ ảnh và khung `.sc-print-mat`.
 - **Chỉ bo tròn (`rounded-full`)** cho: pill trạng thái (`StatusPill`), nút gạt `.sc-switch`, huy hiệu `Mặc định` và nút mũi tên tròn `← / →` khi soi slide.
 - **Cấm tuyệt đối `rounded-2xl`**, cấm lồng card trong card, cấm đổ bóng nặng `shadow-lg`/`shadow-xl`.
+- **Cấm tuyệt đối vẽ gạch dọc màu trang trí ở cạnh trái card / banner / callout (`border-l-2`, `border-l-4`, `border-left: 2px solid ...`)** — đây là kiểu AI slop rất thô; luôn dùng viền đều 4 cạnh `1px border-hairline` (`.sc-panel`), bố cục thoáng và phân cấp bằng typography sạch sẽ.
 - Nút bấm chính, input, select và tab điều hướng giữ chiều cao chạm tối thiểu `44px` (`min-h-11`).
 
 ## 3. Typography 3 giọng & Ngôn ngữ

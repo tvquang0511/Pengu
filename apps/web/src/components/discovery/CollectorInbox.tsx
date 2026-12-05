@@ -570,10 +570,10 @@ export function CollectorInbox({
                   <div
                     key={story.id}
                     onClick={() => setSelectedId(story.id)}
-                    className={`flex cursor-pointer items-start gap-2 border-b border-l-2 border-b-hairline px-2 py-2 transition ${
+                    className={`flex cursor-pointer items-start gap-2 border-b border-b-hairline px-2 py-2 transition ${
                       isSelected
-                        ? "border-l-vermilion bg-canvas"
-                        : "border-l-transparent hover:bg-canvas/50"
+                        ? "bg-canvas"
+                        : "hover:bg-canvas/50"
                     }`}
                   >
                     <label
