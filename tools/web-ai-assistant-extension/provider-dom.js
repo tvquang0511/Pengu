@@ -9,7 +9,7 @@ window.SCProviderDom = (() => {
   const PROFILES = {
     gemini: {
       id: "gemini",
-      label: "GEMINI PRO",
+      label: "GEMINI",
       authRegex: /accounts\.google\.com|ServiceLogin|signin|challenge/i,
       textboxSelectors: [
         'div[contenteditable="true"][role="textbox"]',

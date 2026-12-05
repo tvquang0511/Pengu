@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "StoryCanvas Web AI Assistant",
   "version": "1.2.0",
-  "description": "Trợ lý bán tự động vẽ từng khung truyện trên Gemini Pro & ChatGPT (Chrome thật) và đẩy thẳng ảnh về StoryCanvas / MinIO.",
+  "description": "Trợ lý bán tự động vẽ từng khung truyện trên Gemini & ChatGPT (Chrome thật) và đẩy thẳng ảnh về StoryCanvas / MinIO.",
   "permissions": ["storage", "tabs"],
   "host_permissions": [
     "https://gemini.google.com/*",

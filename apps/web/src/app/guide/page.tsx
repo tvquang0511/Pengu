@@ -275,7 +275,7 @@ export default function GuidePage() {
                 <EyebrowLabel index="DOWNLOAD">
                   STORYCANVAS WEB AI ASSISTANT
                 </EyebrowLabel>
-                <StatusPill tone="ok">v1.2.0 · GEMINI PRO + CHATGPT</StatusPill>
+                <StatusPill tone="ok">v1.2.0 · GEMINI + CHATGPT</StatusPill>
               </div>
               <h2 className="mt-2">Tải tiện ích Chrome chính thức</h2>
               <p className="mt-1.5 text-ink-secondary">
