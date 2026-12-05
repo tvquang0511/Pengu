@@ -40,8 +40,11 @@ export function ExternalAiBridgePanel({
     setDispatchingExt(true);
     try {
       const payload = await apiClient.getVersionExtensionJob(comicId, versionId);
+      const targetProvider =
+        selectedTool?.id === "chatgpt-image" ? "chatgpt" : "gemini";
+      const dispatchPayload = { ...payload, targetProvider };
       await navigator.clipboard
-        .writeText(JSON.stringify(payload))
+        .writeText(JSON.stringify(dispatchPayload))
         .catch(() => undefined);
 
       const acked = await new Promise<boolean>((resolve) => {
@@ -63,7 +66,7 @@ export function ExternalAiBridgePanel({
 
         window.addEventListener("message", onAck);
         window.postMessage(
-          { type: "STORYCANVAS_EXTENSION_JOB", payload },
+          { type: "STORYCANVAS_EXTENSION_JOB", payload: dispatchPayload },
           "*",
         );
       });
@@ -71,12 +74,12 @@ export function ExternalAiBridgePanel({
       if (acked) {
         toast.success(
           `Đã đẩy gói ${payload.panels.length} khung sang Chrome Extension.`,
-          "Chuyển sang tab Gemini Pro và bấm Bắt đầu vẽ trên bảng nổi góc phải.",
+          `Chuyển sang tab ${targetProvider === "chatgpt" ? "ChatGPT" : "Gemini Pro"} và bấm Bắt đầu vẽ trên bảng nổi góc phải.`,
         );
       } else {
         toast.info(
           `Đã copy JSON ${payload.panels.length} khung vào clipboard.`,
-          "Nếu chưa cài Extension, vào chrome://extensions -> Load unpacked thư mục tools/gemini-assistant-extension.",
+          "Nếu bạn vừa cài hoặc reload Extension, hãy bấm F5 tải lại trang StoryCanvas này 1 lần (hoặc bấm Dán JSON trên bảng nổi góc phải).",
         );
       }
     } catch (error) {
@@ -117,7 +120,11 @@ export function ExternalAiBridgePanel({
           disabled={dispatchingExt}
           onClick={() => void handleDispatchToExtension()}
         >
-          {dispatchingExt ? "Đang gửi..." : "Đẩy sang Gemini Extension"}
+          {dispatchingExt
+            ? "Đang gửi..."
+            : selectedTool?.id === "chatgpt-image"
+              ? "Đẩy sang ChatGPT Extension"
+              : "Đẩy sang Gemini Extension"}
         </StudioButton>
         <StudioButton
           variant="secondary"
@@ -166,7 +173,7 @@ export function ExternalAiBridgePanel({
       </div>
 
       {selectedTool?.tip && (
-        <p className="border-l-2 border-hairline pl-3 text-ink-secondary">
+        <p className="text-ink-secondary">
           <strong className="text-ink">{selectedTool.name}:</strong>{" "}
           {selectedTool.tip} (
           <a

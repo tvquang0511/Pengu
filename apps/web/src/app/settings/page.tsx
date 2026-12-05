@@ -386,10 +386,10 @@ export default function SettingsPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="sc-panel p-5">
               <EyebrowLabel index="CHROME EXTENSION">
-                TRỢ LÝ GEMINI WEB
+                TRỢ LÝ WEB AI (GEMINI &amp; CHATGPT)
               </EyebrowLabel>
               <h2 className="my-2 text-[22px] font-bold tracking-[-0.045em] text-ink">
-                Cài tiện ích Gemini
+                Cài tiện ích Web AI Assistant
               </h2>
               <ol className="mt-3 grid gap-3 text-sm text-ink-secondary">
                 <li className="flex items-start gap-3">
@@ -412,7 +412,7 @@ export default function SettingsPage() {
                     Chọn <strong className="text-ink">Load unpacked</strong> →
                     chọn thư mục{" "}
                     <code className="break-all font-mono text-ink">
-                      tools/gemini-assistant-extension
+                      tools/web-ai-assistant-extension
                     </code>
                     .
                   </span>

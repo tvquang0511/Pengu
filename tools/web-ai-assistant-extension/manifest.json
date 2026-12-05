@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "StoryCanvas Web AI Assistant",
+  "version": "1.2.0",
+  "description": "Trợ lý bán tự động vẽ từng khung truyện trên Gemini Pro & ChatGPT (Chrome thật) và đẩy thẳng ảnh về StoryCanvas / MinIO.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": [
+    "https://gemini.google.com/*",
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "http://localhost:4000/*",
+    "http://127.0.0.1:4000/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+      "js": ["content-storycanvas.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://gemini.google.com/*",
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "js": ["provider-dom.js", "content-assistant.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

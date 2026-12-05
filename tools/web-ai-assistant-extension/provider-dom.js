@@ -1,25 +1,66 @@
 /**
- * Resilient DOM helpers for gemini.google.com/app.
- * Isolated in one file so UI selector updates only need edits here.
+ * Multi-provider resilient DOM adapters for Web AI image generators:
+ * - Google Gemini (gemini.google.com)
+ * - ChatGPT (chatgpt.com / chat.openai.com)
+ * Isolated in one file so adding new providers only requires adding a profile below.
  */
 
-window.SCGeminiDom = (() => {
-  const TEXTBOX_SELECTORS = [
-    'div[contenteditable="true"][role="textbox"]',
-    'rich-textarea div[contenteditable="true"]',
-    'textarea[aria-label*="prompt" i]',
-  ];
+window.SCProviderDom = (() => {
+  const PROFILES = {
+    gemini: {
+      id: "gemini",
+      label: "GEMINI PRO",
+      authRegex: /accounts\.google\.com|ServiceLogin|signin|challenge/i,
+      textboxSelectors: [
+        'div[contenteditable="true"][role="textbox"]',
+        'rich-textarea div[contenteditable="true"]',
+        'textarea[aria-label*="prompt" i]',
+      ],
+      sendSelectors: [
+        'button[aria-label*="Send" i]',
+        'button[aria-label*="Gửi" i]',
+        "button.send-button",
+      ],
+      stopSelectors: [
+        'button[aria-label*="Stop" i]',
+        'button[aria-label*="Dừng" i]',
+      ],
+      isIgnoredImageSrc: (src) => src.includes("googleusercontent.com/a/"),
+    },
+    chatgpt: {
+      id: "chatgpt",
+      label: "CHATGPT",
+      authRegex: /auth\.openai\.com|\/auth\/login|challenge/i,
+      textboxSelectors: [
+        "#prompt-textarea",
+        'div[contenteditable="true"]#prompt-textarea',
+        'div[contenteditable="true"][data-virtualkeyboard="true"]',
+        'textarea[name="prompt-textarea"]',
+      ],
+      sendSelectors: [
+        'button[data-testid="send-button"]',
+        'button[aria-label*="Send prompt" i]',
+        'button[aria-label*="Gửi" i]',
+      ],
+      stopSelectors: [
+        'button[data-testid="stop-button"]',
+        'button[aria-label*="Stop streaming" i]',
+        'button[aria-label*="Dừng" i]',
+      ],
+      isIgnoredImageSrc: (src) =>
+        src.includes("gravatar.com") || src.includes("/profile"),
+    },
+  };
 
-  const SEND_SELECTORS = [
-    'button[aria-label*="Send" i]',
-    'button[aria-label*="Gửi" i]',
-    "button.send-button",
-  ];
+  function detectProvider() {
+    const host = location.hostname.toLowerCase();
+    if (host.includes("chatgpt.com") || host.includes("openai.com")) {
+      return PROFILES.chatgpt;
+    }
+    return PROFILES.gemini;
+  }
 
-  const STOP_SELECTORS = [
-    'button[aria-label*="Stop" i]',
-    'button[aria-label*="Dừng" i]',
-  ];
+  const activeProfile = detectProvider();
 
   function isVisible(el) {
     if (!el) return false;
@@ -44,15 +85,15 @@ window.SCGeminiDom = (() => {
   }
 
   function isSignedOutOrChallenge() {
-    if (/accounts\.google\.com|ServiceLogin|signin|challenge/i.test(location.href)) {
+    if (activeProfile.authRegex.test(location.href)) {
       return true;
     }
-    const textbox = findFirstVisible(TEXTBOX_SELECTORS);
+    const textbox = findFirstVisible(activeProfile.textboxSelectors);
     return !textbox;
   }
 
   function isStreaming() {
-    return Boolean(findFirstVisible(STOP_SELECTORS));
+    return Boolean(findFirstVisible(activeProfile.stopSelectors));
   }
 
   function listGeneratedImages() {
@@ -62,19 +103,26 @@ window.SCGeminiDom = (() => {
       const h = img.naturalHeight || img.height || 0;
       if (w < 384 || h < 384) return false;
       const src = img.currentSrc || img.src || "";
-      if (!src || src.includes("googleusercontent.com/a/")) return false;
+      if (!src || activeProfile.isIgnoredImageSrc(src)) return false;
       return isVisible(img);
     });
   }
 
   function fillPrompt(text) {
-    const textbox = findFirstVisible(TEXTBOX_SELECTORS);
+    const textbox = findFirstVisible(activeProfile.textboxSelectors);
     if (!textbox) {
-      throw new Error("Không tìm thấy ô nhập prompt trên trang Gemini.");
+      throw new Error(
+        `Không tìm thấy ô nhập prompt trên trang ${activeProfile.label}.`,
+      );
     }
     textbox.focus();
     if (textbox.tagName === "TEXTAREA") {
-      textbox.value = text;
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLTextAreaElement.prototype,
+        "value",
+      )?.set;
+      if (setter) setter.call(textbox, text);
+      else textbox.value = text;
     } else {
       document.execCommand("selectAll", false);
       document.execCommand("insertText", false, text);
@@ -84,7 +132,7 @@ window.SCGeminiDom = (() => {
   }
 
   function clickSend(textbox) {
-    const sendBtn = findFirstVisible(SEND_SELECTORS);
+    const sendBtn = findFirstVisible(activeProfile.sendSelectors);
     if (sendBtn && !sendBtn.disabled) {
       sendBtn.click();
       return;
@@ -134,6 +182,8 @@ window.SCGeminiDom = (() => {
   }
 
   return {
+    providerId: activeProfile.id,
+    providerLabel: activeProfile.label,
     isSignedOutOrChallenge,
     isStreaming,
     listGeneratedImages,
