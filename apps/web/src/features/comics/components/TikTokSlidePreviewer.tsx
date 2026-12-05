@@ -43,9 +43,11 @@ export function TikTokSlidePreviewer({
         return;
       }
       if (e.key === "ArrowLeft") {
-        setActiveSlideIdx((i) => Math.max(0, i - 1));
+        e.preventDefault();
+        setActiveSlideIdx((i) => (i - 1 + slides.length) % slides.length);
       } else if (e.key === "ArrowRight") {
-        setActiveSlideIdx((i) => Math.min(slides.length - 1, i + 1));
+        e.preventDefault();
+        setActiveSlideIdx((i) => (i + 1) % slides.length);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -93,8 +95,10 @@ export function TikTokSlidePreviewer({
       <div className="mx-auto grid max-w-[610px] grid-cols-[44px_minmax(0,420px)_44px] items-center justify-center gap-2 px-2 py-6 sm:gap-5 sm:px-5 sm:py-8">
         <button
           type="button"
-          disabled={activeSlideIdx === 0}
-          onClick={() => setActiveSlideIdx((i) => Math.max(0, i - 1))}
+          disabled={slides.length <= 1}
+          onClick={() =>
+            setActiveSlideIdx((i) => (i - 1 + slides.length) % slides.length)
+          }
           className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-transparent font-mono text-base text-ink transition hover:bg-canvas disabled:opacity-35"
           aria-label="Slide trước"
         >
@@ -118,10 +122,8 @@ export function TikTokSlidePreviewer({
 
         <button
           type="button"
-          disabled={activeSlideIdx >= slides.length - 1}
-          onClick={() =>
-            setActiveSlideIdx((i) => Math.min(slides.length - 1, i + 1))
-          }
+          disabled={slides.length <= 1}
+          onClick={() => setActiveSlideIdx((i) => (i + 1) % slides.length)}
           className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-transparent font-mono text-base text-ink transition hover:bg-canvas disabled:opacity-35"
           aria-label="Slide tiếp theo"
         >

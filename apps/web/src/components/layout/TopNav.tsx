@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { num: "04", label: "Xưởng Comic", href: "/comics", match: ["/comics"] },
   { num: "05", label: "Phong cách", href: "/art-styles", match: ["/art-styles"] },
   { num: "06", label: "Hệ thống", href: "/settings", match: ["/settings"] },
+  { num: "07", label: "Hướng dẫn", href: "/guide", match: ["/guide"] },
 ] as const;
 
 export function TopNav() {
