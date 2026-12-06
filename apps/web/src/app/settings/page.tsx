@@ -51,6 +51,8 @@ export default function SettingsPage() {
   );
   const [loading, setLoading] = useState(true);
   const [retryingQueue, setRetryingQueue] = useState<string | null>(null);
+  const [cleaningStorage, setCleaningStorage] = useState(false);
+  const [includeOldPanels, setIncludeOldPanels] = useState(false);
   const { tools, defaultCount, addTool, removeTool, resetDefaults } =
     useExternalAiTools();
 
@@ -88,6 +90,29 @@ export default function SettingsPage() {
       toast.fromError(error, `Thử lại hàng đợi ${queueName} thất bại`);
     } finally {
       setRetryingQueue(null);
+    }
+  }
+
+  async function handleCleanupStorage() {
+    setCleaningStorage(true);
+    try {
+      const res = await apiClient.cleanupUnusedStorageAssets(includeOldPanels);
+      if (res.deletedFiles === 0) {
+        toast.info(
+          "Storage đã sạch sẽ, không có ảnh rác cần dọn.",
+          `Driver đang dùng: ${res.storageDriver}`,
+        );
+      } else {
+        toast.success(
+          `Đã dọn ${res.deletedFiles} file ảnh cũ (${res.freedMb} MB).`,
+          `Đã xóa trên ${res.storageDriver} và database.`,
+        );
+      }
+      await loadSystemData();
+    } catch (error) {
+      toast.fromError(error, "Dọn ảnh rác Storage thất bại");
+    } finally {
+      setCleaningStorage(false);
     }
   }
 
@@ -211,6 +236,38 @@ export default function SettingsPage() {
                 </strong>
               </div>
             ))}
+          </section>
+
+          <section className="sc-panel p-5">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <EyebrowLabel index="STORAGE">DỌN DẸP LƯU TRỮ</EyebrowLabel>
+                <h2 className="mt-1 text-[20px] font-bold tracking-[-0.04em] text-ink">
+                  Giải phóng ảnh rác trên Storage (Supabase S3 / MinIO)
+                </h2>
+                <p className="mt-1 text-xs text-ink-secondary">
+                  Xóa toàn bộ ảnh trang render cũ (COMIC_PAGE không còn dùng) và ảnh mồ côi từ các phiên bản đã xóa để tiết kiệm dung lượng.
+                </p>
+                <label className="mt-3 inline-flex items-center gap-2 text-xs text-ink-secondary">
+                  <input
+                    type="checkbox"
+                    checked={includeOldPanels}
+                    onChange={(e) => setIncludeOldPanels(e.target.checked)}
+                    className="accent-[var(--accent)]"
+                  />
+                  <span>
+                    Xóa luôn cả các ảnh vẽ lại cũ (PANEL_IMAGE không còn được chọn)
+                  </span>
+                </label>
+              </div>
+              <StudioButton
+                variant="secondary"
+                disabled={cleaningStorage}
+                onClick={() => void handleCleanupStorage()}
+              >
+                {cleaningStorage ? "Đang dọn Storage..." : "Dọn ảnh rác ngay"}
+              </StudioButton>
+            </div>
           </section>
 
           <section>

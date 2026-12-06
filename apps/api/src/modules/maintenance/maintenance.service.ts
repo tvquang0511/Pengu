@@ -1,9 +1,11 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { AppConfigService } from "../../core/config/app-config.service.js";
+import { StorageService } from "../../core/storage/storage.service.js";
+import { PrismaService } from "../../database/prisma.service.js";
 
 export type ManagedQueueName =
   | "story-scoring"
@@ -26,6 +28,8 @@ export class MaintenanceService {
     @InjectQueue("story-adaptation") storyAdaptationQueue: Queue,
     @InjectQueue("comic-generation") comicGenerationQueue: Queue,
     @InjectQueue("image-generation") imageGenerationQueue: Queue,
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly storage?: StorageService,
   ) {
     this.queueMap = new Map<ManagedQueueName, Queue>([
       ["story-scoring", storyScoringQueue],
@@ -151,6 +155,72 @@ export class MaintenanceService {
       totalSizeMb: Number((totalBytes / 1024 / 1024).toFixed(2)),
       breakdown,
       timestamp: new Date().toISOString(),
+    };
+  }
+
+  async cleanupUnusedAssets(options?: { includeOldPanelImages?: boolean }) {
+    if (!this.prisma || !this.storage) {
+      throw new BadRequestException("Storage cleanup service is unavailable");
+    }
+
+    const orConditions: Array<Record<string, unknown>> = [
+      {
+        panelId: null,
+        type: { not: "CHARACTER_REFERENCE" },
+      },
+      {
+        type: "COMIC_PAGE",
+        isSelected: false,
+      },
+    ];
+
+    if (options?.includeOldPanelImages) {
+      orConditions.push({
+        type: "PANEL_IMAGE",
+        isSelected: false,
+      });
+    }
+
+    const unusedAssets = await this.prisma.asset.findMany({
+      where: {
+        OR: orConditions as any,
+      },
+      select: {
+        id: true,
+        storageKey: true,
+        fileSize: true,
+      },
+    });
+
+    if (unusedAssets.length === 0) {
+      return {
+        deletedFiles: 0,
+        freedBytes: 0,
+        freedMb: 0,
+        storageDriver: this.storage.activeDriverName,
+      };
+    }
+
+    let freedBytes = 0;
+    for (const asset of unusedAssets) {
+      freedBytes += Number(asset.fileSize ?? 0);
+    }
+
+    await Promise.all(
+      unusedAssets.map((a) =>
+        this.storage!.deleteFile(a.storageKey).catch(() => undefined),
+      ),
+    );
+
+    await this.prisma.asset.deleteMany({
+      where: { id: { in: unusedAssets.map((a) => a.id) } },
+    });
+
+    return {
+      deletedFiles: unusedAssets.length,
+      freedBytes,
+      freedMb: Number((freedBytes / 1024 / 1024).toFixed(2)),
+      storageDriver: this.storage.activeDriverName,
     };
   }
 

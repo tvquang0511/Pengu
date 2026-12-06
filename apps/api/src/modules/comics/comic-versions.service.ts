@@ -3,7 +3,9 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
+import { StorageService } from "../../core/storage/storage.service.js";
 import { UpdateStoryboardPanelsSchema } from "../../schemas/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { ComicQueueService } from "../../queue/comic-queue.service.js";
@@ -18,6 +20,7 @@ export class ComicVersionsService {
     private readonly comicQueueService: ComicQueueService,
     private readonly aiService: AiService,
     private readonly comicsService: ComicsService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   async createNewVersion(comicId: string, dto: CreateComicVersionInputDto) {
@@ -277,9 +280,31 @@ export class ComicVersionsService {
       );
     }
 
-    await this.prisma.comicVersion.delete({
-      where: { id: versionId },
+    const versionAssets = await this.prisma.asset.findMany({
+      where: {
+        panel: { comicVersionId: versionId },
+      },
+      select: { id: true, storageKey: true },
     });
+
+    await this.prisma.$transaction(async (tx) => {
+      if (versionAssets.length > 0) {
+        await tx.asset.deleteMany({
+          where: { id: { in: versionAssets.map((a) => a.id) } },
+        });
+      }
+      await tx.comicVersion.delete({
+        where: { id: versionId },
+      });
+    });
+
+    if (this.storage && versionAssets.length > 0) {
+      await Promise.all(
+        versionAssets.map((a) =>
+          this.storage!.deleteFile(a.storageKey).catch(() => undefined),
+        ),
+      );
+    }
 
     return this.comicsService.findOne(comicId);
   }

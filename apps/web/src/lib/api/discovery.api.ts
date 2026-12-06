@@ -28,6 +28,17 @@ export const discoveryApi = {
       { method: "POST" },
     ),
 
+  cleanupUnusedStorageAssets: (includeOldPanelImages = false) =>
+    request<{
+      deletedFiles: number;
+      freedBytes: number;
+      freedMb: number;
+      storageDriver: string;
+    }>(
+      `/maintenance/storage/cleanup${includeOldPanelImages ? "?includeOldPanelImages=true" : ""}`,
+      { method: "POST" },
+    ),
+
   getDiscoverySources: () =>
     request<DiscoverySourceResponseDto[]>("/discovery/sources"),
 

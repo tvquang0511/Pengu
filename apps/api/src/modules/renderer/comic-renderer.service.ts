@@ -192,18 +192,18 @@ export class ComicRendererService {
     }
 
     const renderedAssets: any[] = [];
-
     const versionPanelIds = version.panels.map((p) => p.id);
-    if (versionPanelIds.length > 0) {
-      await this.prisma.asset.updateMany({
-        where: {
-          panelId: { in: versionPanelIds },
-          type: "COMIC_PAGE",
-          isSelected: true,
-        },
-        data: { isSelected: false },
-      });
-    }
+
+    const existingPageAssets =
+      versionPanelIds.length > 0
+        ? await this.prisma.asset.findMany({
+            where: {
+              panelId: { in: versionPanelIds },
+              type: "COMIC_PAGE",
+            },
+            select: { id: true, storageKey: true },
+          })
+        : [];
 
     for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
       const pagePanels = pages[pageIdx];
@@ -325,6 +325,19 @@ export class ComicRendererService {
       });
 
       renderedAssets.push(asset);
+    }
+
+    // Remove previous COMIC_PAGE files from Storage & DB after the new batch succeeded
+    if (existingPageAssets.length > 0) {
+      const oldIds = existingPageAssets.map((a) => a.id);
+      await this.prisma.asset.deleteMany({
+        where: { id: { in: oldIds } },
+      });
+      await Promise.all(
+        existingPageAssets.map((a) =>
+          this.storage.deleteFile(a.storageKey).catch(() => undefined),
+        ),
+      );
     }
 
     return {

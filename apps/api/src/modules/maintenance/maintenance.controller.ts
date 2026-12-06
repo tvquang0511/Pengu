@@ -82,6 +82,26 @@ export class MaintenanceController {
     return this.maintenanceService.getStorageStats();
   }
 
+  @Post("storage/cleanup")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Dọn toàn bộ ảnh rác (COMIC_PAGE cũ, ảnh mồ côi từ version đã xóa, tùy chọn ảnh vẽ cũ)",
+  })
+  @ApiQuery({
+    name: "includeOldPanelImages",
+    required: false,
+    type: Boolean,
+    description: "Xóa luôn cả các PANEL_IMAGE cũ không còn được chọn",
+  })
+  cleanupUnusedAssets(
+    @Query("includeOldPanelImages") includeOldPanelImages?: string,
+  ) {
+    return this.maintenanceService.cleanupUnusedAssets({
+      includeOldPanelImages: includeOldPanelImages === "true",
+    });
+  }
+
   @Get("config")
   @ApiOperation({
     summary: "Xem cấu hình môi trường đang chạy (đã ẩn API key & mật khẩu DB)",
