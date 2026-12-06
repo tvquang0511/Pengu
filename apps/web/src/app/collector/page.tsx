@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CollectorInbox } from "@/components/discovery/CollectorInbox";
 import { CollectorSettingsPanel } from "@/components/discovery/CollectorSettingsPanel";
 import { QuickCollectBar } from "@/components/discovery/QuickCollectBar";
+import { SeedStudioPanel } from "@/components/discovery/SeedStudioPanel";
 import { SourcesManager } from "@/components/discovery/SourcesManager";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
@@ -141,6 +142,8 @@ export default function CollectorPage() {
       {showFilters && <CollectorSettingsPanel defaultOpen />}
 
       <SourcesManager onCollected={handleCollected} />
+
+      <SeedStudioPanel onGenerated={handleCollected} />
 
       <QuickCollectBar onCollected={handleCollected} />
 

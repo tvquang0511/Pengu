@@ -124,6 +124,41 @@ export class DiscoveryController {
     return this.discoveryService.collectFromUrls(body);
   }
 
+  @Post("collect/reddit")
+  @ApiOperation({
+    summary:
+      "Thu thập nhanh chuyện tâm sự từ Reddit (r/unsentletters, r/BreakUps...) kèm tự động Việt hóa",
+  })
+  collectFromReddit(@Body() body: Record<string, unknown>) {
+    return this.discoveryService.collectFromReddit(body);
+  }
+
+  @Get("seed-matrix")
+  @ApiOperation({
+    summary: "Lấy danh mục 4 trục Ngân hàng Motif (Story Seed Matrix)",
+  })
+  getSeedMatrix() {
+    return this.discoveryService.getSeedMatrix();
+  }
+
+  @Post("seed-prompt")
+  @ApiOperation({
+    summary:
+      "Sinh prompt copy-paste từ tổ hợp Motif để chạy trên Gemini/ChatGPT Web",
+  })
+  buildSeedPrompt(@Body() body: Record<string, unknown>) {
+    return this.discoveryService.buildSeedPrompt(body);
+  }
+
+  @Post("generate-from-seeds")
+  @ApiOperation({
+    summary:
+      "Sáng tạo 1–5 câu chuyện ngắn giàu cảm xúc từ Ngân hàng Motif và đẩy thẳng vào Discovery Inbox",
+  })
+  generateFromSeeds(@Body() body: Record<string, unknown>) {
+    return this.discoveryService.generateFromSeeds(body);
+  }
+
   @Post("candidates/:id/score")
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({

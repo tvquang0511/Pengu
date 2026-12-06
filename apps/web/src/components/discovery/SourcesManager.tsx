@@ -17,8 +17,11 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
   const [runningId, setRunningId] = useState<string | null>(null);
   const [runningAll, setRunningAll] = useState(false);
 
+  const [newType, setNewType] = useState<"RSS" | "REDDIT">("RSS");
   const [newName, setNewName] = useState("");
   const [newFeedUrl, setNewFeedUrl] = useState("");
+  const [newSubreddit, setNewSubreddit] = useState("");
+  const [newMinUpvotes, setNewMinUpvotes] = useState(100);
   const [newCategory, setNewCategory] = useState("tinh-yeu");
   const [creating, setCreating] = useState(false);
 
@@ -160,23 +163,46 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
 
   const handleCreateSource = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || !newFeedUrl.trim()) return;
+    if (!newName.trim()) return;
+    if (newType === "RSS" && !newFeedUrl.trim()) return;
+    if (newType === "REDDIT" && !newSubreddit.trim()) return;
     setCreating(true);
     try {
       const name = newName.trim();
-      await apiClient.createDiscoverySource({
-        name,
-        type: "RSS",
-        category: newCategory,
-        fetchFullArticle: true,
-        autoScore: true,
-        config: {
-          feedUrl: newFeedUrl.trim(),
-          limit: 10,
-        },
-      });
+      if (newType === "REDDIT") {
+        await apiClient.createDiscoverySource({
+          name,
+          type: "REDDIT",
+          category: newCategory,
+          language: "en",
+          fetchFullArticle: false,
+          autoScore: true,
+          config: {
+            subreddit: newSubreddit.trim().replace(/^\/?r\//i, ""),
+            sort: "top",
+            timeRange: "week",
+            limit: 10,
+            minUpvotes: Math.max(0, Number(newMinUpvotes) || 100),
+            minLength: 250,
+            localizeToVi: true,
+          },
+        });
+        setNewSubreddit("");
+      } else {
+        await apiClient.createDiscoverySource({
+          name,
+          type: "RSS",
+          category: newCategory,
+          fetchFullArticle: true,
+          autoScore: true,
+          config: {
+            feedUrl: newFeedUrl.trim(),
+            limit: 10,
+          },
+        });
+        setNewFeedUrl("");
+      }
       setNewName("");
-      setNewFeedUrl("");
       toast.success(`Đã thêm nguồn "${name}".`);
       await loadSources();
     } catch (err) {
@@ -326,11 +352,22 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
                       </button>
                     </div>
 
-                    {feedUrl && (
+                    {feedUrl ? (
                       <p className="break-all font-mono text-xs text-ink-secondary">
                         {feedUrl}
                       </p>
-                    )}
+                    ) : source.type === "REDDIT" &&
+                      typeof source.config?.subreddit === "string" ? (
+                      <p className="break-all font-mono text-xs text-ink-secondary">
+                        r/{source.config.subreddit} ·{" "}
+                        {String(source.config.sort ?? "top")}/
+                        {String(source.config.timeRange ?? "week")} · ↑
+                        {String(source.config.minUpvotes ?? 100)}+
+                        {source.config.localizeToVi !== false
+                          ? " · Tự Việt hóa"
+                          : ""}
+                      </p>
+                    ) : null}
 
                     <div className="text-xs text-ink-secondary">
                       Đã thu: {source.totalCollected} bài ·{" "}
@@ -373,25 +410,56 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
         </div>
       )}
 
-      {/* Inline Add RSS Form matching prototype Collector.tsx line 56 */}
+      {/* Inline Add RSS / Reddit Form */}
       <form
         onSubmit={(e) => void handleCreateSource(e)}
         className="sc-panel mt-3 flex flex-wrap gap-2 p-3"
       >
+        <select
+          value={newType}
+          onChange={(e) => setNewType(e.target.value as "RSS" | "REDDIT")}
+          className="font-mono"
+        >
+          <option value="RSS">RSS</option>
+          <option value="REDDIT">REDDIT</option>
+        </select>
         <input
           type="text"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="Tên nguồn"
+          placeholder={
+            newType === "REDDIT" ? "Tên nguồn (VD: Reddit - Unsent)" : "Tên nguồn"
+          }
           className="w-full sm:w-48"
         />
-        <input
-          type="url"
-          value={newFeedUrl}
-          onChange={(e) => setNewFeedUrl(e.target.value)}
-          placeholder="Địa chỉ RSS (https://...)"
-          className="min-w-0 flex-1 basis-48 font-mono"
-        />
+        {newType === "RSS" ? (
+          <input
+            type="url"
+            value={newFeedUrl}
+            onChange={(e) => setNewFeedUrl(e.target.value)}
+            placeholder="Địa chỉ RSS (https://...)"
+            className="min-w-0 flex-1 basis-48 font-mono"
+          />
+        ) : (
+          <>
+            <input
+              type="text"
+              value={newSubreddit}
+              onChange={(e) => setNewSubreddit(e.target.value)}
+              placeholder="Subreddit (VD: unsentletters, BreakUps)"
+              className="min-w-0 flex-1 basis-44 font-mono"
+            />
+            <input
+              type="number"
+              min={0}
+              value={newMinUpvotes}
+              onChange={(e) => setNewMinUpvotes(Number(e.target.value))}
+              placeholder="Min upvotes"
+              title="Số upvote tối thiểu"
+              className="w-28 font-mono"
+            />
+          </>
+        )}
         <select
           value={newCategory}
           onChange={(e) => setNewCategory(e.target.value)}
@@ -404,9 +472,17 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
         <StudioButton
           type="submit"
           variant="secondary"
-          disabled={creating || !newName.trim() || !newFeedUrl.trim()}
+          disabled={
+            creating ||
+            !newName.trim() ||
+            (newType === "RSS" ? !newFeedUrl.trim() : !newSubreddit.trim())
+          }
         >
-          {creating ? "Đang lưu..." : "+ Thêm RSS"}
+          {creating
+            ? "Đang lưu..."
+            : newType === "REDDIT"
+              ? "+ Thêm Reddit"
+              : "+ Thêm RSS"}
         </StudioButton>
       </form>
     </section>

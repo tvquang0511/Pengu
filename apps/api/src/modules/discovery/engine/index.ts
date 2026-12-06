@@ -5,4 +5,6 @@ export * from "./utils/deduplicator.js";
 export * from "./extractors/article-extractor.js";
 export * from "./collectors/rss.collector.js";
 export * from "./collectors/url-batch.collector.js";
+export * from "./collectors/reddit.collector.js";
 export * from "./collectors/collector-registry.js";
+export * from "./seed-matrix.builder.js";

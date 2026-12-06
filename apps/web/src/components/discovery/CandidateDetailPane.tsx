@@ -36,9 +36,11 @@ export function CandidateDetailPane({
   const [editorNote, setEditorNote] = useState<string>(disc?.editorNote ?? "");
   const [saving, setSaving] = useState(false);
   const [reExtracting, setReExtracting] = useState(false);
+  const [showOriginalEn, setShowOriginalEn] = useState(false);
 
   useEffect(() => {
     setEditing(false);
+    setShowOriginalEn(false);
     setEditTitle(story.title);
     setEditText(story.originalText ?? "");
     setEditorNote(disc?.editorNote ?? "");
@@ -176,7 +178,65 @@ export function CandidateDetailPane({
               #{tag}
             </span>
           ))}
+        {typeof disc?.upvotes === "number" && (
+          <span className="sc-tag font-mono">
+            REDDIT · ↑{disc.upvotes.toLocaleString("vi-VN")}
+          </span>
+        )}
+        {disc?.seed?.endingTone && (
+          <span className="sc-tag font-mono">
+            MOTIF · {disc.seed.endingTone}
+          </span>
+        )}
       </div>
+
+      {disc?.seed && (
+        <div className="mb-3 border border-hairline bg-canvas p-3 text-xs text-ink-secondary">
+          <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+            Tổ hợp Ngân hàng Motif
+          </div>
+          <div className="grid gap-1 sm:grid-cols-2">
+            <div>
+              <strong className="text-ink">Nhân vật:</strong>{" "}
+              {disc.seed.characterPair}
+            </div>
+            <div>
+              <strong className="text-ink">Nghịch cảnh:</strong>{" "}
+              {disc.seed.adversity}
+            </div>
+            <div className="sm:col-span-2">
+              <strong className="text-ink">Chi tiết thị giác:</strong>{" "}
+              {disc.seed.visualAnchor}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {disc?.rawOriginalText && (
+        <div className="mb-3">
+          <button
+            type="button"
+            onClick={() => setShowOriginalEn((v) => !v)}
+            className="font-mono text-xs text-vermilion hover:underline"
+          >
+            {showOriginalEn
+              ? "Ẩn bản gốc tiếng Anh"
+              : "Xem bản gốc tiếng Anh (Reddit)"}
+          </button>
+          {showOriginalEn && (
+            <div className="mt-2 border border-hairline bg-canvas p-3 text-xs leading-relaxed text-ink-secondary">
+              {disc.rawOriginalTitle && (
+                <div className="mb-1.5 font-semibold text-ink">
+                  {disc.rawOriginalTitle}
+                </div>
+              )}
+              <div className="max-h-48 overflow-y-auto whitespace-pre-wrap">
+                {disc.rawOriginalText}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {story.sourceUrl && (
         <div className="mb-3 flex flex-wrap items-center gap-4 font-mono text-xs">

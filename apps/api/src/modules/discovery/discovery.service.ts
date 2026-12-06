@@ -1,17 +1,57 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
-import { CollectorRegistry } from "./engine/index.js";
+import { BadRequestException, Injectable, Optional } from "@nestjs/common";
+import { z } from "zod";
+import {
+  CollectorRegistry,
+  getSeedMatrixCatalog,
+  pickSeedCombinations,
+  type CollectedItem,
+} from "./engine/index.js";
+import { PrismaService } from "../../database/prisma.service.js";
 import {
   CollectFromRssSchema,
   CollectFromUrlsSchema,
 } from "../../schemas/index.js";
+import { AiService } from "../ai/ai.service.js";
 import { DiscoveryCandidatesService } from "./discovery-candidates.service.js";
 import { DiscoveryIngestService } from "./discovery-ingest.service.js";
+
+const CollectFromRedditSchema = z.object({
+  subreddit: z.string().min(1).max(120),
+  sort: z.enum(["top", "hot", "new"]).optional().default("top"),
+  timeRange: z
+    .enum(["day", "week", "month", "year", "all"])
+    .optional()
+    .default("week"),
+  limit: z.coerce.number().int().min(1).max(50).optional().default(12),
+  minUpvotes: z.coerce.number().int().min(0).optional().default(100),
+  minLength: z.coerce.number().int().min(40).optional().default(250),
+  localizeToVi: z.boolean().optional().default(true),
+  autoScore: z.boolean().optional().default(true),
+  category: z.string().max(80).optional().default("tinh-yeu"),
+  sourceName: z.string().max(150).optional(),
+});
+
+const GenerateFromSeedsSchema = z.object({
+  count: z.coerce.number().int().min(1).max(5).optional().default(1),
+  characterPairId: z.string().optional(),
+  adversityId: z.string().optional(),
+  visualAnchorId: z.string().optional(),
+  endingToneId: z.string().optional(),
+  customNote: z.string().max(500).optional(),
+  autoScore: z.boolean().optional().default(true),
+  provider: z
+    .enum(["auto", "gemini", "openai", "fallback"])
+    .optional()
+    .default("auto"),
+});
 
 @Injectable()
 export class DiscoveryService {
   constructor(
     private readonly ingestService: DiscoveryIngestService,
     private readonly candidatesService: DiscoveryCandidatesService,
+    @Optional() private readonly aiService?: AiService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   listCandidates(params: {
@@ -83,6 +123,174 @@ export class DiscoveryService {
 
     return this.ingestService.ingestCollectedItems(items, {
       autoScore: dto.autoScore,
+    });
+  }
+
+  async collectFromReddit(rawBody: unknown) {
+    const parsed = CollectFromRedditSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid Reddit collection request",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const dto = parsed.data;
+    const registry = new CollectorRegistry();
+
+    let items: CollectedItem[];
+    try {
+      items = await registry.collect("REDDIT", {
+        subreddit: dto.subreddit,
+        sort: dto.sort,
+        timeRange: dto.timeRange,
+        limit: dto.limit,
+        minUpvotes: dto.minUpvotes,
+        minLength: dto.minLength,
+        localizeToVi: dto.localizeToVi,
+        category: dto.category,
+        sourceName: dto.sourceName,
+      });
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error
+          ? error.message
+          : "Failed to collect from Reddit",
+      );
+    }
+
+    if (items.length === 0) {
+      throw new BadRequestException(
+        `Không tìm thấy bài tự sự phù hợp từ r/${dto.subreddit} (hãy thử hạ mốc Upvote tối thiểu hoặc chọn khoảng thời gian rộng hơn).`,
+      );
+    }
+
+    return this.ingestService.ingestCollectedItems(items, {
+      autoScore: dto.autoScore,
+    });
+  }
+
+  getSeedMatrix() {
+    return getSeedMatrixCatalog();
+  }
+
+  private async getUsedSeedKeys(): Promise<string[]> {
+    if (!this.prisma) return [];
+    const stories = await this.prisma.story.findMany({
+      select: { metadata: true },
+      orderBy: { createdAt: "desc" },
+      take: 300,
+    });
+    const keys: string[] = [];
+    for (const s of stories) {
+      const key = (s.metadata as Record<string, any> | null)?.discovery?.seed
+        ?.seedKey;
+      if (typeof key === "string") keys.push(key);
+    }
+    return keys;
+  }
+
+  async buildSeedPrompt(rawBody: unknown) {
+    if (!this.aiService) {
+      throw new BadRequestException("AiService is not available");
+    }
+    const parsed = GenerateFromSeedsSchema.safeParse(rawBody ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid seed prompt request",
+        issues: parsed.error.issues,
+      });
+    }
+    const dto = parsed.data;
+    const usedKeys = await this.getUsedSeedKeys();
+    const [seed] = pickSeedCombinations(
+      1,
+      {
+        characterPairId: dto.characterPairId,
+        adversityId: dto.adversityId,
+        visualAnchorId: dto.visualAnchorId,
+        endingToneId: dto.endingToneId,
+      },
+      usedKeys,
+    );
+
+    const prompt = this.aiService.buildManualSeedPrompt({
+      characterPair: seed.characterPair.description,
+      adversity: seed.adversity.description,
+      visualAnchor: seed.visualAnchor.description,
+      endingToneLabel: seed.endingTone.label,
+      endingToneInstruction: seed.endingTone.instruction,
+      customNote: dto.customNote,
+    });
+
+    return { seed, prompt };
+  }
+
+  async generateFromSeeds(rawBody: unknown) {
+    if (!this.aiService) {
+      throw new BadRequestException("AiService is not available");
+    }
+    const parsed = GenerateFromSeedsSchema.safeParse(rawBody ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid seed generation request",
+        issues: parsed.error.issues,
+      });
+    }
+    const dto = parsed.data;
+    const usedKeys = await this.getUsedSeedKeys();
+    const seeds = pickSeedCombinations(
+      dto.count,
+      {
+        characterPairId: dto.characterPairId,
+        adversityId: dto.adversityId,
+        visualAnchorId: dto.visualAnchorId,
+        endingToneId: dto.endingToneId,
+      },
+      usedKeys,
+    );
+
+    const items: CollectedItem[] = [];
+    for (const seed of seeds) {
+      const generated = await this.aiService.generateStoryFromSeed(
+        {
+          characterPair: seed.characterPair.description,
+          adversity: seed.adversity.description,
+          visualAnchor: seed.visualAnchor.description,
+          endingToneLabel: seed.endingTone.label,
+          endingToneInstruction: seed.endingTone.instruction,
+          customNote: dto.customNote,
+        },
+        dto.provider,
+      );
+
+      items.push({
+        title: generated.result.title,
+        originalText: generated.result.storyText,
+        sourceUrl: null,
+        cleanUrl: null,
+        sourceName: `Seed Studio · ${seed.endingTone.label}`,
+        sourceType: "SEED_MATRIX",
+        language: "vi",
+        category: "tinh-yeu",
+        metadata: {
+          extractor: `seed-matrix:${generated.telemetry.provider}`,
+          seed: {
+            seedKey: seed.seedKey,
+            characterPair: seed.characterPair.label,
+            adversity: seed.adversity.label,
+            visualAnchor: seed.visualAnchor.label,
+            endingTone: seed.endingTone.label,
+            suggestedHook: generated.result.suggestedHook,
+          },
+        },
+      });
+    }
+
+    return this.ingestService.ingestCollectedItems(items, {
+      autoScore: dto.autoScore,
+      skipSavedSettings: true,
+      preFilter: { minContentLength: 80 },
     });
   }
 

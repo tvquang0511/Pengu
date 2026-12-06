@@ -33,7 +33,7 @@ export const discoveryApi = {
 
   createDiscoverySource: (payload: {
     name: string;
-    type: "RSS" | "URLS";
+    type: "RSS" | "URLS" | "REDDIT";
     config: Record<string, unknown>;
     category?: string;
     language?: string;
@@ -136,6 +136,82 @@ export const discoveryApi = {
       skippedDuplicates: number;
       items: StoryResponseDto[];
     }>("/discovery/collect/urls", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  collectFromReddit: (payload: {
+    subreddit: string;
+    sort?: "top" | "hot" | "new";
+    timeRange?: "day" | "week" | "month" | "year" | "all";
+    limit?: number;
+    minUpvotes?: number;
+    minLength?: number;
+    localizeToVi?: boolean;
+    autoScore?: boolean;
+    category?: string;
+    sourceName?: string;
+  }) =>
+    request<{
+      collectedCount: number;
+      skippedDuplicates: number;
+      filteredOutCount?: number;
+      items: StoryResponseDto[];
+    }>("/discovery/collect/reddit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getSeedMatrix: () =>
+    request<{
+      characterPairs: Array<{ id: string; label: string; description: string }>;
+      adversities: Array<{ id: string; label: string; description: string }>;
+      visualAnchors: Array<{ id: string; label: string; description: string }>;
+      endingTones: Array<{
+        id: string;
+        label: string;
+        description: string;
+        instruction: string;
+      }>;
+    }>("/discovery/seed-matrix"),
+
+  buildSeedPrompt: (payload: {
+    characterPairId?: string;
+    adversityId?: string;
+    visualAnchorId?: string;
+    endingToneId?: string;
+    customNote?: string;
+  }) =>
+    request<{
+      seed: {
+        seedKey: string;
+        characterPair: { id: string; label: string };
+        adversity: { id: string; label: string };
+        visualAnchor: { id: string; label: string };
+        endingTone: { id: string; label: string };
+      };
+      prompt: string;
+    }>("/discovery/seed-prompt", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  generateFromSeeds: (payload: {
+    count?: number;
+    characterPairId?: string;
+    adversityId?: string;
+    visualAnchorId?: string;
+    endingToneId?: string;
+    customNote?: string;
+    autoScore?: boolean;
+    provider?: "auto" | "gemini" | "openai" | "fallback";
+  }) =>
+    request<{
+      collectedCount: number;
+      skippedDuplicates: number;
+      filteredOutCount?: number;
+      items: StoryResponseDto[];
+    }>("/discovery/generate-from-seeds", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

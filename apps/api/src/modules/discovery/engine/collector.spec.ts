@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  RedditCollector,
   RssCollector,
   applyPreFilter,
+  buildSeedKey,
   cleanUrl,
   computeTitleSimilarity,
   deduplicateItems,
   extractArticleFromHtml,
+  getSeedMatrixCatalog,
   parseRssOrAtomXml,
+  pickSeedCombinations,
   type CollectedItem,
 } from "./index.js";
 
@@ -159,5 +163,103 @@ describe("@storycanvas/content-collector", () => {
     expect(collected).toHaveLength(1);
     expect(collected[0].originalText.length).toBeGreaterThan(350);
     expect(collected[0].metadata?.extractor).toBe("readability");
+  });
+
+  it("collects self-posts from Reddit JSON and filters out low-upvote or removed posts", async () => {
+    const validBody =
+      "I still keep the broken umbrella from the last rainy night we walked home together. You never knew I stayed at the bus station for two hours hoping you would turn back. Even after five years, every thunderstorm brings back the sound of your laugh and the promise we left unfinished.";
+    const mockJson = {
+      data: {
+        children: [
+          {
+            data: {
+              id: "p1",
+              title: "To the girl who gave me her umbrella",
+              selftext: validBody,
+              is_self: true,
+              stickied: false,
+              over_18: false,
+              ups: 420,
+              num_comments: 35,
+              author: "rainy_days",
+              permalink: "/r/unsentletters/comments/p1/umbrella/",
+              created_utc: 1700000000,
+            },
+          },
+          {
+            data: {
+              id: "p2",
+              title: "Low upvote post",
+              selftext: validBody,
+              is_self: true,
+              ups: 15,
+              permalink: "/r/unsentletters/comments/p2/low/",
+            },
+          },
+          {
+            data: {
+              id: "p3",
+              title: "Removed post",
+              selftext: "[removed]",
+              is_self: true,
+              ups: 900,
+              permalink: "/r/unsentletters/comments/p3/removed/",
+            },
+          },
+        ],
+      },
+    };
+
+    const mockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify(mockJson), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+
+    const collector = new RedditCollector(mockFetch);
+    const items = await collector.collect({
+      subreddit: "r/unsentletters",
+      minUpvotes: 100,
+      minLength: 100,
+      localizeToVi: true,
+    });
+
+    expect(items).toHaveLength(1);
+    expect(items[0].sourceType).toBe("REDDIT");
+    expect(items[0].engagementScore).toBe(420);
+    expect(items[0].metadata?.localizeToVi).toBe(true);
+    expect(items[0].metadata?.subreddit).toBe("unsentletters");
+  });
+
+  it("picks unique Story Seed Matrix combinations avoiding previously used keys", () => {
+    const catalog = getSeedMatrixCatalog();
+    expect(catalog.characterPairs.length).toBeGreaterThanOrEqual(10);
+    expect(catalog.adversities.length).toBeGreaterThanOrEqual(10);
+    expect(catalog.visualAnchors.length).toBeGreaterThanOrEqual(10);
+    expect(catalog.endingTones.length).toBeGreaterThanOrEqual(4);
+
+    const usedKey = buildSeedKey(
+      catalog.characterPairs[0].id,
+      catalog.adversities[0].id,
+      catalog.visualAnchors[0].id,
+      catalog.endingTones[0].id,
+    );
+
+    const picked = pickSeedCombinations(
+      3,
+      {
+        characterPairId: catalog.characterPairs[0].id,
+        endingToneId: catalog.endingTones[0].id,
+      },
+      [usedKey],
+    );
+
+    expect(picked).toHaveLength(3);
+    expect(new Set(picked.map((p) => p.seedKey)).size).toBe(3);
+    for (const seed of picked) {
+      expect(seed.seedKey).not.toBe(usedKey);
+      expect(seed.characterPair.id).toBe(catalog.characterPairs[0].id);
+      expect(seed.endingTone.id).toBe(catalog.endingTones[0].id);
+    }
   });
 });
