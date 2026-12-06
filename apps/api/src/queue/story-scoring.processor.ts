@@ -3,9 +3,10 @@ import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import { PrismaService } from "../database/prisma.service.js";
 import { AiService } from "../modules/ai/ai.service.js";
+import { BULLMQ_WORKER_OPTIONS } from "./bullmq.config.js";
 import type { ScoreStoryJobPayload } from "./story-scoring-queue.service.js";
 
-@Processor("story-scoring")
+@Processor("story-scoring", BULLMQ_WORKER_OPTIONS)
 export class StoryScoringProcessor extends WorkerHost {
   private readonly logger = new Logger(StoryScoringProcessor.name);
 

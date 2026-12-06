@@ -1,7 +1,7 @@
 import { Module, forwardRef } from "@nestjs/common";
 import { BullModule } from "@nestjs/bullmq";
-import { Redis } from "ioredis";
 import { ImagesModule } from "../modules/images/images.module.js";
+import { createBullRedisConnection } from "./bullmq.config.js";
 import { ComicQueueService } from "./comic-queue.service.js";
 import { ComicGenerationProcessor } from "./comic-generation.processor.js";
 import { StoryAdaptationQueueService } from "./story-adaptation-queue.service.js";
@@ -15,11 +15,7 @@ import { ImageGenerationProcessor } from "./image-generation.processor.js";
   imports: [
     forwardRef(() => ImagesModule),
     BullModule.forRoot({
-      connection: new Redis({
-        host: process.env.REDIS_HOST ?? "localhost",
-        port: Number(process.env.REDIS_PORT ?? 6379),
-        maxRetriesPerRequest: null,
-      }),
+      connection: createBullRedisConnection(),
     }),
     BullModule.registerQueue(
       {

@@ -3,9 +3,10 @@ import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import { PrismaService } from "../database/prisma.service.js";
 import { AiService } from "../modules/ai/ai.service.js";
+import { BULLMQ_WORKER_OPTIONS } from "./bullmq.config.js";
 import type { AdaptStoryJobPayload } from "./story-adaptation-queue.service.js";
 
-@Processor("story-adaptation")
+@Processor("story-adaptation", BULLMQ_WORKER_OPTIONS)
 export class StoryAdaptationProcessor extends WorkerHost {
   private readonly logger = new Logger(StoryAdaptationProcessor.name);
 

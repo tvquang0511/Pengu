@@ -11,9 +11,10 @@ import {
 import type { ReferenceImageInput } from "../modules/images/image-provider.interface.js";
 import { PromptBuilderService } from "../modules/images/prompt-builder.service.js";
 import { StorageService } from "../modules/images/storage.service.js";
+import { BULLMQ_WORKER_OPTIONS } from "./bullmq.config.js";
 import type { ImageJobPayload } from "./image-queue.service.js";
 
-@Processor("image-generation")
+@Processor("image-generation", BULLMQ_WORKER_OPTIONS)
 export class ImageGenerationProcessor extends WorkerHost {
   private readonly logger = new Logger(ImageGenerationProcessor.name);
 

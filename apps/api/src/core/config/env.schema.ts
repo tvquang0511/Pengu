@@ -8,20 +8,25 @@ export const EnvSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
 
   DATABASE_URL: z.string().min(1).optional(),
+  REDIS_URL: z.string().optional(),
   REDIS_HOST: z.string().min(1).default("localhost"),
   REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
+  REDIS_PASSWORD: z.string().optional(),
+  BULLMQ_DRAIN_DELAY_SEC: z.coerce.number().int().min(1).optional().default(30),
+  BULLMQ_STALLED_INTERVAL_MS: z.coerce.number().int().min(5000).optional().default(300000),
+  BULLMQ_CONCURRENCY: z.coerce.number().int().min(1).max(10).optional().default(1),
 
   LLM_PROVIDER: z
     .enum(["auto", "gemini", "openai", "fallback", ""])
     .optional()
     .default("auto"),
   IMAGE_PROVIDER: z
-    .enum(["auto", "gemini", "openai", "cloudflare", "fallback", ""])
+    .enum(["auto", "gemini", "openai", "cloudflare", "pollinations", "huggingface", "together", "fallback", ""])
     .optional()
     .default("auto"),
 
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().optional().default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().optional().default("gemini-3.5-flash-lite"),
   GEMINI_IMAGE_MODEL: z.string().optional(),
 
   OPENAI_API_KEY: z.string().optional(),
@@ -33,7 +38,13 @@ export const EnvSchema = z.object({
     .string()
     .optional()
     .default("@cf/black-forest-labs/flux-1-schnell"),
-  CLOUDFLARE_FLUX_STEPS: z.coerce.number().int().min(1).max(8).optional().default(6),
+  CLOUDFLARE_FLUX_STEPS: z.coerce.number().int().min(1).max(8).optional().default(4),
+
+  POLLINATIONS_MODEL: z.string().optional().default("flux"),
+  HUGGINGFACE_API_TOKEN: z.string().optional(),
+  HUGGINGFACE_IMAGE_MODEL: z.string().optional().default("black-forest-labs/FLUX.1-schnell"),
+  TOGETHER_API_KEY: z.string().optional(),
+  TOGETHER_IMAGE_MODEL: z.string().optional().default("black-forest-labs/FLUX.1-schnell-Free"),
 
   STORAGE_PROVIDER: z
     .enum(["local", "s3", "r2", "minio", ""])

@@ -1,0 +1,16 @@
+node_modules
+.git
+.next
+dist
+storage
+apps/api/storage
+apps/api/data
+apps/web
+prototype
+tools
+docs
+.env
+.env.local
+apps/api/.env
+apps/web/.env*
+*.log

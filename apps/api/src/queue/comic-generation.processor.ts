@@ -3,9 +3,10 @@ import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import { PrismaService } from "../database/prisma.service.js";
 import { AiService } from "../modules/ai/ai.service.js";
+import { BULLMQ_WORKER_OPTIONS } from "./bullmq.config.js";
 import type { CreateComicJobPayload } from "./comic-queue.service.js";
 
-@Processor("comic-generation")
+@Processor("comic-generation", BULLMQ_WORKER_OPTIONS)
 export class ComicGenerationProcessor extends WorkerHost {
   private readonly logger = new Logger(ComicGenerationProcessor.name);
 
