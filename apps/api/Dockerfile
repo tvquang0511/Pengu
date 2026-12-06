@@ -19,7 +19,7 @@ COPY apps/api/prisma.config.ts apps/api/prisma.config.ts
 RUN pnpm install --frozen-lockfile --filter @storycanvas/api...
 
 COPY apps/api apps/api
-RUN pnpm --filter @storycanvas/api exec prisma generate
+RUN DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" pnpm --filter @storycanvas/api exec prisma generate
 RUN pnpm --filter @storycanvas/api build
 RUN pnpm --filter @storycanvas/api deploy --prod /prod/api
 
