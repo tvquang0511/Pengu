@@ -79,7 +79,7 @@ export function ExternalAiBridgePanel({
       } else {
         toast.info(
           `Đã copy JSON ${payload.panels.length} khung vào clipboard.`,
-          "Nếu bạn vừa cài hoặc reload Extension, hãy bấm F5 tải lại trang StoryCanvas này 1 lần (hoặc bấm Dán JSON trên bảng nổi góc phải).",
+          "Nếu bạn vừa cài hoặc reload Extension, hãy bấm F5 tải lại trang Pengu này 1 lần (hoặc bấm Dán JSON trên bảng nổi góc phải).",
         );
       }
     } catch (error) {

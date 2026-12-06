@@ -29,13 +29,13 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/95 backdrop-blur-sm">
       <div className="mx-auto flex min-h-16 max-w-[1520px] flex-wrap items-center justify-between gap-x-5 gap-y-0 px-4 sm:px-6 lg:flex-nowrap lg:px-10">
-        {/* Left: Monogram Wordmark ("SC.") */}
+        {/* Left: Monogram Wordmark ("Pengu.") */}
         <Link
           href="/dashboard"
-          aria-label="StoryCanvas AI — Tổng quan"
-          className="inline-flex min-h-11 items-center font-sans text-[26px] font-extrabold tracking-[-0.09em] text-ink"
+          aria-label="Pengu — Tổng quan"
+          className="inline-flex min-h-11 items-center font-sans text-[26px] font-extrabold tracking-[-0.06em] text-ink"
         >
-          SC<span className="text-vermilion">.</span>
+          Pengu<span className="text-vermilion">.</span>
         </Link>
 
         {/* Center: Full-height 64px Numbered Navigation with 2px vermilion underline */}

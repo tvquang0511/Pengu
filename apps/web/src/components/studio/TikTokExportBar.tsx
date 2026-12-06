@@ -25,7 +25,7 @@ export function TikTokExportBar({
     try {
       await downloadFileFromApi(
         apiClient.getVersionExportZipUrl(comicId, versionId),
-        `storycanvas-tiktok-slides.zip`,
+        `pengu-tiktok-slides.zip`,
       );
       toast.success("Đang tải file .zip về máy.");
     } catch (err) {

@@ -31,7 +31,7 @@ export class FallbackSvgImageProvider implements ImageGenerationProvider {
     const height = request.height ?? 768;
     const shirtColor = request.accentColors?.[0] ?? "#93C5FD";
     const secondColor = request.accentColors?.[1] ?? "#FDA4AF";
-    const label = escapeXml((request.title ?? "StoryCanvas Panel").slice(0, 42));
+    const label = escapeXml((request.title ?? "Pengu Panel").slice(0, 42));
     const sub = escapeXml((request.subtitle ?? "Hand-drawn minimalist draft").slice(0, 60));
 
     // Minimalist hand-drawn doodle style SVG converted to PNG via Sharp

@@ -39,9 +39,9 @@ async function bootstrap() {
   );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("StoryCanvas AI — API Documentation")
+    .setTitle("Pengu — API Documentation")
     .setDescription(
-      "Tài liệu REST API đầy đủ cho StoryCanvas AI: Thu thập nội dung (Discovery & Sources), Chuyển thể kịch bản (Stories), Storyboard (Comics), Vẽ ảnh & Render PNG (Images), và Theo dõi tiến độ (Workflows).",
+      "Tài liệu REST API đầy đủ cho Pengu: Thu thập nội dung (Discovery & Sources), Chuyển thể kịch bản (Stories), Storyboard (Comics), Vẽ ảnh & Render PNG (Images), và Theo dõi tiến độ (Workflows).",
     )
     .setVersion("1.1.0")
     .addTag("Discovery Sources", "Quản lý kho nguồn tin & quét tự động (Stage 1)")
@@ -64,7 +64,7 @@ async function bootstrap() {
       filter: true,
       displayRequestDuration: true,
     },
-    customSiteTitle: "StoryCanvas AI — Swagger API Docs",
+    customSiteTitle: "Pengu — Swagger API Docs",
   });
 
   const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);

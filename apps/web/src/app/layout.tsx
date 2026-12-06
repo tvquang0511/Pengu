@@ -32,7 +32,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "StoryCanvas AI — Xưởng Truyện Tranh Tối Giản",
+  title: "Pengu — Xưởng Truyện Tranh Tối Giản",
   description:
     "Xưởng sản xuất truyện tranh ngắn 1080×1350 phong cách bút mực tối giản.",
 };
@@ -57,7 +57,7 @@ export default function RootLayout({
               {children}
               <footer className="mt-10 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-hairline py-4 font-mono text-xs tracking-[0.04em] text-ink-secondary">
                 <span>
-                  STORYCANVAS AI <b className="mx-1">/</b> XƯỞNG TRUYỆN TRANH
+                  PENGU STUDIO <b className="mx-1">/</b> XƯỞNG TRUYỆN TRANH
                 </span>
                 <span>
                   TIKTOK PHOTO MODE <b className="mx-1">/</b> 1080 × 1350

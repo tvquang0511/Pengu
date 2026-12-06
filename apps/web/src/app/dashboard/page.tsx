@@ -287,7 +287,7 @@ export default function DashboardPage() {
                                 comic.id,
                                 version.id,
                               ),
-                              `storycanvas-v${version.versionNumber}.zip`,
+                              `pengu-v${version.versionNumber}.zip`,
                             ).catch((err) =>
                               toast.fromError(err, "Tải ZIP thất bại"),
                             )

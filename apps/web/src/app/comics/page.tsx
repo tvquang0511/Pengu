@@ -119,7 +119,7 @@ export default function ComicsLibraryPage() {
     try {
       await downloadFileFromApi(
         apiClient.getVersionExportZipUrl(item.comic.id, item.latestVersionId),
-        `storycanvas-${item.comic.id}.zip`,
+        `pengu-${item.comic.id}.zip`,
       );
       toast.success("Đang tải gói ZIP về máy.");
     } catch (error) {

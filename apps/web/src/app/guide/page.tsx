@@ -81,7 +81,7 @@ const EXTENSION_INSTALL_STEPS = [
     step: "01",
     title: "Tải & giải nén gói Extension",
     detail:
-      "Bấm nút Tải Extension (.zip) ở phía trên, sau đó giải nén ra một thư mục cố định trên máy (ví dụ: D:\\storycanvas-extension) và không xóa thư mục này sau khi cài.",
+      "Bấm nút Tải Extension (.zip) ở phía trên, sau đó giải nén ra một thư mục cố định trên máy (ví dụ: D:\\pengu-extension) và không xóa thư mục này sau khi cài.",
   },
   {
     step: "02",
@@ -112,9 +112,9 @@ const EXTENSION_USAGE_STEPS = [
   },
   {
     step: "02",
-    title: "Chọn công cụ & đẩy gói khung từ StoryCanvas",
+    title: "Chọn công cụ & đẩy gói khung từ Pengu",
     detail:
-      "Vào Xưởng Comic → bước 02 Vẽ tranh → chọn pill Gemini Pro hoặc ChatGPT → bấm nút Đẩy sang Extension.",
+      "Vào Xưởng Comic → bước 02 Vẽ tranh → chọn pill Gemini hoặc ChatGPT → bấm nút Đẩy sang Extension.",
   },
   {
     step: "03",
@@ -124,16 +124,16 @@ const EXTENSION_USAGE_STEPS = [
   },
   {
     step: "04",
-    title: "Tự động lưu ảnh về StoryCanvas",
+    title: "Tự động lưu ảnh về Pengu",
     detail:
-      "Extension tự điền prompt từng khung (nghỉ tự nhiên 6–10 giây giữa các khung), chờ vẽ xong và đẩy thẳng ảnh PNG về StoryCanvas. Bạn chỉ cần quay lại tab StoryCanvas bấm Render.",
+      "Extension tự điền prompt từng khung (nghỉ tự nhiên 6–10 giây giữa các khung), chờ vẽ xong và đẩy thẳng ảnh PNG về Pengu. Bạn chỉ cần quay lại tab Pengu bấm Render.",
   },
 ];
 
 const TROUBLESHOOTING = [
   {
-    issue: "Không thấy bảng nổi SC. ở góc dưới phải trang Gemini / ChatGPT",
-    fix: "Vào chrome://extensions kiểm tra StoryCanvas Web AI Assistant đã bật chưa, sau đó nhấn F5 tải lại tab Gemini / ChatGPT.",
+    issue: "Không thấy bảng nổi Pengu. ở góc dưới phải trang Gemini / ChatGPT",
+    fix: "Vào chrome://extensions kiểm tra Pengu Web AI Assistant đã bật chưa, sau đó nhấn F5 tải lại tab Gemini / ChatGPT.",
   },
   {
     issue: "AI trả lời bằng chữ thay vì vẽ ảnh ở một khung nào đó",
@@ -141,11 +141,11 @@ const TROUBLESHOOTING = [
   },
   {
     issue: "Hết lượt vẽ trên Gemini Pro giữa chừng",
-    fix: "Đổi sang tab ChatGPT (đã đăng nhập), bấm Dán JSON trên bảng nổi (hoặc đẩy lại từ StoryCanvas với pill ChatGPT), chọn khung đang dở và bấm Bắt đầu vẽ tiếp.",
+    fix: "Đổi sang tab ChatGPT (đã đăng nhập), bấm Dán JSON trên bảng nổi (hoặc đẩy lại từ Pengu với pill ChatGPT), chọn khung đang dở và bấm Bắt đầu vẽ tiếp.",
   },
   {
     issue: "Bấm Đẩy sang Extension nhưng trình duyệt không tự mở tab AI",
-    fix: "Gói JSON đã tự động copy vào clipboard. Mở tab gemini.google.com hoặc chatgpt.com, bấm nút SC. góc dưới phải → bấm Dán JSON.",
+    fix: "Gói JSON đã tự động copy vào clipboard. Mở tab gemini.google.com hoặc chatgpt.com, bấm nút Pengu. góc dưới phải → bấm Dán JSON.",
   },
 ];
 
@@ -170,8 +170,8 @@ export default function GuidePage() {
         serifSubtitle="Từ một mẩu chuyện ngắn đến bộ slide 1080×1350 sẵn sàng đăng."
         actions={
           <a
-            href="/downloads/storycanvas-web-ai-extension.zip"
-            download="storycanvas-web-ai-extension.zip"
+            href="/downloads/pengu-web-ai-extension.zip"
+            download="pengu-web-ai-extension.zip"
           >
             <StudioButton variant="primary">
               Tải Extension (.zip) ↓
@@ -273,24 +273,24 @@ export default function GuidePage() {
             <div className="max-w-2xl">
               <div className="flex flex-wrap items-center gap-3">
                 <EyebrowLabel index="DOWNLOAD">
-                  STORYCANVAS WEB AI ASSISTANT
+                  PENGU WEB AI ASSISTANT
                 </EyebrowLabel>
                 <StatusPill tone="ok">v1.2.0 · GEMINI + CHATGPT</StatusPill>
               </div>
               <h2 className="mt-2">Tải tiện ích Chrome chính thức</h2>
               <p className="mt-1.5 text-ink-secondary">
                 Cài 1 lần duy nhất — dùng được cho cả{" "}
-                <strong className="text-ink">Google Gemini Pro</strong> và{" "}
+                <strong className="text-ink">Google Gemini</strong> và{" "}
                 <strong className="text-ink">ChatGPT</strong>. Chạy trực tiếp
                 trên trình duyệt đã đăng nhập của bạn, tự điền prompt và tự đẩy
-                ảnh về StoryCanvas.
+                ảnh về Pengu.
               </p>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <a
-                href="/downloads/storycanvas-web-ai-extension.zip"
-                download="storycanvas-web-ai-extension.zip"
+                href="/downloads/pengu-web-ai-extension.zip"
+                download="pengu-web-ai-extension.zip"
               >
                 <StudioButton variant="primary">
                   Tải gói Extension (.zip) ↓

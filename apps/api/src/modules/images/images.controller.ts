@@ -81,7 +81,7 @@ export class ImagesController {
     res.setHeader("Content-Type", asset.mimeType ?? "image/png");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="storycanvas_v${versionNum}_slide-${pageNumber}_${shortId}.png"`,
+      `attachment; filename="pengu_v${versionNum}_slide-${pageNumber}_${shortId}.png"`,
     );
     res.send(buffer);
   }
