@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pengu Web AI Assistant",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Trợ lý bán tự động vẽ từng khung truyện trên Gemini & ChatGPT (Chrome thật) và đẩy thẳng ảnh về Pengu / Storage.",
   "permissions": ["storage", "tabs"],
   "host_permissions": [
@@ -11,6 +11,10 @@
     "https://chat.openai.com/*",
     "https://*.oaiusercontent.com/*",
     "https://*.blob.core.windows.net/*",
+    "https://pengu.io.vn/*",
+    "https://www.pengu.io.vn/*",
+    "https://*.vercel.app/*",
+    "https://*.onrender.com/*",
     "http://localhost:4000/*",
     "http://127.0.0.1:4000/*",
     "http://localhost:3000/*",
@@ -21,7 +25,13 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+      "matches": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*",
+        "https://pengu.io.vn/*",
+        "https://www.pengu.io.vn/*",
+        "https://*.vercel.app/*"
+      ],
       "js": ["content-storycanvas.js"],
       "run_at": "document_idle"
     },

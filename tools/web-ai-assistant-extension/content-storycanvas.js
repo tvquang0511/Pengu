@@ -1,5 +1,5 @@
 /**
- * Bridge script injected on StoryCanvas Web (http://localhost:3000)
+ * Bridge script injected on Pengu Web (localhost & pengu.io.vn)
  * Listens for window.postMessage({ type: "STORYCANVAS_EXTENSION_JOB", payload })
  * and forwards it to the extension background service worker.
  */
@@ -11,7 +11,7 @@ window.addEventListener("message", (event) => {
 
   if (data.type === "STORYCANVAS_EXTENSION_PING") {
     window.postMessage(
-      { type: "STORYCANVAS_EXTENSION_PONG", version: "1.2.0" },
+      { type: "STORYCANVAS_EXTENSION_PONG", version: "1.2.1" },
       "*",
     );
     return;
