@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -108,6 +109,18 @@ export class ComicsController {
     @Param("versionId", new ParseUUIDPipe()) versionId: string,
   ) {
     return this.comicVersionsService.approveStoryboardVersion(id, versionId);
+  }
+
+  @Delete(":id/versions/:versionId")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Xóa một phiên bản (ComicVersion) của bộ Comic",
+  })
+  deleteVersion(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+  ) {
+    return this.comicVersionsService.deleteVersion(id, versionId);
   }
 
   @Post(":id/approve")

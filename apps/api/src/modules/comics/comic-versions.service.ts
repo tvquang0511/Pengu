@@ -257,4 +257,30 @@ export class ComicVersionsService {
 
     return this.comicsService.findOne(comicId);
   }
+
+  async deleteVersion(comicId: string, versionId: string) {
+    const versions = await this.prisma.comicVersion.findMany({
+      where: { comicId },
+      select: { id: true, versionNumber: true },
+    });
+
+    const target = versions.find((v) => v.id === versionId);
+    if (!target) {
+      throw new NotFoundException(
+        `ComicVersion "${versionId}" not found for Comic "${comicId}"`,
+      );
+    }
+
+    if (versions.length <= 1) {
+      throw new BadRequestException(
+        "Không thể xóa phiên bản duy nhất của bộ Comic.",
+      );
+    }
+
+    await this.prisma.comicVersion.delete({
+      where: { id: versionId },
+    });
+
+    return this.comicsService.findOne(comicId);
+  }
 }

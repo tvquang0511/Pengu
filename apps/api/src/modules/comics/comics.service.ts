@@ -168,7 +168,6 @@ export class ComicsService {
         },
         versions: {
           orderBy: { versionNumber: "desc" },
-          take: 1,
           select: {
             id: true,
             versionNumber: true,

@@ -200,6 +200,11 @@ export const comicsApi = {
       body: JSON.stringify({ artStyleId }),
     }),
 
+  deleteComicVersion: (comicId: string, versionId: string) =>
+    request<ComicDetailResponse>(`/comics/${comicId}/versions/${versionId}`, {
+      method: "DELETE",
+    }),
+
   getWorkflow: (id: string) =>
     request<WorkflowResponseDto>(`/workflows/${id}`),
 };

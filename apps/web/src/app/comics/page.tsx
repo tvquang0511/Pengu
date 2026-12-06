@@ -14,7 +14,9 @@ import type { ComicResponseDto } from "@/types/api";
 
 interface ComicCardSummary {
   comic: ComicResponseDto;
-  latestVersionId: string | null;
+  displayVersionId: string | null;
+  displayVersionNumber: number | null;
+  versionCount: number;
   totalPanels: number;
   generatedCount: number;
   renderedCount: number;
@@ -22,10 +24,11 @@ interface ComicCardSummary {
   recommendedHref: string;
 }
 
-function summarizeComic(comic: ComicResponseDto): ComicCardSummary {
-  const latestVersion = comic.versions?.[0];
-  const panels = latestVersion?.panels ?? [];
-  const totalPanels = latestVersion?.totalPanels ?? panels.length;
+function inspectVersion(
+  version: NonNullable<ComicResponseDto["versions"]>[number],
+) {
+  const panels = version.panels ?? [];
+  const totalPanels = version.totalPanels ?? panels.length;
 
   let generatedCount = 0;
   let renderedCount = 0;
@@ -46,7 +49,30 @@ function summarizeComic(comic: ComicResponseDto): ComicCardSummary {
     }
   }
 
-  const thumbnailAssetId = firstRenderedId ?? firstPanelImageId;
+  return {
+    version,
+    totalPanels,
+    generatedCount,
+    renderedCount,
+    thumbnailAssetId: firstRenderedId ?? firstPanelImageId,
+  };
+}
+
+function summarizeComic(comic: ComicResponseDto): ComicCardSummary {
+  const versions = comic.versions ?? [];
+  const inspected = versions.map(inspectVersion);
+
+  const chosen =
+    inspected.find((v) => v.renderedCount > 0) ??
+    inspected.find((v) => v.generatedCount > 0) ??
+    inspected[0] ??
+    null;
+
+  const totalPanels = chosen?.totalPanels ?? 0;
+  const generatedCount = chosen?.generatedCount ?? 0;
+  const renderedCount = chosen?.renderedCount ?? 0;
+  const thumbnailAssetId = chosen?.thumbnailAssetId ?? null;
+
   const recommendedHref =
     renderedCount > 0
       ? `/comics/${comic.id}/render`
@@ -56,7 +82,9 @@ function summarizeComic(comic: ComicResponseDto): ComicCardSummary {
 
   return {
     comic,
-    latestVersionId: latestVersion?.id ?? null,
+    displayVersionId: chosen?.version.id ?? null,
+    displayVersionNumber: chosen?.version.versionNumber ?? null,
+    versionCount: versions.length,
     totalPanels,
     generatedCount,
     renderedCount,
@@ -114,11 +142,11 @@ export default function ComicsLibraryPage() {
   }, [summaries, search, filter]);
 
   async function handleQuickZip(item: ComicCardSummary) {
-    if (!item.latestVersionId) return;
+    if (!item.displayVersionId) return;
     setDownloadingId(item.comic.id);
     try {
       await downloadFileFromApi(
-        apiClient.getVersionExportZipUrl(item.comic.id, item.latestVersionId),
+        apiClient.getVersionExportZipUrl(item.comic.id, item.displayVersionId),
         `pengu-${item.comic.id}.zip`,
       );
       toast.success("Đang tải gói ZIP về máy.");
@@ -250,7 +278,11 @@ export default function ComicsLibraryPage() {
                   {/* Cream Print Mat 4:3 */}
                   <Link href={item.recommendedHref} className="mx-4 block">
                     <PrintMatFrame
-                      frameCode={`${generatedCount}/${totalPanels} PANELS`}
+                      frameCode={
+                        item.displayVersionNumber
+                          ? `v${item.displayVersionNumber} · ${renderedCount > 0 ? `${renderedCount}/${totalPanels} RENDERED` : `${generatedCount}/${totalPanels} PANELS`}`
+                          : `${generatedCount}/${totalPanels} PANELS`
+                      }
                     >
                       {thumbnailAssetId ? (
                         <img
@@ -273,17 +305,22 @@ export default function ComicsLibraryPage() {
                     >
                       {comic.title}
                     </Link>
-                    {comic.artStyle?.name && (
-                      <span className="sc-tag justify-self-start">
-                        {comic.artStyle.name}
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {comic.artStyle?.name && (
+                        <span className="sc-tag">{comic.artStyle.name}</span>
+                      )}
+                      {item.versionCount > 1 && item.displayVersionNumber && (
+                        <span className="sc-tag font-mono">
+                          Hiển thị v{item.displayVersionNumber} · {item.versionCount} bản
+                        </span>
+                      )}
+                    </div>
                     <StudioButton
                       variant="secondary"
                       className="justify-self-start"
                       disabled={
                         renderedCount === 0 ||
-                        !item.latestVersionId ||
+                        !item.displayVersionId ||
                         downloadingId === comic.id
                       }
                       onClick={() => void handleQuickZip(item)}

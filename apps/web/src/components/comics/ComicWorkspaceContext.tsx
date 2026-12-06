@@ -62,6 +62,7 @@ export function ComicWorkspaceProvider({
   const [comic, setComic] = useState<ComicDetailResponse | null>(null);
   const [artStyles, setArtStyles] = useState<ArtStyleResponseDto[]>([]);
   const [changingStyle, setChangingStyle] = useState(false);
+  const [deletingVersion, setDeletingVersion] = useState(false);
   const [showStyleRefModal, setShowStyleRefModal] = useState(false);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     null,
@@ -101,6 +102,65 @@ export function ComicWorkspaceProvider({
     }
   }
 
+  function pickPreferredVersionId(
+    versions: ComicVersionDetail[] | undefined,
+  ): string | null {
+    if (!versions || versions.length === 0) return null;
+    const rendered = versions.find((v) =>
+      v.panels?.some((p) => p.assets?.some((a) => a.type === "COMIC_PAGE")),
+    );
+    if (rendered) return rendered.id;
+    const withImages = versions.find((v) =>
+      v.panels?.some((p) => p.assets?.some((a) => a.type === "PANEL_IMAGE")),
+    );
+    if (withImages) return withImages.id;
+    return versions[0]?.id ?? null;
+  }
+
+  function getVersionLabel(v: ComicVersionDetail): string {
+    const panels = v.panels ?? [];
+    const hasRender = panels.some((p) =>
+      p.assets?.some((a) => a.type === "COMIC_PAGE"),
+    );
+    const hasImage = panels.some((p) =>
+      p.assets?.some((a) => a.type === "PANEL_IMAGE"),
+    );
+    const suffix = hasRender
+      ? "đã render"
+      : hasImage
+        ? "đã vẽ"
+        : "chưa vẽ";
+    return `v${v.versionNumber} (${v.totalPanels} khung · ${suffix})`;
+  }
+
+  async function handleDeleteActiveVersion() {
+    if (!comic || !activeVersion) return;
+    if ((comic.versions?.length ?? 0) <= 1) {
+      toast.warning("Không thể xóa phiên bản duy nhất của bộ Comic.");
+      return;
+    }
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn xóa phiên bản v${activeVersion.versionNumber} (${activeVersion.totalPanels} khung) không? Hành động này không thể hoàn tác.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingVersion(true);
+    try {
+      const deletedNumber = activeVersion.versionNumber;
+      const updated = await apiClient.deleteComicVersion(
+        comicId,
+        activeVersion.id,
+      );
+      setComic(updated);
+      setSelectedVersionId(pickPreferredVersionId(updated.versions));
+      toast.success(`Đã xóa phiên bản v${deletedNumber}.`);
+    } catch (error) {
+      toast.fromError(error, "Không thể xóa phiên bản");
+    } finally {
+      setDeletingVersion(false);
+    }
+  }
+
   const refreshComic = useCallback(async () => {
     try {
       const data = await apiClient.getComicById(comicId);
@@ -109,7 +169,7 @@ export function ComicWorkspaceProvider({
         if (prev && data.versions?.some((v) => v.id === prev)) {
           return prev;
         }
-        return data.versions?.[0]?.id ?? null;
+        return pickPreferredVersionId(data.versions);
       });
     } catch (error) {
       toast.fromError(error, "Không tải được thông tin Comic");
@@ -273,20 +333,34 @@ export function ComicWorkspaceProvider({
             )}
 
             {comic?.versions && comic.versions.length > 0 && (
-              <label className="grid gap-1.5 text-xs text-ink-secondary">
-                <span>Phiên bản</span>
-                <select
-                  value={activeVersion?.id ?? ""}
-                  onChange={(e) => setSelectedVersionId(e.target.value)}
-                  className="min-h-11 border border-hairline bg-canvas px-3 font-mono text-sm text-ink outline-none focus:border-vermilion"
-                >
-                  {comic.versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      v{v.versionNumber} ({v.totalPanels} khung)
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="flex items-end gap-2">
+                <label className="grid gap-1.5 text-xs text-ink-secondary">
+                  <span>Phiên bản</span>
+                  <select
+                    value={activeVersion?.id ?? ""}
+                    onChange={(e) => setSelectedVersionId(e.target.value)}
+                    className="min-h-11 border border-hairline bg-canvas px-3 font-mono text-sm text-ink outline-none focus:border-vermilion"
+                  >
+                    {comic.versions.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {getVersionLabel(v)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {comic.versions.length > 1 && activeVersion && (
+                  <StudioButton
+                    variant="secondary"
+                    disabled={deletingVersion}
+                    className="!text-[var(--status-danger)] hover:!border-[var(--status-danger)]"
+                    onClick={() => void handleDeleteActiveVersion()}
+                  >
+                    {deletingVersion
+                      ? "Đang xóa..."
+                      : `Xóa v${activeVersion.versionNumber}`}
+                  </StudioButton>
+                )}
+              </div>
             )}
 
             <StudioButton
