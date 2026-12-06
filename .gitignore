@@ -37,3 +37,7 @@ coverage/
 
 # Local design prototype (reference only)
 /prototype/
+
+# Private local seed scripts & data (never commit)
+*.local.mjs
+*.local.json

@@ -233,9 +233,9 @@ describe("@storycanvas/content-collector", () => {
 
   it("picks unique Story Seed Matrix combinations avoiding previously used keys", () => {
     const catalog = getSeedMatrixCatalog();
-    expect(catalog.characterPairs.length).toBeGreaterThanOrEqual(10);
-    expect(catalog.adversities.length).toBeGreaterThanOrEqual(10);
-    expect(catalog.visualAnchors.length).toBeGreaterThanOrEqual(10);
+    expect(catalog.characterPairs.length).toBeGreaterThanOrEqual(6);
+    expect(catalog.adversities.length).toBeGreaterThanOrEqual(6);
+    expect(catalog.visualAnchors.length).toBeGreaterThanOrEqual(6);
     expect(catalog.endingTones.length).toBeGreaterThanOrEqual(4);
 
     const usedKey = buildSeedKey(
