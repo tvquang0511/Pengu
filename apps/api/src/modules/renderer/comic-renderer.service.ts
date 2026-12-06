@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import sharp, { type OverlayOptions } from "sharp";
 import { StorageService } from "../../core/storage/storage.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
-import { postProcessArtworkForStyle } from "./image-postprocess.util.js";
+import {
+  postProcessArtworkForStyle,
+  trimOuterCanvasMargin,
+} from "./image-postprocess.util.js";
 import {
   buildPanelOverlaySvg,
   resolveEffectiveNarration,
@@ -70,7 +73,11 @@ export class ComicRendererService {
       try {
         const raw = await this.storage.readFileBuffer(selectedAsset.storageKey);
         const cleanedArt = await postProcessArtworkForStyle(raw, style);
-        const resizedArt = await sharp(cleanedArt)
+        const croppedArt =
+          style.artworkFit === "contain"
+            ? await trimOuterCanvasMargin(cleanedArt, style.canvasBg)
+            : cleanedArt;
+        const resizedArt = await sharp(croppedArt)
           .resize(artTargetW, artTargetH, {
             fit: style.artworkFit,
             background: bgRgba,

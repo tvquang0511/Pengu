@@ -145,8 +145,8 @@ export class PanelUploadService {
       artStyle.basePrompt,
       "",
       "## 2. STRICT RULES (DO NOT VIOLATE)",
-      "- Aspect ratio: Vertical 4:5 (portrait) on a PURE SOLID WHITE (#FFFFFF) background.",
-      "- Leave ~22% clean empty white space at the TOP of the frame (so I can add Vietnamese caption boxes later).",
+      "- Aspect ratio: Vertical 4:5 (portrait).",
+      "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions will be placed separately outside the artwork).",
       "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS anywhere inside the image.",
       "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
       "- Wholesome, safe-for-work emotional storytelling illustration.",
@@ -244,8 +244,8 @@ export class PanelUploadService {
               `We will create a consistent ${version.panels.length}-panel vertical comic series titled "${version.comic.title}".`,
               `ART STYLE: ${artStyle.basePrompt}`,
               "STRICT RULES FOR ALL PANELS:",
-              "- Aspect ratio: Vertical 4:5 portrait on a PURE SOLID WHITE (#FFFFFF) background.",
-              "- Leave ~22% clean empty white space at the TOP of the frame for captions.",
+              "- Aspect ratio: Vertical 4:5 portrait.",
+              "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions are added separately).",
               "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS.",
               "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
               "",
@@ -258,7 +258,7 @@ export class PanelUploadService {
           : [
               `Now generate ONLY Panel #${p.panelNumber} in the exact same art style and character design as Panel #1:`,
               sceneBlock,
-              "- Rules: Vertical 4:5 portrait, pure #FFFFFF white background, ~22% empty top space, STRICTLY NO TEXT, NO SPEECH BUBBLES.",
+              "- Rules: Vertical 4:5 portrait, full-bleed edge-to-edge illustration (no extra blank white top margin or outer border), STRICTLY NO TEXT, NO SPEECH BUBBLES.",
             ].join("\n");
 
       return {

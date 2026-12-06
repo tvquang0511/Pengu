@@ -124,7 +124,7 @@ export class GeminiImageProvider implements ImageGenerationProvider {
       text: [
         "GENERATION RULES:",
         "- Draw a brand-new vertical 4:5 portrait comic illustration matching the scene description below.",
-        "- Leave ~22% clean empty white space at the TOP of the frame for Vietnamese caption boxes.",
+        "- Fill the entire frame edge-to-edge with the illustration (do NOT add extra blank white borders or empty top margin — captions will be rendered separately).",
         "- STRICTLY NO text, NO letters, NO speech bubbles, NO captions, NO watermarks.",
         "",
         fullPrompt,
