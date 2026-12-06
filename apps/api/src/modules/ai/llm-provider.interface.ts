@@ -4,8 +4,29 @@ import type {
   StoryScoreResultDto,
   StoryboardResultDto,
 } from "../../schemas/index.js";
+import type {
+  StoryLocalizationPromptInput,
+  StoryLocalizationResultDto,
+} from "./prompts/story-localization.prompt.js";
+import type {
+  StorySeedGenerationResultDto,
+  StorySeedPromptInput,
+} from "./prompts/story-seed.prompt.js";
+
+export type { StoryLocalizationPromptInput, StoryLocalizationResultDto };
+export type { StorySeedPromptInput, StorySeedGenerationResultDto };
 
 export type LlmProviderName = "gemini" | "openai" | "fallback";
+
+export interface LlmLocalizationOutput {
+  result: StoryLocalizationResultDto;
+  telemetry: LlmTelemetryDto;
+}
+
+export interface LlmSeedGenerationOutput {
+  result: StorySeedGenerationResultDto;
+  telemetry: LlmTelemetryDto;
+}
 
 export interface StoryAdaptationPromptInput {
   title: string;
@@ -59,4 +80,10 @@ export interface LlmProvider {
   adaptStory(input: StoryAdaptationPromptInput): Promise<LlmAdaptationOutput>;
   generateStoryboard(input: StoryboardPromptInput): Promise<LlmStoryboardOutput>;
   scoreStory(input: StoryScoringPromptInput): Promise<LlmScoringOutput>;
+  localizeStory(
+    input: StoryLocalizationPromptInput,
+  ): Promise<LlmLocalizationOutput>;
+  generateStoryFromSeed(
+    input: StorySeedPromptInput,
+  ): Promise<LlmSeedGenerationOutput>;
 }

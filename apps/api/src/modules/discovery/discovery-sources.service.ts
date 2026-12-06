@@ -52,6 +52,42 @@ const DEFAULT_TAM_SU_SOURCES = [
       limit: 10,
     },
   },
+  {
+    name: "Reddit - r/unsentletters (Thư chưa gửi)",
+    type: "REDDIT" as const,
+    category: "tinh-yeu",
+    language: "en",
+    isEnabled: true,
+    autoScore: true,
+    fetchFullArticle: false,
+    config: {
+      subreddit: "unsentletters",
+      sort: "top",
+      timeRange: "week",
+      limit: 10,
+      minUpvotes: 100,
+      minLength: 250,
+      localizeToVi: true,
+    },
+  },
+  {
+    name: "Reddit - r/BreakUps (Chuyện chia tay)",
+    type: "REDDIT" as const,
+    category: "tinh-yeu",
+    language: "en",
+    isEnabled: false,
+    autoScore: true,
+    fetchFullArticle: false,
+    config: {
+      subreddit: "BreakUps",
+      sort: "top",
+      timeRange: "week",
+      limit: 10,
+      minUpvotes: 100,
+      minLength: 300,
+      localizeToVi: true,
+    },
+  },
 ];
 
 @Injectable()

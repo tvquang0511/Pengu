@@ -81,6 +81,9 @@ export class DiscoveryIngestService {
     const created: any[] = [];
 
     for (const item of unique) {
+      const shouldLocalize =
+        Boolean(item.metadata?.localizeToVi) && item.language !== "vi";
+
       const story = await this.prisma.story.create({
         data: {
           title: item.title.slice(0, 500),
@@ -100,7 +103,18 @@ export class DiscoveryIngestService {
               contentHash: item.contentHash,
               extractor: item.metadata?.extractor,
               engagementScore: item.engagementScore,
-              scoringStatus: options.autoScore ? "QUEUED" : "IDLE",
+              subreddit: item.metadata?.subreddit,
+              upvotes: item.metadata?.upvotes,
+              numComments: item.metadata?.numComments,
+              seed: item.metadata?.seed,
+              localizeToVi: shouldLocalize,
+              localizationStatus: shouldLocalize ? "PENDING" : "SKIPPED",
+              rawOriginalTitle: shouldLocalize
+                ? item.title.slice(0, 500)
+                : undefined,
+              rawOriginalText: shouldLocalize ? item.originalText : undefined,
+              scoringStatus:
+                options.autoScore || shouldLocalize ? "QUEUED" : "IDLE",
               decision: "PENDING",
               collectedAt: new Date().toISOString(),
             },
@@ -108,7 +122,7 @@ export class DiscoveryIngestService {
         },
       });
 
-      if (options.autoScore) {
+      if (options.autoScore || shouldLocalize) {
         await this.scoringQueue.enqueue(story.id, "auto");
       }
 

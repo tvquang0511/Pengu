@@ -69,6 +69,20 @@ export interface UrlBatchCollectorConfig {
   maxConcurrency?: number;
 }
 
+export interface RedditCollectorConfig {
+  subreddit: string;
+  sort?: "top" | "hot" | "new";
+  timeRange?: "day" | "week" | "month" | "year" | "all";
+  limit?: number;
+  minUpvotes?: number;
+  minLength?: number;
+  includeNsfw?: boolean;
+  localizeToVi?: boolean;
+  sourceName?: string;
+  language?: string;
+  category?: string;
+}
+
 export interface ContentCollector<TConfig = Record<string, unknown>> {
   readonly type: CollectorSourceType;
   collect(config: TConfig): Promise<CollectedItem[]>;

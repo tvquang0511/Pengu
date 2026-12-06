@@ -1,14 +1,19 @@
 import { Injectable, Logger } from "@nestjs/common";
 import type {
   LlmAdaptationOutput,
+  LlmLocalizationOutput,
   LlmProvider,
   LlmScoringOutput,
+  LlmSeedGenerationOutput,
   LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryLocalizationPromptInput,
   StoryScoringPromptInput,
+  StorySeedPromptInput,
   StoryboardPromptInput,
 } from "./llm-provider.interface.js";
 import { buildStoryAdaptationPrompt } from "./prompts/story-adaptation.prompt.js";
+import { buildStorySeedPrompt } from "./prompts/story-seed.prompt.js";
 import { buildStoryboardPrompt } from "./prompts/storyboard.prompt.js";
 import { FallbackLlmProvider } from "./providers/fallback-llm.provider.js";
 import { GeminiLlmProvider } from "./providers/gemini-llm.provider.js";
@@ -83,6 +88,11 @@ export class AiService {
     return `${systemInstruction}\n\n---\n\n${userPrompt}`;
   }
 
+  buildManualSeedPrompt(input: StorySeedPromptInput): string {
+    const { systemInstruction, userPrompt } = buildStorySeedPrompt(input);
+    return `${systemInstruction}\n\n---\n\n${userPrompt}`;
+  }
+
   async adaptStory(
     input: StoryAdaptationPromptInput,
     requestedProvider: RequestedLlmProvider = "auto",
@@ -144,6 +154,50 @@ export class AiService {
           `Provider "${provider.name}" failed (${(error as Error).message}). Falling back to deterministic scorer.`,
         );
         return this.fallbackProvider.scoreStory(input);
+      }
+      throw error;
+    }
+  }
+
+  async localizeStory(
+    input: StoryLocalizationPromptInput,
+    requestedProvider: RequestedLlmProvider = "auto",
+  ): Promise<LlmLocalizationOutput> {
+    const provider = this.resolveProvider(requestedProvider);
+    this.logger.log(
+      `Localizing story "${input.title}" using provider "${provider.name}"`,
+    );
+
+    try {
+      return await provider.localizeStory(input);
+    } catch (error) {
+      if (provider.name !== "fallback") {
+        this.logger.warn(
+          `Provider "${provider.name}" failed localization (${(error as Error).message}). Falling back to original text.`,
+        );
+        return this.fallbackProvider.localizeStory(input);
+      }
+      throw error;
+    }
+  }
+
+  async generateStoryFromSeed(
+    input: StorySeedPromptInput,
+    requestedProvider: RequestedLlmProvider = "auto",
+  ): Promise<LlmSeedGenerationOutput> {
+    const provider = this.resolveProvider(requestedProvider);
+    this.logger.log(
+      `Generating story from seed (${input.visualAnchor}) using provider "${provider.name}"`,
+    );
+
+    try {
+      return await provider.generateStoryFromSeed(input);
+    } catch (error) {
+      if (provider.name !== "fallback") {
+        this.logger.warn(
+          `Provider "${provider.name}" failed seed generation (${(error as Error).message}). Falling back to deterministic template.`,
+        );
+        return this.fallbackProvider.generateStoryFromSeed(input);
       }
       throw error;
     }

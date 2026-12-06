@@ -3,6 +3,7 @@ import type {
   CollectorSourceType,
   ContentCollector,
 } from "../types.js";
+import { RedditCollector } from "./reddit.collector.js";
 import { RssCollector } from "./rss.collector.js";
 import { UrlBatchCollector } from "./url-batch.collector.js";
 
@@ -15,6 +16,7 @@ export class CollectorRegistry {
   constructor(fetchImpl: typeof fetch = fetch) {
     this.register(new RssCollector(fetchImpl));
     this.register(new UrlBatchCollector(fetchImpl));
+    this.register(new RedditCollector(fetchImpl));
   }
 
   register<TConfig>(collector: ContentCollector<TConfig>): void {

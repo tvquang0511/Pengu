@@ -6,15 +6,27 @@ import {
 } from "../../../schemas/index.js";
 import type {
   LlmAdaptationOutput,
+  LlmLocalizationOutput,
   LlmProvider,
   LlmScoringOutput,
+  LlmSeedGenerationOutput,
   LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryLocalizationPromptInput,
   StoryScoringPromptInput,
+  StorySeedPromptInput,
   StoryboardPromptInput,
 } from "../llm-provider.interface.js";
 import { STORY_ADAPTATION_PROMPT_VERSION } from "../prompts/story-adaptation.prompt.js";
+import {
+  STORY_LOCALIZATION_PROMPT_VERSION,
+  StoryLocalizationResultSchema,
+} from "../prompts/story-localization.prompt.js";
 import { STORY_SCORING_PROMPT_VERSION } from "../prompts/story-scoring.prompt.js";
+import {
+  STORY_SEED_PROMPT_VERSION,
+  StorySeedGenerationResultSchema,
+} from "../prompts/story-seed.prompt.js";
 import { STORYBOARD_PROMPT_VERSION } from "../prompts/storyboard.prompt.js";
 
 @Injectable()
@@ -243,6 +255,63 @@ export class FallbackLlmProvider implements LlmProvider {
         promptVersion: STORY_SCORING_PROMPT_VERSION,
         inputTokens: Math.ceil(input.originalText.length / 4),
         outputTokens: 120,
+        latencyMs: Date.now() - startedAt,
+      },
+    };
+  }
+
+  async localizeStory(
+    input: StoryLocalizationPromptInput,
+  ): Promise<LlmLocalizationOutput> {
+    const startedAt = Date.now();
+    const result = StoryLocalizationResultSchema.parse({
+      title: input.title.slice(0, 280),
+      localizedText: input.originalText.slice(0, 7800),
+      culturalNotes:
+        "Giữ nguyên văn bản gốc (chưa cấu hình GEMINI_API_KEY / OPENAI_API_KEY để tự Việt hóa).",
+    });
+
+    return {
+      result,
+      telemetry: {
+        provider: this.name,
+        model: "deterministic-localizer-v1",
+        promptVersion: STORY_LOCALIZATION_PROMPT_VERSION,
+        inputTokens: Math.ceil(input.originalText.length / 4),
+        outputTokens: Math.ceil(result.localizedText.length / 4),
+        latencyMs: Date.now() - startedAt,
+      },
+    };
+  }
+
+  async generateStoryFromSeed(
+    input: StorySeedPromptInput,
+  ): Promise<LlmSeedGenerationOutput> {
+    const startedAt = Date.now();
+    const title = `Kỷ niệm gắn với ${input.visualAnchor.toLowerCase()}`;
+    const storyText = [
+      `Tôi vẫn còn giữ ${input.visualAnchor.toLowerCase()} từ ngày hai đứa còn bên nhau. Hồi đó, chúng tôi là ${input.characterPair.toLowerCase()}.`,
+      `Mọi chuyện tưởng như cứ bình yên trôi qua cho đến khi biến cố ập tới: ${input.adversity.toLowerCase()}.`,
+      `Đêm cuối cùng đứng dưới ánh đèn đường, tôi chỉ kịp nắm chặt ${input.visualAnchor.toLowerCase()} trong tay mà không thốt nên lời. "${input.endingToneLabel}" là tất cả những gì còn ở lại sau ngày hôm ấy.`,
+      input.customNote?.trim()
+        ? `Ghi chú bổ sung: ${input.customNote.trim()}`
+        : `Dù thời gian đã đi qua rất lâu, mỗi lần nhìn thấy ${input.visualAnchor.toLowerCase()}, ký ức về người năm ấy vẫn vẹn nguyên như vừa mới hôm qua.`,
+    ].join("\n\n");
+
+    const result = StorySeedGenerationResultSchema.parse({
+      title: title.slice(0, 280),
+      storyText,
+      suggestedHook: `Mỗi lần nhìn thấy ${input.visualAnchor.toLowerCase()}, tôi lại nhớ đến ngày hai đứa lạc mất nhau.`,
+    });
+
+    return {
+      result,
+      telemetry: {
+        provider: this.name,
+        model: "deterministic-seed-v1",
+        promptVersion: STORY_SEED_PROMPT_VERSION,
+        inputTokens: 120,
+        outputTokens: Math.ceil(storyText.length / 4),
         latencyMs: Date.now() - startedAt,
       },
     };

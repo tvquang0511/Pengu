@@ -48,10 +48,57 @@ export class StoryScoringProcessor extends WorkerHost {
     });
 
     try {
+      let effectiveTitle = story.title;
+      let effectiveText = story.originalText ?? story.title;
+      let effectiveLanguage = story.language;
+      let localizationPatch: Record<string, unknown> = {};
+
+      const needsLocalization =
+        Boolean(currentDiscovery.localizeToVi) &&
+        currentDiscovery.localizationStatus !== "COMPLETED" &&
+        story.language !== "vi";
+
+      if (needsLocalization) {
+        const rawTitle =
+          (currentDiscovery.rawOriginalTitle as string | undefined) ??
+          story.title;
+        const rawText =
+          (currentDiscovery.rawOriginalText as string | undefined) ??
+          story.originalText ??
+          story.title;
+
+        const localized = await this.aiService.localizeStory(
+          {
+            title: rawTitle,
+            originalText: rawText,
+            sourceName: story.sourceTitle,
+            sourceLanguage: story.language,
+          },
+          provider,
+        );
+
+        effectiveTitle = localized.result.title;
+        effectiveText = localized.result.localizedText;
+        effectiveLanguage =
+          localized.telemetry.provider === "fallback" ? story.language : "vi";
+
+        localizationPatch = {
+          rawOriginalTitle: rawTitle,
+          rawOriginalText: rawText,
+          localizationStatus:
+            localized.telemetry.provider === "fallback"
+              ? "FALLBACK"
+              : "COMPLETED",
+          culturalNotes: localized.result.culturalNotes,
+          localizationTelemetry: localized.telemetry,
+          localizedAt: new Date().toISOString(),
+        };
+      }
+
       const { result, telemetry } = await this.aiService.scoreStory(
         {
-          title: story.title,
-          originalText: story.originalText ?? story.title,
+          title: effectiveTitle,
+          originalText: effectiveText,
           sourceTitle: story.sourceTitle,
         },
         provider,
@@ -60,10 +107,14 @@ export class StoryScoringProcessor extends WorkerHost {
       await this.prisma.story.update({
         where: { id: storyId },
         data: {
+          title: effectiveTitle.slice(0, 500),
+          originalText: effectiveText,
+          language: effectiveLanguage,
           metadata: {
             ...currentMeta,
             discovery: {
               ...currentDiscovery,
+              ...localizationPatch,
               scoringStatus: "COMPLETED",
               score: result,
               llmTelemetry: telemetry,
@@ -74,7 +125,7 @@ export class StoryScoringProcessor extends WorkerHost {
       });
 
       this.logger.log(
-        `Scored storyId=${storyId}: overall=${result.overallScore}/100 via ${telemetry.provider}`,
+        `Scored storyId=${storyId}: overall=${result.overallScore}/100 via ${telemetry.provider}${needsLocalization ? " (localized)" : ""}`,
       );
       return { storyId, score: result, telemetry };
     } catch (error) {

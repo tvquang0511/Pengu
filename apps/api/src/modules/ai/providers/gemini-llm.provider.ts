@@ -6,11 +6,15 @@ import {
 } from "../../../schemas/index.js";
 import type {
   LlmAdaptationOutput,
+  LlmLocalizationOutput,
   LlmProvider,
   LlmScoringOutput,
+  LlmSeedGenerationOutput,
   LlmStoryboardOutput,
   StoryAdaptationPromptInput,
+  StoryLocalizationPromptInput,
   StoryScoringPromptInput,
+  StorySeedPromptInput,
   StoryboardPromptInput,
 } from "../llm-provider.interface.js";
 import {
@@ -18,9 +22,19 @@ import {
   buildStoryAdaptationPrompt,
 } from "../prompts/story-adaptation.prompt.js";
 import {
+  STORY_LOCALIZATION_PROMPT_VERSION,
+  StoryLocalizationResultSchema,
+  buildStoryLocalizationPrompt,
+} from "../prompts/story-localization.prompt.js";
+import {
   STORY_SCORING_PROMPT_VERSION,
   buildStoryScoringPrompt,
 } from "../prompts/story-scoring.prompt.js";
+import {
+  STORY_SEED_PROMPT_VERSION,
+  StorySeedGenerationResultSchema,
+  buildStorySeedPrompt,
+} from "../prompts/story-seed.prompt.js";
 import {
   STORYBOARD_PROMPT_VERSION,
   buildStoryboardPrompt,
@@ -180,6 +194,49 @@ export class GeminiLlmProvider implements LlmProvider {
         provider: this.name,
         model: res.model,
         promptVersion: STORY_SCORING_PROMPT_VERSION,
+        inputTokens: res.inputTokens,
+        outputTokens: res.outputTokens,
+        latencyMs: res.latencyMs,
+      },
+    };
+  }
+
+  async localizeStory(
+    input: StoryLocalizationPromptInput,
+  ): Promise<LlmLocalizationOutput> {
+    const { systemInstruction, userPrompt } =
+      buildStoryLocalizationPrompt(input);
+    const res = await this.callGemini(systemInstruction, userPrompt, 0.45);
+    const parsedJson = extractJsonObject(res.rawText);
+    const validated = StoryLocalizationResultSchema.parse(parsedJson);
+
+    return {
+      result: validated,
+      telemetry: {
+        provider: this.name,
+        model: res.model,
+        promptVersion: STORY_LOCALIZATION_PROMPT_VERSION,
+        inputTokens: res.inputTokens,
+        outputTokens: res.outputTokens,
+        latencyMs: res.latencyMs,
+      },
+    };
+  }
+
+  async generateStoryFromSeed(
+    input: StorySeedPromptInput,
+  ): Promise<LlmSeedGenerationOutput> {
+    const { systemInstruction, userPrompt } = buildStorySeedPrompt(input);
+    const res = await this.callGemini(systemInstruction, userPrompt, 0.75);
+    const parsedJson = extractJsonObject(res.rawText);
+    const validated = StorySeedGenerationResultSchema.parse(parsedJson);
+
+    return {
+      result: validated,
+      telemetry: {
+        provider: this.name,
+        model: res.model,
+        promptVersion: STORY_SEED_PROMPT_VERSION,
         inputTokens: res.inputTokens,
         outputTokens: res.outputTokens,
         latencyMs: res.latencyMs,
