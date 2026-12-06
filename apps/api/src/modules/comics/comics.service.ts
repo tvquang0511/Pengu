@@ -180,6 +180,7 @@ export class ComicsService {
                 status: true,
                 assets: {
                   where: { isSelected: true },
+                  orderBy: { createdAt: "desc" },
                   select: {
                     id: true,
                     type: true,

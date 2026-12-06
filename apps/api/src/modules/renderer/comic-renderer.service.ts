@@ -193,6 +193,18 @@ export class ComicRendererService {
 
     const renderedAssets: any[] = [];
 
+    const versionPanelIds = version.panels.map((p) => p.id);
+    if (versionPanelIds.length > 0) {
+      await this.prisma.asset.updateMany({
+        where: {
+          panelId: { in: versionPanelIds },
+          type: "COMIC_PAGE",
+          isSelected: true,
+        },
+        data: { isSelected: false },
+      });
+    }
+
     for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
       const pagePanels = pages[pageIdx];
       const composites: OverlayOptions[] = [];
