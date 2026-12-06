@@ -239,7 +239,7 @@
       }
       select:focus { border-color: var(--accent); }
 
-      .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
       .btn {
         min-height: 40px;
         padding: 0 13px;
@@ -252,20 +252,19 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        white-space: nowrap;
       }
       .btn:disabled { opacity: 0.45; cursor: not-allowed; }
       .btn-primary {
         background: var(--accent);
         color: var(--accent-fg);
         border-color: var(--accent);
-        flex: 1;
       }
       .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
       .btn-warn {
         background: var(--err);
         color: var(--accent-fg);
         border-color: var(--err);
-        flex: 1;
       }
       .btn-ghost {
         background: transparent;
@@ -292,14 +291,14 @@
 
     <div id="shell" class="shell">
       <button id="fab" class="fab" type="button">
-        <span class="fab-mark">SC<span class="fab-dot">.</span></span>
+        <span class="fab-mark">Pengu<span class="fab-dot">.</span></span>
         <span class="fab-badge">${providerLabel}</span>
       </button>
 
       <div id="card" class="card hidden">
         <div class="header">
           <div class="brand-wrap">
-            <span class="brand">SC<span>.</span></span>
+            <span class="brand">Pengu<span>.</span></span>
             <span class="provider-pill"><i class="dot"></i>${providerLabel}</span>
           </div>
           <div class="header-right">
@@ -314,7 +313,7 @@
           <div>
             <div class="eyebrow"><i class="dot dot-accent"></i>EXTENSION — TRỢ LÝ VẼ TRANH</div>
             <div id="jobTitle" class="title">Chưa có bộ Comic nào</div>
-            <div id="jobMeta" class="sub">Bấm "Đẩy sang Extension" ở StoryCanvas hoặc dán JSON.</div>
+            <div id="jobMeta" class="sub">Bấm "Đẩy sang Extension" ở Pengu hoặc dán JSON.</div>
           </div>
 
           <div class="field">
@@ -326,6 +325,7 @@
             <button id="runBtn" class="btn btn-primary" type="button" disabled>Bắt đầu vẽ</button>
             <button id="pauseBtn" class="btn btn-warn hidden" type="button">Tạm dừng</button>
             <button id="retryBtn" class="btn btn-ghost" type="button" title="Vẽ lại riêng khung đang chọn" disabled>1 khung</button>
+            <button id="syncBtn" class="btn btn-ghost" type="button" title="Đẩy toàn bộ ảnh đã vẽ sẵn trong cuộc chat này lên Storage" disabled>Đẩy ảnh chat</button>
             <button id="pasteBtn" class="btn btn-ghost" type="button" title="Dán JSON thủ công từ clipboard">Dán JSON</button>
           </div>
 
@@ -347,6 +347,7 @@
   const runBtn = $("runBtn");
   const pauseBtn = $("pauseBtn");
   const retryBtn = $("retryBtn");
+  const syncBtn = $("syncBtn");
   const pasteBtn = $("pasteBtn");
   const statusBox = $("statusBox");
 
@@ -391,14 +392,15 @@
     if (!job || !Array.isArray(job.panels) || job.panels.length === 0) {
       jobTitleEl.textContent = "Chưa có bộ Comic nào";
       jobMetaEl.textContent =
-        'Bấm "Đẩy sang Extension" ở StoryCanvas hoặc dán JSON.';
+        'Bấm "Đẩy sang Extension" ở Pengu hoặc dán JSON.';
       startSelect.innerHTML = "";
       runBtn.disabled = true;
       retryBtn.disabled = true;
+      syncBtn.disabled = true;
       return;
     }
 
-    jobTitleEl.textContent = job.comicTitle || "Bộ Comic StoryCanvas";
+    jobTitleEl.textContent = job.comicTitle || "Bộ Comic Pengu";
     jobMetaEl.textContent = `${job.panels.length} KHUNG · ${job.artStyleName || "MẶC ĐỊNH"} · NGHỈ 6–10S`;
 
     startSelect.innerHTML = job.panels
@@ -409,6 +411,7 @@
       .join("");
     runBtn.disabled = false;
     retryBtn.disabled = false;
+    syncBtn.disabled = false;
     setStatus(
       `Đã nạp ${job.panels.length} khung. Mở 1 cuộc chat mới trên ${providerLabel} rồi bấm Bắt đầu vẽ.`,
       "ok",
@@ -449,7 +452,7 @@
             return;
           }
           if (!resp || !resp.ok) {
-            reject(new Error(resp?.error || "Upload về StoryCanvas thất bại"));
+            reject(new Error(resp?.error || "Upload về Pengu thất bại"));
             return;
           }
           resolve(resp.data);
@@ -525,6 +528,7 @@
     runBtn.classList.add("hidden");
     pauseBtn.classList.remove("hidden");
     retryBtn.disabled = true;
+    syncBtn.disabled = true;
     startSelect.disabled = true;
 
     const startIdx = Number(startSelect.value) || 0;
@@ -560,7 +564,7 @@
           }
         } else if (!singleOnly) {
           setStatus(
-            `Hoàn tất toàn bộ ${activeJob.panels.length} khung. Quay lại tab StoryCanvas để Render Comic PNG.`,
+            `Hoàn tất toàn bộ ${activeJob.panels.length} khung. Quay lại tab Pengu để Render Comic PNG.`,
             "ok",
           );
         }
@@ -573,12 +577,66 @@
       pauseBtn.classList.add("hidden");
       runBtn.classList.remove("hidden");
       retryBtn.disabled = !activeJob;
+      syncBtn.disabled = !activeJob;
+      startSelect.disabled = false;
+    }
+  }
+
+  async function syncExistingChatImages() {
+    if (!activeJob || running) return;
+    running = true;
+    paused = false;
+    runBtn.disabled = true;
+    retryBtn.disabled = true;
+    syncBtn.disabled = true;
+    startSelect.disabled = true;
+
+    try {
+      const startIdx = Number(startSelect.value) || 0;
+      const targetPanels = activeJob.panels.slice(startIdx);
+      const allImgs = DOM.listGeneratedImages();
+
+      if (allImgs.length === 0) {
+        throw new Error(
+          `Không tìm thấy ảnh nào (>= 384px) trong cuộc chat ${providerLabel} hiện tại.`,
+        );
+      }
+
+      // If user uploaded a style reference at the top of the chat, taking the latest N images skips it cleanly
+      const imgsToUpload =
+        allImgs.length > targetPanels.length
+          ? allImgs.slice(-targetPanels.length)
+          : allImgs;
+
+      let uploaded = 0;
+      for (let i = 0; i < imgsToUpload.length; i++) {
+        const panel = targetPanels[i];
+        setStatus(
+          `Đang tải ảnh có sẵn ${i + 1}/${imgsToUpload.length} cho Khung #${panel.panelNumber}...`,
+        );
+        const base64 = await DOM.extractImageBase64(imgsToUpload[i]);
+        await uploadToStoryCanvas(panel, base64);
+        uploaded++;
+      }
+
+      setStatus(
+        `Đã đẩy xong ${uploaded} ảnh từ cuộc chat lên Storage. Quay lại tab Pengu để Render Comic PNG.`,
+        "ok",
+      );
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err), "err");
+    } finally {
+      running = false;
+      runBtn.disabled = !activeJob;
+      retryBtn.disabled = !activeJob;
+      syncBtn.disabled = !activeJob;
       startSelect.disabled = false;
     }
   }
 
   runBtn.addEventListener("click", () => void runSequence(false));
   retryBtn.addEventListener("click", () => void runSequence(true));
+  syncBtn.addEventListener("click", () => void syncExistingChatImages());
   pauseBtn.addEventListener("click", () => {
     paused = true;
     setStatus("Đang tạm dừng...");
@@ -590,7 +648,7 @@
       const parsed = JSON.parse(text);
       if (!parsed || !Array.isArray(parsed.panels)) {
         throw new Error(
-          "Clipboard không chứa gói JSON hợp lệ từ StoryCanvas.",
+          "Clipboard không chứa gói JSON hợp lệ từ Pengu.",
         );
       }
       chrome.storage.local.set({ [STORAGE_KEY_JOB]: parsed });

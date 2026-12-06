@@ -149,14 +149,12 @@ window.SCProviderDom = (() => {
     }
   }
 
-  async function extractLatestImageBase64() {
-    const imgs = listGeneratedImages();
-    const latest = imgs[imgs.length - 1];
-    if (!latest) {
-      throw new Error("Không tìm thấy ảnh mới nào để tải lên StoryCanvas.");
+  async function extractImageBase64(imgEl) {
+    if (!imgEl) {
+      throw new Error("Không tìm thấy ảnh để tải lên Pengu.");
     }
 
-    const src = latest.currentSrc || latest.src;
+    const src = imgEl.currentSrc || imgEl.src;
     try {
       const res = await fetch(src, { credentials: "include" });
       if (res.ok) {
@@ -169,16 +167,37 @@ window.SCProviderDom = (() => {
         });
       }
     } catch {
-      // Fallback to canvas drawImage below
+      // Try background worker fetch next (bypasses CDN CORS on googleusercontent / oaiusercontent)
+    }
+
+    if (src.startsWith("http")) {
+      try {
+        const bgResp = await new Promise((resolve) => {
+          chrome.runtime.sendMessage(
+            { type: "SC_FETCH_IMAGE_BASE64", url: src },
+            (resp) => resolve(resp),
+          );
+        });
+        if (bgResp?.ok && bgResp.dataUrl) {
+          return bgResp.dataUrl;
+        }
+      } catch {
+        // Fallback to canvas below
+      }
     }
 
     const canvas = document.createElement("canvas");
-    canvas.width = latest.naturalWidth || latest.width;
-    canvas.height = latest.naturalHeight || latest.height;
+    canvas.width = imgEl.naturalWidth || imgEl.width;
+    canvas.height = imgEl.naturalHeight || imgEl.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas context unavailable");
-    ctx.drawImage(latest, 0, 0);
+    ctx.drawImage(imgEl, 0, 0);
     return canvas.toDataURL("image/png");
+  }
+
+  async function extractLatestImageBase64() {
+    const imgs = listGeneratedImages();
+    return extractImageBase64(imgs[imgs.length - 1]);
   }
 
   return {
@@ -189,6 +208,7 @@ window.SCProviderDom = (() => {
     listGeneratedImages,
     fillPrompt,
     clickSend,
+    extractImageBase64,
     extractLatestImageBase64,
   };
 })();

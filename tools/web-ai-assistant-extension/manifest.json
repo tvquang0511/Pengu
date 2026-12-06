@@ -1,13 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "StoryCanvas Web AI Assistant",
+  "name": "Pengu Web AI Assistant",
   "version": "1.2.0",
-  "description": "Trợ lý bán tự động vẽ từng khung truyện trên Gemini & ChatGPT (Chrome thật) và đẩy thẳng ảnh về StoryCanvas / MinIO.",
+  "description": "Trợ lý bán tự động vẽ từng khung truyện trên Gemini & ChatGPT (Chrome thật) và đẩy thẳng ảnh về Pengu / Storage.",
   "permissions": ["storage", "tabs"],
   "host_permissions": [
     "https://gemini.google.com/*",
+    "https://*.googleusercontent.com/*",
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
+    "https://*.oaiusercontent.com/*",
+    "https://*.blob.core.windows.net/*",
     "http://localhost:4000/*",
     "http://127.0.0.1:4000/*",
     "http://localhost:3000/*",

@@ -110,18 +110,23 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === "SC_FETCH_STYLE_REF") {
-    const { styleReferenceUrl } = message;
-    fetch(styleReferenceUrl)
+  if (
+    message.type === "SC_FETCH_STYLE_REF" ||
+    message.type === "SC_FETCH_IMAGE_BASE64"
+  ) {
+    const targetUrl = message.url || message.styleReferenceUrl;
+    fetch(targetUrl, { credentials: "include" })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const blob = await res.blob();
-        const reader = new FileReader();
-        reader.onloadend = () =>
-          sendResponse({ ok: true, dataUrl: String(reader.result || "") });
-        reader.onerror = () =>
-          sendResponse({ ok: false, error: "FileReader failed" });
-        reader.readAsDataURL(blob);
+        const contentType = res.headers.get("content-type") || "image/png";
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        let binary = "";
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+        }
+        const base64 = btoa(binary);
+        sendResponse({ ok: true, dataUrl: `data:${contentType};base64,${base64}` });
       })
       .catch((err) => {
         sendResponse({
