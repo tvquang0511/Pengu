@@ -21,7 +21,7 @@ RUN pnpm install --frozen-lockfile --filter @storycanvas/api...
 COPY apps/api apps/api
 RUN DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" pnpm --filter @storycanvas/api exec prisma generate
 RUN pnpm --filter @storycanvas/api build
-RUN pnpm --filter @storycanvas/api deploy --prod /prod/api
+RUN pnpm --filter @storycanvas/api deploy --prod --legacy /prod/api
 
 # --- Runtime stage ---
 FROM node:22-bookworm-slim AS runner
