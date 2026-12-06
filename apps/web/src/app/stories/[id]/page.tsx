@@ -40,6 +40,9 @@ export default function StoryDetailPage() {
   const [characters, setCharacters] = useState<CharacterDraftDto[]>([]);
   const [adapting, setAdapting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showJsonImport, setShowJsonImport] = useState(false);
+  const [jsonDraft, setJsonDraft] = useState("");
+  const [importingJson, setImportingJson] = useState(false);
 
   const [selectedArtStyleId, setSelectedArtStyleId] = useState("");
   const [targetPanelCount, setTargetPanelCount] = useState(10);
@@ -120,6 +123,62 @@ export default function StoryDetailPage() {
       toast.success("Đã copy prompt chuyển thể vào clipboard.");
     } catch (error) {
       toast.fromError(error, "Không copy được prompt");
+    }
+  }
+
+  async function handlePasteClipboardJson() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        toast.warning("Clipboard đang trống.");
+        return;
+      }
+      setJsonDraft(text);
+      toast.info("Đã dán nội dung từ clipboard.");
+    } catch (error) {
+      toast.fromError(error, "Không đọc được clipboard");
+    }
+  }
+
+  async function handleImportAdaptationJson() {
+    if (!jsonDraft.trim()) {
+      toast.warning("Hãy dán JSON chuyển thể từ ChatGPT / Gemini trước.");
+      return;
+    }
+    setImportingJson(true);
+    try {
+      const cleaned = jsonDraft
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+      const parsed = JSON.parse(cleaned) as Parameters<
+        typeof apiClient.updateAdaptation
+      >[1];
+      const updated = await apiClient.updateAdaptation(storyId, parsed);
+      setStory(updated);
+      setSummary(updated.summary ?? "");
+      setOpeningHook(updated.metadata?.adaptation?.openingHook ?? "");
+      setCoreConflict(updated.coreConflict ?? "");
+      setEnding(updated.ending ?? "");
+      setCharacters(updated.characters ?? []);
+      if (typeof updated.metadata?.adaptation?.recommendedPanelCount === "number") {
+        setTargetPanelCount(updated.metadata.adaptation.recommendedPanelCount);
+      }
+      setJsonDraft("");
+      setShowJsonImport(false);
+      toast.success("Đã nhập JSON chuyển thể & cập nhật nhân vật thành công.");
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        toast.error(
+          "JSON không hợp lệ",
+          "Kiểm tra lại định dạng JSON (chỉ dán khối {...} do AI trả về).",
+        );
+      } else {
+        toast.fromError(error, "Nhập JSON chuyển thể thất bại");
+      }
+    } finally {
+      setImportingJson(false);
     }
   }
 
@@ -270,6 +329,12 @@ export default function StoryDetailPage() {
                   Copy Prompt
                 </StudioButton>
                 <StudioButton
+                  variant="secondary"
+                  onClick={() => setShowJsonImport((v) => !v)}
+                >
+                  {showJsonImport ? "Đóng dán JSON" : "Dán JSON"}
+                </StudioButton>
+                <StudioButton
                   disabled={
                     adapting ||
                     adaptStatus === "QUEUED" ||
@@ -283,6 +348,49 @@ export default function StoryDetailPage() {
                 </StudioButton>
               </div>
             </div>
+
+            {showJsonImport && (
+              <div className="mb-4 border border-hairline bg-canvas p-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-secondary">
+                    Nhập JSON chuyển thể từ ChatGPT / Gemini Web
+                  </span>
+                  <StudioButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handlePasteClipboardJson()}
+                  >
+                    Lấy từ Clipboard
+                  </StudioButton>
+                </div>
+                <textarea
+                  rows={7}
+                  value={jsonDraft}
+                  onChange={(e) => setJsonDraft(e.target.value)}
+                  placeholder='Dán nguyên khối JSON AI trả về (hỗ trợ cả ```json ... ```)...'
+                  className="w-full border border-hairline bg-paper p-3 font-mono text-xs text-ink outline-none focus:border-vermilion"
+                />
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                  <StudioButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setShowJsonImport(false);
+                      setJsonDraft("");
+                    }}
+                  >
+                    Hủy
+                  </StudioButton>
+                  <StudioButton
+                    size="sm"
+                    disabled={importingJson || !jsonDraft.trim()}
+                    onClick={() => void handleImportAdaptationJson()}
+                  >
+                    {importingJson ? "Đang áp dụng..." : "Áp dụng JSON"}
+                  </StudioButton>
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1.5 text-sm text-ink-secondary">
