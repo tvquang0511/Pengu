@@ -237,3 +237,45 @@
   background: var(--border-strong);
   border-radius: 0;
 }
+
+/* ============================================================================
+   PENGU MASCOT MICRO-ANIMATIONS
+   ============================================================================ */
+@keyframes pengu-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes pengu-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03, 0.98); }
+}
+
+@keyframes pengu-bounce {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  45% { transform: translateY(-7px) scale(1.02); }
+}
+
+@keyframes pengu-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg); }
+  75% { transform: rotate(3deg); }
+}
+
+.pengu-anim-float {
+  animation: pengu-float 2.8s ease-in-out infinite;
+}
+
+.pengu-anim-breathe {
+  animation: pengu-breathe 3.2s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.pengu-anim-bounce {
+  animation: pengu-bounce 1.2s ease-in-out infinite;
+}
+
+.pengu-anim-wiggle {
+  animation: pengu-wiggle 2.4s ease-in-out infinite;
+  transform-origin: bottom center;
+}

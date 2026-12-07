@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PenguMascot } from "@/components/brand/PenguMascot";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient, downloadFileFromApi } from "@/lib/api";
 import {
@@ -235,7 +236,8 @@ export default function ComicsLibraryPage() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="sc-panel p-12 text-center">
+        <div className="sc-panel flex flex-col items-center p-12 text-center">
+          <PenguMascot variant="peek" size="lg" className="mb-3" />
           <p className="text-sm text-ink-secondary">
             Không tìm thấy comic phù hợp.
           </p>

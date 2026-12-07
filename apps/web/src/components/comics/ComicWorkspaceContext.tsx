@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { PenguMascot } from "@/components/brand/PenguMascot";
 import { useToast } from "@/components/ui/ToastProvider";
 import { StyleReferenceModal } from "@/features/comics/components/StyleReferenceModal";
 import {
@@ -295,7 +296,8 @@ export function ComicWorkspaceProvider({
               <span className="text-vermilion">.</span>
             </h1>
             {isBusy && (
-              <div className="mt-3">
+              <div className="mt-3 flex items-center gap-2">
+                <PenguMascot variant="walk" size={34} />
                 <StatusPill tone="vermilion" pulse>
                   Đang xử lý nền (tự đồng bộ)
                 </StatusPill>
@@ -411,8 +413,11 @@ export function ComicWorkspaceProvider({
         {/* Active Step Content */}
         <div>
           {loading ? (
-            <div className="sc-panel p-12 text-center font-mono text-xs uppercase tracking-[0.12em] text-ink-secondary">
-              Đang tải dữ liệu bộ Comic...
+            <div className="sc-panel flex flex-col items-center justify-center gap-3 p-12 text-center">
+              <PenguMascot variant="walk" size="md" />
+              <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-secondary">
+                Đang tải dữ liệu bộ Comic...
+              </span>
             </div>
           ) : !comic ? (
             <div className="sc-panel p-12 text-center">
