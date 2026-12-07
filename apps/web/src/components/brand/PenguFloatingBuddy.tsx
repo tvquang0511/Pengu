@@ -22,7 +22,7 @@ const BUDDY_MOODS: Array<{ variant: PenguMascotVariant; line: string }> = [
 
 const STORAGE_POS_KEY = "pengu.floatingBuddy.pos";
 const STORAGE_HIDDEN_KEY = "pengu.floatingBuddy.hidden";
-const BUDDY_SIZE = 104;
+const BUDDY_SIZE = 112;
 
 function clampPosition(x: number, y: number) {
   if (typeof window === "undefined") return { x, y };
@@ -150,9 +150,8 @@ export function PenguFloatingBuddy() {
         height: `${BUDDY_SIZE}px`,
         touchAction: "none",
       }}
-      className={`group fixed z-40 select-none ${
-        dragging ? "cursor-grabbing" : "cursor-grab"
-      }`}
+      className={`group fixed z-40 select-none ${dragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button[data-hide-buddy]")) {
           return;
