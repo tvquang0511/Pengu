@@ -4,6 +4,7 @@ import {
   JetBrains_Mono,
   Newsreader,
 } from "next/font/google";
+import { PenguFloatingBuddy } from "@/components/brand/PenguFloatingBuddy";
 import { TopNav } from "@/components/layout/TopNav";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { ThemeProvider } from "@/shared/ui/ThemeProvider";
@@ -35,6 +36,13 @@ export const metadata: Metadata = {
   title: "Pengu — Xưởng Truyện Tranh Tối Giản",
   description:
     "Xưởng sản xuất truyện tranh ngắn 1080×1350 phong cách bút mực tối giản.",
+  icons: {
+    icon: [
+      { url: "/mascot/head.png", type: "image/png" },
+    ],
+    shortcut: "/mascot/head.png",
+    apple: "/mascot/head.png",
+  },
 };
 
 export default function RootLayout({
@@ -64,6 +72,7 @@ export default function RootLayout({
                 </span>
               </footer>
             </main>
+            <PenguFloatingBuddy />
           </ToastProvider>
         </ThemeProvider>
       </body>
