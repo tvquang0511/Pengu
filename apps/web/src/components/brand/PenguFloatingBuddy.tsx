@@ -22,7 +22,7 @@ const BUDDY_MOODS: Array<{ variant: PenguMascotVariant; line: string }> = [
 
 const STORAGE_POS_KEY = "pengu.floatingBuddy.pos";
 const STORAGE_HIDDEN_KEY = "pengu.floatingBuddy.hidden";
-const BUDDY_SIZE = 74;
+const BUDDY_SIZE = 104;
 
 function clampPosition(x: number, y: number) {
   if (typeof window === "undefined") return { x, y };
