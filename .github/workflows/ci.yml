@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+jobs:
+  api-check:
+    name: API Typecheck, Build & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile --filter @storycanvas/api...
+
+      - name: Generate Prisma Client
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+        run: pnpm --filter @storycanvas/api exec prisma generate
+
+      - name: TypeScript typecheck
+        run: pnpm --filter @storycanvas/api exec tsc --noEmit
+
+      - name: Build API
+        run: pnpm --filter @storycanvas/api build
+
+      - name: Run API unit tests
+        run: pnpm test:unit:api
+
+  web-check:
+    name: Web Typecheck & Next.js Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile --filter @storycanvas/web...
+
+      - name: TypeScript typecheck
+        run: pnpm --filter @storycanvas/web exec tsc --noEmit
+
+      - name: Build Next.js production bundle
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+        run: pnpm --filter @storycanvas/web build
+
+  extension-check:
+    name: Chrome Extension Syntax & Manifest Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate manifest.json and JS syntax
+        run: |
+          node -e "JSON.parse(require('node:fs').readFileSync('tools/web-ai-assistant-extension/manifest.json', 'utf8'))"
+          for f in tools/web-ai-assistant-extension/*.js; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+  docker-api-check:
+    name: Docker Build Check (Render API)
+    runs-on: ubuntu-latest
+    needs: [api-check]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build API production Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
