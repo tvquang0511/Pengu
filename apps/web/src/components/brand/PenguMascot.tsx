@@ -4,15 +4,22 @@ import { useEffect, useState } from "react";
 
 export type PenguMascotVariant =
   | "hero"
+  | "wave"
   | "happy"
   | "idle"
   | "wink"
+  | "nod"
   | "love"
   | "think"
   | "alert"
+  | "sad"
+  | "spin"
+  | "run"
   | "sleep"
   | "excited"
+  | "draw"
   | "peek"
+  | "peek-alert"
   | "head"
   | "walk";
 
@@ -25,15 +32,22 @@ const WALK_FRAMES = [
 
 const VARIANT_ANIMATION_CLASS: Record<PenguMascotVariant, string> = {
   hero: "pengu-anim-float",
+  wave: "pengu-anim-float",
   happy: "pengu-anim-bounce",
   idle: "pengu-anim-breathe",
   wink: "pengu-anim-float",
+  nod: "pengu-anim-breathe",
   love: "pengu-anim-breathe",
   think: "pengu-anim-wiggle",
   alert: "pengu-anim-bounce",
+  sad: "pengu-anim-breathe",
+  spin: "pengu-anim-wiggle",
+  run: "pengu-anim-bounce",
   sleep: "pengu-anim-breathe",
   excited: "pengu-anim-bounce",
+  draw: "pengu-anim-float",
   peek: "pengu-anim-float",
+  "peek-alert": "pengu-anim-bounce",
   head: "",
   walk: "",
 };
