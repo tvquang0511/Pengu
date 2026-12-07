@@ -1,6 +1,7 @@
 import { comicsApi } from "./comics.api";
 import { discoveryApi } from "./discovery.api";
 import { imagesApi } from "./images.api";
+import { socialApi } from "./social.api";
 import { storiesApi } from "./stories.api";
 
 export {
@@ -21,11 +22,17 @@ export type {
   ExtensionJobPayload,
   PublishPackageResponse,
 } from "./images.api";
-export { comicsApi, discoveryApi, imagesApi, storiesApi };
+export type {
+  SocialAccountDto,
+  SocialPlatformDto,
+  SocialPublishJobDto,
+} from "./social.api";
+export { comicsApi, discoveryApi, imagesApi, socialApi, storiesApi };
 
 export const apiClient = {
   ...discoveryApi,
   ...storiesApi,
   ...comicsApi,
   ...imagesApi,
+  ...socialApi,
 };

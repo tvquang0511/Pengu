@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CollectorSettingsPanel } from "@/components/discovery/CollectorSettingsPanel";
+import { SocialAccountsPanel } from "@/components/social/SocialAccountsPanel";
 import { useToast } from "@/components/ui/ToastProvider";
 import { AiToolsConfigPanel } from "@/features/comics/components/AiToolsConfigPanel";
 import { useExternalAiTools } from "@/features/comics/hooks/useExternalAiTools";
@@ -16,7 +17,7 @@ import type {
   MaintenanceQueuesResponseDto,
 } from "@/types/api";
 
-type SettingsTab = "infra" | "ai" | "collector";
+type SettingsTab = "infra" | "ai" | "collector" | "social";
 
 interface LlmStatus {
   defaultPriority: string[];
@@ -36,6 +37,7 @@ const TABS: Array<{ id: SettingsTab; code: string; label: string }> = [
   { id: "infra", code: "01", label: "Hạ tầng & Hàng đợi" },
   { id: "ai", code: "02", label: "AI Providers & Extension" },
   { id: "collector", code: "03", label: "Bộ lọc thu thập" },
+  { id: "social", code: "04", label: "Kênh mạng xã hội" },
 ];
 
 export default function SettingsPage() {
@@ -77,6 +79,22 @@ export default function SettingsPage() {
   useEffect(() => {
     void loadSystemData();
   }, [loadSystemData]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "social") {
+      setActiveTab("social");
+    }
+    if (params.get("connected") === "ok") {
+      const count = params.get("count") ?? "0";
+      toast.success(`Đã kết nối thành công ${count} kênh Facebook / Instagram.`);
+      window.history.replaceState({}, "", "/settings?tab=social");
+    } else if (params.get("socialError")) {
+      toast.error("Kết nối Meta thất bại", params.get("socialError") ?? "");
+      window.history.replaceState({}, "", "/settings?tab=social");
+    }
+  }, [toast]);
 
   async function handleRetryQueue(queueName: string) {
     setRetryingQueue(queueName);
@@ -494,6 +512,9 @@ export default function SettingsPage() {
           <CollectorSettingsPanel defaultOpen />
         </div>
       )}
+
+      {/* TAB 04: SOCIAL ACCOUNTS */}
+      {activeTab === "social" && <SocialAccountsPanel />}
     </div>
   );
 }

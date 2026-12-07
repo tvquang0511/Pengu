@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useComicWorkspace } from "@/components/comics/ComicWorkspaceContext";
+import { ComicAutoPublishPanel } from "@/components/social/ComicAutoPublishPanel";
 import { TikTokExportBar } from "@/components/studio/TikTokExportBar";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -147,6 +148,13 @@ export default function ComicPublishPage() {
           </StudioButton>
         </div>
       </div>
+
+      <ComicAutoPublishPanel
+        comicId={comicId}
+        versionId={activeVersion?.id ?? pkg.comicVersionId}
+        defaultCaption={pkg.caption}
+        totalPages={pkg.pages.length}
+      />
 
       {/* Archive Grid matching prototype ComicFinish.tsx line 144 */}
       <div className="flex flex-wrap items-center justify-between gap-2">
