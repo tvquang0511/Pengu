@@ -63,6 +63,12 @@ export const EnvSchema = z.object({
     .enum(["debug", "info", "warn", "error"])
     .optional()
     .default("info"),
+
+  META_APP_ID: z.string().optional(),
+  META_APP_SECRET: z.string().optional(),
+  META_OAUTH_REDIRECT_URI: z.string().optional(),
+  FRONTEND_PUBLIC_URL: z.string().optional().default("http://localhost:3000"),
+  SOCIAL_TOKEN_SECRET: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

@@ -138,10 +138,11 @@ model Comic {
   title      String      @db.VarChar(500)
   status     ComicStatus @default(DRAFT)
 
-  story     Story          @relation(fields: [storyId], references: [id], onDelete: Restrict)
-  artStyle  ArtStyle       @relation(fields: [artStyleId], references: [id], onDelete: Restrict)
-  versions  ComicVersion[]
-  workflows WorkflowRun[]
+  story       Story          @relation(fields: [storyId], references: [id], onDelete: Restrict)
+  artStyle    ArtStyle       @relation(fields: [artStyleId], references: [id], onDelete: Restrict)
+  versions    ComicVersion[]
+  workflows   WorkflowRun[]
+  publishJobs PublishJob[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -160,8 +161,9 @@ model ComicVersion {
   canvasWidth   Int      @default(1080)
   canvasHeight  Int      @default(1350)
 
-  comic  Comic   @relation(fields: [comicId], references: [id], onDelete: Cascade)
-  panels Panel[]
+  comic       Comic        @relation(fields: [comicId], references: [id], onDelete: Cascade)
+  panels      Panel[]
+  publishJobs PublishJob[]
 
   createdAt DateTime @default(now())
 
@@ -307,4 +309,70 @@ model DiscoverySource {
 
   @@index([isEnabled, type])
   @@map("discovery_sources")
+}
+
+enum SocialPlatform {
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+}
+
+enum PublishJobStatus {
+  SCHEDULED
+  PUBLISHING
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+model SocialAccount {
+  id                    String         @id @default(uuid()) @db.Uuid
+  platform              SocialPlatform
+  displayName           String         @db.VarChar(255)
+  externalAccountId     String         @db.VarChar(128)
+  parentExternalId      String?        @db.VarChar(128)
+  avatarUrl             String?        @db.Text
+  accessTokenEncrypted  String         @db.Text
+  refreshTokenEncrypted String?        @db.Text
+  tokenExpiresAt        DateTime?
+  scopes                Json           @default("[]")
+  metadata              Json           @default("{}")
+  isActive              Boolean        @default(true)
+
+  publishJobs PublishJob[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([platform, externalAccountId])
+  @@index([platform, isActive])
+  @@map("social_accounts")
+}
+
+model PublishJob {
+  id              String           @id @default(uuid()) @db.Uuid
+  comicId         String           @db.Uuid
+  comicVersionId  String           @db.Uuid
+  socialAccountId String           @db.Uuid
+  platform        SocialPlatform
+  caption         String           @db.Text
+  imageUrls       Json             @default("[]")
+  scheduledAt     DateTime?
+  status          PublishJobStatus @default(SCHEDULED)
+  remotePostId    String?          @db.VarChar(255)
+  remoteUrl       String?          @db.Text
+  error           String?          @db.Text
+  metadata        Json             @default("{}")
+  publishedAt     DateTime?
+
+  comic         Comic         @relation(fields: [comicId], references: [id], onDelete: Cascade)
+  comicVersion  ComicVersion  @relation(fields: [comicVersionId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([comicId, createdAt])
+  @@index([status, scheduledAt])
+  @@map("publish_jobs")
 }
