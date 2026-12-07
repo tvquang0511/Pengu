@@ -13,14 +13,13 @@ export class InstagramPublisher implements SocialPublisher {
   readonly platform = "INSTAGRAM" as const;
   private readonly logger = new Logger(InstagramPublisher.name);
 
-  constructor(private readonly fetchImpl: typeof fetch = fetch) {}
-
   private async waitForContainerReady(
     containerId: string,
     accessToken: string,
+    fetchImpl: typeof fetch = fetch,
   ): Promise<void> {
     for (let attempt = 0; attempt < 15; attempt++) {
-      const statusRes = await this.fetchImpl(
+      const statusRes = await fetchImpl(
         `${META_GRAPH_BASE}/${encodeURIComponent(containerId)}?fields=status_code&access_token=${encodeURIComponent(accessToken)}`,
         { signal: AbortSignal.timeout(15_000) },
       );
@@ -42,7 +41,10 @@ export class InstagramPublisher implements SocialPublisher {
     }
   }
 
-  async publish(request: SocialPublishRequest): Promise<SocialPublishResult> {
+  async publish(
+    request: SocialPublishRequest,
+    fetchImpl: typeof fetch = fetch,
+  ): Promise<SocialPublishResult> {
     if (!request.imageUrls.length) {
       throw new Error("Instagram publish requires at least 1 public image URL");
     }
@@ -53,7 +55,7 @@ export class InstagramPublisher implements SocialPublisher {
     let creationId: string;
 
     if (slides.length === 1) {
-      const singleRes = await this.fetchImpl(
+      const singleRes = await fetchImpl(
         `${META_GRAPH_BASE}/${encodeURIComponent(request.externalAccountId)}/media`,
         {
           method: "POST",
@@ -80,7 +82,7 @@ export class InstagramPublisher implements SocialPublisher {
       const childIds: string[] = [];
 
       for (const imageUrl of slides) {
-        const itemRes = await this.fetchImpl(
+        const itemRes = await fetchImpl(
           `${META_GRAPH_BASE}/${encodeURIComponent(request.externalAccountId)}/media`,
           {
             method: "POST",
@@ -105,7 +107,7 @@ export class InstagramPublisher implements SocialPublisher {
         childIds.push(String(itemBody.id));
       }
 
-      const carouselRes = await this.fetchImpl(
+      const carouselRes = await fetchImpl(
         `${META_GRAPH_BASE}/${encodeURIComponent(request.externalAccountId)}/media`,
         {
           method: "POST",
@@ -130,9 +132,9 @@ export class InstagramPublisher implements SocialPublisher {
       creationId = String(carouselBody.id);
     }
 
-    await this.waitForContainerReady(creationId, request.accessToken);
+    await this.waitForContainerReady(creationId, request.accessToken, fetchImpl);
 
-    const publishRes = await this.fetchImpl(
+    const publishRes = await fetchImpl(
       `${META_GRAPH_BASE}/${encodeURIComponent(request.externalAccountId)}/media_publish`,
       {
         method: "POST",
@@ -158,7 +160,7 @@ export class InstagramPublisher implements SocialPublisher {
     let remoteUrl: string | null = null;
 
     try {
-      const permalinkRes = await this.fetchImpl(
+      const permalinkRes = await fetchImpl(
         `${META_GRAPH_BASE}/${encodeURIComponent(remotePostId)}?fields=permalink&access_token=${encodeURIComponent(request.accessToken)}`,
         { signal: AbortSignal.timeout(10_000) },
       );

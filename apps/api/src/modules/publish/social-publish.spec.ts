@@ -39,18 +39,21 @@ describe("Social Auto-Publishing (Meta Graph API)", () => {
       return new Response("{}", { status: 404 });
     };
 
-    const publisher = new FacebookPublisher(mockFetch);
+    const publisher = new FacebookPublisher();
     const futureDate = new Date(Date.now() + 3600_000);
-    const res = await publisher.publish({
-      externalAccountId: "page123",
-      accessToken: "token_fb",
-      caption: "Truyện tranh Pengu test",
-      imageUrls: [
-        "https://example.supabase.co/storage/v1/object/public/assets/slide-1.png",
-        "https://example.supabase.co/storage/v1/object/public/assets/slide-2.png",
-      ],
-      scheduledAt: futureDate,
-    });
+    const res = await publisher.publish(
+      {
+        externalAccountId: "page123",
+        accessToken: "token_fb",
+        caption: "Truyện tranh Pengu test",
+        imageUrls: [
+          "https://example.supabase.co/storage/v1/object/public/assets/slide-1.png",
+          "https://example.supabase.co/storage/v1/object/public/assets/slide-2.png",
+        ],
+        scheduledAt: futureDate,
+      },
+      mockFetch,
+    );
 
     expect(res.remotePostId).toBe("page123_post999");
     expect(res.nativeScheduled).toBe(true);
@@ -88,16 +91,19 @@ describe("Social Auto-Publishing (Meta Graph API)", () => {
       return new Response("{}", { status: 404 });
     };
 
-    const publisher = new InstagramPublisher(mockFetch);
-    const res = await publisher.publish({
-      externalAccountId: "ig_user_1",
-      accessToken: "token_ig",
-      caption: "Carousel Pengu",
-      imageUrls: [
-        "https://example.supabase.co/storage/v1/object/public/assets/s1.png",
-        "https://example.supabase.co/storage/v1/object/public/assets/s2.png",
-      ],
-    });
+    const publisher = new InstagramPublisher();
+    const res = await publisher.publish(
+      {
+        externalAccountId: "ig_user_1",
+        accessToken: "token_ig",
+        caption: "Carousel Pengu",
+        imageUrls: [
+          "https://example.supabase.co/storage/v1/object/public/assets/s1.png",
+          "https://example.supabase.co/storage/v1/object/public/assets/s2.png",
+        ],
+      },
+      mockFetch,
+    );
 
     expect(res.remotePostId).toBe("ig_post_777");
     expect(res.remoteUrl).toBe("https://www.instagram.com/p/ABC123/");

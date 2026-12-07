@@ -12,9 +12,10 @@ export class FacebookPublisher implements SocialPublisher {
   readonly platform = "FACEBOOK" as const;
   private readonly logger = new Logger(FacebookPublisher.name);
 
-  constructor(private readonly fetchImpl: typeof fetch = fetch) {}
-
-  async publish(request: SocialPublishRequest): Promise<SocialPublishResult> {
+  async publish(
+    request: SocialPublishRequest,
+    fetchImpl: typeof fetch = fetch,
+  ): Promise<SocialPublishResult> {
     if (!request.imageUrls.length) {
       throw new Error("Facebook publish requires at least 1 public image URL");
     }
@@ -22,7 +23,7 @@ export class FacebookPublisher implements SocialPublisher {
     const uploadedMediaIds: string[] = [];
 
     for (const imageUrl of request.imageUrls) {
-      const photoRes = await this.fetchImpl(
+      const photoRes = await fetchImpl(
         `${META_GRAPH_BASE}/${encodeURIComponent(request.externalAccountId)}/photos`,
         {
           method: "POST",
@@ -71,7 +72,7 @@ export class FacebookPublisher implements SocialPublisher {
       }
     }
 
-    const feedRes = await this.fetchImpl(
+    const feedRes = await fetchImpl(
       `${META_GRAPH_BASE}/${encodeURIComponent(request.externalAccountId)}/feed`,
       {
         method: "POST",
