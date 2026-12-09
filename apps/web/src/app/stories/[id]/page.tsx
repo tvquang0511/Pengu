@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 import {
@@ -168,6 +169,7 @@ export default function StoryDetailPage() {
       setJsonDraft("");
       setShowJsonImport(false);
       toast.success("Đã nhập JSON chuyển thể & cập nhật nhân vật thành công.");
+      penguReact("STORY_ADAPTED");
     } catch (error) {
       if (error instanceof SyntaxError) {
         toast.error(
@@ -199,6 +201,7 @@ export default function StoryDetailPage() {
       setStory(updated);
       setCharacters(updated.characters ?? []);
       toast.success("Đã lưu kịch bản chuyển thể & thông tin nhân vật.");
+      penguReact("STORY_ADAPTED");
     } catch (error) {
       toast.fromError(error, "Lưu chuyển thể thất bại");
     } finally {
@@ -217,6 +220,7 @@ export default function StoryDetailPage() {
         targetPanelCount,
       });
       toast.success("Đã khởi tạo Comic & đang sinh Storyboard.");
+      penguReact("STORYBOARD_READY");
       router.push(`/comics/${res.comicId}/storyboard`);
     } catch (error) {
       toast.fromError(error, "Tạo Comic thất bại");

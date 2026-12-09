@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
@@ -58,6 +59,7 @@ export function SeedStudioPanel({ onGenerated }: SeedStudioPanelProps) {
         `Đã sáng tạo +${res.collectedCount} câu chuyện từ Ngân hàng Motif.`,
         "Truyện đã vào Inbox và đang được AI chấm điểm.",
       );
+      penguReact("SEED_GENERATED", { count: res.collectedCount });
       await onGenerated?.();
     } catch (err) {
       toast.fromError(err, "Sáng tạo truyện từ Motif thất bại");

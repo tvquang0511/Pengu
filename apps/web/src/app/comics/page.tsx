@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PenguMascot } from "@/components/brand/PenguMascot";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient, downloadFileFromApi } from "@/lib/api";
 import {
@@ -151,6 +152,7 @@ export default function ComicsLibraryPage() {
         `pengu-${item.comic.id}.zip`,
       );
       toast.success("Đang tải gói ZIP về máy.");
+      penguReact("ZIP_EXPORTED");
     } catch (error) {
       toast.fromError(error, "Không thể tải file ZIP");
     } finally {

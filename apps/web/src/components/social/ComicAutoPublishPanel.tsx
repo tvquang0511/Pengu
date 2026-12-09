@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   apiClient,
@@ -115,6 +116,7 @@ export function ComicAutoPublishPanel({
           ? "Facebook hỗ trợ hẹn giờ gốc trên Meta; Instagram chạy theo hàng đợi."
           : "Đang tải slide lên mạng xã hội...",
       );
+      penguReact("SOCIAL_PUBLISHED");
       await loadSocialState();
     } catch (error) {
       toast.fromError(error, "Tạo lệnh đăng tự động thất bại");

@@ -2,23 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PenguMascot, type PenguMascotVariant } from "./PenguMascot";
-
-const BUDDY_MOODS: Array<{ variant: PenguMascotVariant; line: string }> = [
-  { variant: "wave", line: "Chào bạn! Hôm nay vẽ bộ nào?" },
-  { variant: "happy", line: "Render xong là lên xu hướng!" },
-  { variant: "wink", line: "Kéo mình đi đâu cũng được nha." },
-  { variant: "love", line: "Truyện này chạm cảm xúc lắm!" },
-  { variant: "think", line: "Đang nghĩ plot twist cho bạn..." },
-  { variant: "excited", line: "Xuất ZIP đăng TikTok thôi!" },
-  { variant: "walk", line: "Lạch bạch đi săn truyện mới..." },
-  { variant: "spin", line: "Xoay một vòng lấy cảm hứng!" },
-  { variant: "run", line: "Chạy deadline 10 khung tranh!" },
-  { variant: "draw", line: "Thêm một ngôi sao cho đẹp nè." },
-  { variant: "nod", line: "Ý tưởng này duyệt luôn!" },
-  { variant: "sleep", line: "Khò khò... bấm cái nữa dậy liền." },
-  { variant: "alert", line: "Khoan! Kiểm tra lời thoại chưa?" },
-  { variant: "hero", line: "Pengu luôn sẵn sàng!" },
-];
+import { subscribePenguReact } from "./pengu-bus";
+import {
+  BUDDY_RANDOM_MOODS,
+  resolvePenguEventReaction,
+} from "./pengu-script";
 
 const STORAGE_POS_KEY = "pengu.floatingBuddy.pos";
 const STORAGE_HIDDEN_KEY = "pengu.floatingBuddy.hidden";
@@ -38,10 +26,11 @@ export function PenguFloatingBuddy() {
   const [mounted, setMounted] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const [moodIdx, setMoodIdx] = useState(0);
+  const [variant, setVariant] = useState<PenguMascotVariant>("wave");
   const [speech, setSpeech] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
+  const lastRandomIdxRef = useRef(0);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -51,6 +40,7 @@ export function PenguFloatingBuddy() {
     moved: boolean;
   } | null>(null);
   const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -87,26 +77,51 @@ export function PenguFloatingBuddy() {
     return () => window.removeEventListener("resize", onResize);
   }, [mounted]);
 
+  // Listen to E2E pipeline events from pengu-bus
+  useEffect(() => {
+    if (!mounted) return;
+    return subscribePenguReact(({ event, vars }) => {
+      const reaction = resolvePenguEventReaction(event, vars);
+      setVariant(reaction.variant);
+      setSpeech(reaction.line);
+
+      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+
+      speechTimerRef.current = setTimeout(() => {
+        setSpeech(null);
+      }, reaction.durationMs);
+
+      idleTimerRef.current = setTimeout(() => {
+        setVariant("idle");
+      }, reaction.durationMs + 2500);
+    });
+  }, [mounted]);
+
   useEffect(() => {
     return () => {
       if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     };
   }, []);
 
   if (!mounted || !pos) return null;
 
-  const currentMood = BUDDY_MOODS[moodIdx] ?? BUDDY_MOODS[0];
-
   function pickRandomMood() {
-    let next = moodIdx;
-    if (BUDDY_MOODS.length > 1) {
-      while (next === moodIdx) {
-        next = Math.floor(Math.random() * BUDDY_MOODS.length);
+    let next = lastRandomIdxRef.current;
+    if (BUDDY_RANDOM_MOODS.length > 1) {
+      while (next === lastRandomIdxRef.current) {
+        next = Math.floor(Math.random() * BUDDY_RANDOM_MOODS.length);
       }
     }
-    setMoodIdx(next);
-    setSpeech(BUDDY_MOODS[next].line);
+    lastRandomIdxRef.current = next;
+    const chosen = BUDDY_RANDOM_MOODS[next];
+    setVariant(chosen.variant);
+    setSpeech(chosen.line);
+
     if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+
     speechTimerRef.current = setTimeout(() => {
       setSpeech(null);
     }, 2800);
@@ -141,6 +156,9 @@ export function PenguFloatingBuddy() {
     );
   }
 
+  const alignBubbleLeft =
+    typeof window !== "undefined" && pos.x < window.innerWidth / 2;
+
   return (
     <div
       style={{
@@ -150,8 +168,9 @@ export function PenguFloatingBuddy() {
         height: `${BUDDY_SIZE}px`,
         touchAction: "none",
       }}
-      className={`group fixed z-40 select-none ${dragging ? "cursor-grabbing" : "cursor-grab"
-        }`}
+      className={`group fixed z-40 select-none ${
+        dragging ? "cursor-grabbing" : "cursor-grab"
+      }`}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button[data-hide-buddy]")) {
           return;
@@ -208,9 +227,13 @@ export function PenguFloatingBuddy() {
       }}
       title="Bấm để đổi biểu cảm · Kéo thả để di chuyển Pengu"
     >
-      {/* Playful archival speech bubble on click */}
+      {/* Speech bubble (auto-aligns left/right based on screen side) */}
       {speech && (
-        <div className="pointer-events-none absolute right-0 bottom-full mb-2 w-max max-w-[220px] border border-hairline bg-surface px-2.5 py-1.5 font-sans text-xs font-medium text-ink shadow-md">
+        <div
+          className={`pointer-events-none absolute bottom-full mb-2 w-max max-w-[240px] border border-hairline bg-surface px-3 py-1.5 font-sans text-xs font-medium text-ink shadow-md ${
+            alignBubbleLeft ? "left-0" : "right-0"
+          }`}
+        >
           {speech}
         </div>
       )}
@@ -231,7 +254,7 @@ export function PenguFloatingBuddy() {
 
       <div className="grid h-full w-full place-items-center drop-shadow-[0_6px_14px_rgba(0,0,0,0.28)] transition-transform duration-150 active:scale-95">
         <PenguMascot
-          variant={currentMood.variant}
+          variant={variant}
           size={BUDDY_SIZE}
           animate={!dragging}
         />

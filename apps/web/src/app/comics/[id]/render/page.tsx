@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useComicWorkspace } from "@/components/comics/ComicWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -54,6 +55,7 @@ export default function ComicRenderPage() {
         `Đã render xong ${res.totalPages} slide PNG (1080×1350).`,
         "Dùng phím mũi tên ← → để soi từng slide như trên TikTok.",
       );
+      penguReact("RENDER_DONE", { count: res.totalPages });
       await refreshComic();
     } catch (error) {
       toast.fromError(error, "Render Comic PNG thất bại");

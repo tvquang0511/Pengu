@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { StudioButton } from "@/shared/ui/primitives";
@@ -220,6 +221,7 @@ export function CollectorInbox({
             "Đã duyệt câu chuyện.",
             "Đã tự động đẩy sang Kho truyện để chuyển thể.",
           );
+          penguReact("STORY_APPROVED");
         } else {
           toast.info("Đã bỏ qua bài viết.");
         }

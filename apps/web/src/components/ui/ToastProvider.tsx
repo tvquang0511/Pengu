@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { ApiError } from "@/lib/api";
 
 export type ToastSeverity = "success" | "warning" | "error" | "info";
@@ -63,6 +64,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         { id, severity, title, description, requestId },
       ]);
       const durationMs = severity === "error" ? 6500 : 4000;
+      if (severity === "error") {
+        penguReact("ACTION_ERROR");
+      }
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, durationMs);

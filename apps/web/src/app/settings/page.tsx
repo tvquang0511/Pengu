@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { CollectorSettingsPanel } from "@/components/discovery/CollectorSettingsPanel";
 import { SocialAccountsPanel } from "@/components/social/SocialAccountsPanel";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -125,6 +126,10 @@ export default function SettingsPage() {
           `Đã dọn ${res.deletedFiles} file ảnh cũ (${res.freedMb} MB).`,
           `Đã xóa trên ${res.storageDriver} và database.`,
         );
+        penguReact("STORAGE_CLEANED", {
+          count: res.deletedFiles,
+          mb: res.freedMb,
+        });
       }
       await loadSystemData();
     } catch (error) {

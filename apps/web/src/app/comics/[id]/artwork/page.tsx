@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useComicWorkspace } from "@/components/comics/ComicWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import { CharacterSheetsBar } from "@/features/comics/components/CharacterSheetsBar";
@@ -60,6 +61,25 @@ export default function ComicArtworkPage() {
         .length,
     [panels],
   );
+
+  const prevGeneratedRef = useRef<number | null>(null);
+  useEffect(() => {
+    const prev = prevGeneratedRef.current;
+    prevGeneratedRef.current = generatedCount;
+    if (
+      prev !== null &&
+      panels.length > 0 &&
+      prev < panels.length &&
+      generatedCount === panels.length
+    ) {
+      penguReact("ARTWORK_DONE");
+    }
+  }, [generatedCount, panels.length]);
+
+  async function handleArtworkUploaded() {
+    await refreshComic();
+    penguReact("ARTWORK_DONE");
+  }
 
   async function handleGenerateAll() {
     if (!activeVersion) return;
@@ -188,7 +208,7 @@ export default function ComicArtworkPage() {
               comicId={comicId}
               versionId={activeVersion.id}
               panels={panels}
-              onUploaded={refreshComic}
+              onUploaded={handleArtworkUploaded}
             />
           </div>
         ) : (
@@ -275,7 +295,7 @@ export default function ComicArtworkPage() {
             regenerating={regenPanelId === panel.id}
             onRegenerate={handleRegeneratePanel}
             onSelectAsset={handleSelectAsset}
-            onUploaded={refreshComic}
+            onUploaded={handleArtworkUploaded}
             onPreview={(assetId) =>
               setLightbox({
                 panelNumber: panel.panelNumber,

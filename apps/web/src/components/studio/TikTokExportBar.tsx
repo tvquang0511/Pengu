@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient, downloadFileFromApi } from "@/lib/api";
 import { StudioButton } from "@/shared/ui/primitives";
@@ -28,6 +29,7 @@ export function TikTokExportBar({
         `pengu-tiktok-slides.zip`,
       );
       toast.success("Đang tải file .zip về máy.");
+      penguReact("ZIP_EXPORTED");
     } catch (err) {
       toast.fromError(err, "Không thể tải file .zip");
     } finally {

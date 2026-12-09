@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
@@ -109,6 +110,7 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
 
   const handleRunSource = async (source: DiscoverySourceResponseDto) => {
     setRunningId(source.id);
+    penguReact("COLLECT_RUNNING");
     try {
       const res = await apiClient.runDiscoverySource(source.id);
       const desc = `Bỏ qua ${res.skippedDuplicates} trùng · Lọc ${res.filteredOutCount} bài rác`;
@@ -117,6 +119,7 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
           `Quét "${source.name}": +${res.collectedCount} bài mới`,
           desc,
         );
+        penguReact("COLLECT_DONE", { count: res.collectedCount });
       } else {
         toast.info(`Quét "${source.name}": không có bài mới`, desc);
       }
@@ -131,6 +134,7 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
 
   const handleRunAll = async () => {
     setRunningAll(true);
+    penguReact("COLLECT_RUNNING");
     try {
       const res = await apiClient.runAllDiscoverySources();
       const failedCount = res.summaries.filter(
@@ -141,11 +145,15 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
           `Đã quét ${res.sourcesRun} nguồn: +${res.totalCollected} bài mới (${failedCount} nguồn lỗi)`,
           `Bỏ qua ${res.totalSkippedDuplicates} bài trùng`,
         );
+        if (res.totalCollected > 0) {
+          penguReact("COLLECT_DONE", { count: res.totalCollected });
+        }
       } else if (res.totalCollected > 0) {
         toast.success(
           `Đã quét ${res.sourcesRun} nguồn: +${res.totalCollected} bài mới`,
           `Bỏ qua ${res.totalSkippedDuplicates} bài trùng`,
         );
+        penguReact("COLLECT_DONE", { count: res.totalCollected });
       } else {
         toast.info(
           `Đã quét ${res.sourcesRun} nguồn: không có bài mới`,
