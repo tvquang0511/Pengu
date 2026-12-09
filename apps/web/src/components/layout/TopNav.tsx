@@ -38,9 +38,9 @@ export function TopNav() {
           <img
             src="/mascot/head.png"
             alt=""
-            width={28}
-            height={28}
-            className="h-7 w-7 object-contain"
+            width={40}
+            height={40}
+            className="h-10 w-10 object-contain"
           />
           <span>
             Pengu<span className="text-vermilion">.</span>
