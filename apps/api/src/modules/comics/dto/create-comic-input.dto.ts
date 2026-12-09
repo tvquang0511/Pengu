@@ -1,5 +1,6 @@
 import { Type } from "class-transformer";
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -58,6 +59,15 @@ export class CreateComicInputDto {
   @IsOptional()
   @IsIn(["auto", "gemini", "openai", "fallback"])
   provider?: "auto" | "gemini" | "openai" | "fallback";
+
+  @ApiPropertyOptional({
+    description:
+      "Nếu false sẽ chỉ tạo Comic ở trạng thái DRAFT, không tự động gọi API AI sinh Storyboard",
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  autoGenerateStoryboard?: boolean;
 }
 
 export class CreateComicVersionInputDto {
@@ -81,4 +91,13 @@ export class CreateComicVersionInputDto {
   @IsOptional()
   @IsIn(["auto", "gemini", "openai", "fallback"])
   provider?: "auto" | "gemini" | "openai" | "fallback";
+
+  @ApiPropertyOptional({
+    description:
+      "Nếu false sẽ chỉ tạo Comic ở trạng thái DRAFT, không tự động gọi API AI sinh Storyboard",
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  autoGenerateStoryboard?: boolean;
 }

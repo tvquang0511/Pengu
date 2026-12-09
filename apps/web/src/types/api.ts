@@ -238,11 +238,12 @@ export interface CreateComicDto {
   artStyleId?: string;
   title?: string;
   targetPanelCount?: number;
+  autoGenerateStoryboard?: boolean;
 }
 
 export interface CreateComicResponseDto {
   comicId: string;
-  workflowId: string;
+  workflowId: string | null;
   status: ComicStatus | WorkflowStatus | string;
 }
 

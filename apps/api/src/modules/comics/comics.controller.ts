@@ -71,6 +71,19 @@ export class ComicsController {
     return this.comicVersionsService.createNewVersion(id, dto);
   }
 
+  @Post(":id/versions/import")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      "Import storyboard JSON (from ChatGPT / Gemini Web) as a new ComicVersion",
+  })
+  importVersion(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.comicVersionsService.importStoryboardVersion(id, body);
+  }
+
   @Get(":id/storyboard-prompt")
   @ApiOperation({
     summary: "Build copy-paste storyboard prompt for Google Pro Bridge",

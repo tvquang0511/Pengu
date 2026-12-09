@@ -1,11 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { penguReact } from "@/components/brand/pengu-bus";
 import { useComicWorkspace } from "@/components/comics/ComicWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
-import { StudioButton } from "@/shared/ui/primitives";
+import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 
 interface EditablePanel {
   id: string;
@@ -24,17 +25,33 @@ const NARRATION_WARN_LIMIT = 95;
 export default function ComicStoryboardPage() {
   const { comicId, comic, activeVersion, refreshComic } = useComicWorkspace();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const toast = useToast();
 
+  const initialPanelsParam = Number(searchParams.get("panels") ?? "");
+  const [targetPanelCount, setTargetPanelCount] = useState<number>(
+    Number.isFinite(initialPanelsParam) &&
+      initialPanelsParam >= 4 &&
+      initialPanelsParam <= 20
+      ? initialPanelsParam
+      : 10,
+  );
   const [drafts, setDrafts] = useState<EditablePanel[]>([]);
   const [saving, setSaving] = useState(false);
   const [approving, setApproving] = useState(false);
   const [creatingVersion, setCreatingVersion] = useState(false);
+  const [showJsonImport, setShowJsonImport] = useState(false);
+  const [jsonDraft, setJsonDraft] = useState("");
+  const [importingJson, setImportingJson] = useState(false);
+  const [importAsNewVersion, setImportAsNewVersion] = useState(true);
 
   useEffect(() => {
     if (!activeVersion) {
       setDrafts([]);
       return;
+    }
+    if (activeVersion.totalPanels > 0) {
+      setTargetPanelCount(activeVersion.totalPanels);
     }
     setDrafts(
       activeVersion.panels.map((p: ComicPanelDetail) => ({
@@ -122,13 +139,15 @@ export default function ComicStoryboardPage() {
     setCreatingVersion(true);
     try {
       await apiClient.createComicVersion(comicId, {
-        targetPanelCount: activeVersion?.totalPanels ?? 10,
+        targetPanelCount,
         provider: "auto",
       });
-      toast.info("Đang sinh phiên bản Storyboard mới...");
+      toast.info(
+        `Đã xếp hàng gọi AI sinh Storyboard (${targetPanelCount} khung)...`,
+      );
       await refreshComic();
     } catch (error) {
-      toast.fromError(error, "Tạo version mới thất bại");
+      toast.fromError(error, "Gọi AI sinh Storyboard thất bại");
     } finally {
       setCreatingVersion(false);
     }
@@ -138,31 +157,228 @@ export default function ComicStoryboardPage() {
     try {
       const res = await apiClient.getStoryboardPrompt(
         comicId,
-        activeVersion?.totalPanels ?? 10,
+        targetPanelCount,
       );
       await navigator.clipboard.writeText(res.prompt);
-      toast.success("Đã copy prompt Storyboard vào clipboard.");
+      toast.success(
+        `Đã copy prompt Storyboard (${targetPanelCount} khung) vào clipboard.`,
+        "Dán vào ChatGPT / Gemini Web, sau đó copy JSON trả về bấm Nhập JSON.",
+      );
     } catch (error) {
       toast.fromError(error, "Không copy được prompt");
     }
   }
 
-  if (!activeVersion) {
-    return (
-      <div className="sc-panel p-12 text-center">
-        <p className="text-ink-secondary">
-          {comic?.status === "QUEUED" || comic?.status === "GENERATING"
-            ? "AI đang chia Storyboard thành từng khung tranh, vui lòng chờ vài giây..."
-            : "Chưa có phiên bản Storyboard nào."}
-        </p>
-        <div className="mt-4">
+  async function handlePasteClipboardJson() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        toast.warning("Clipboard đang trống.");
+        return;
+      }
+      setJsonDraft(text);
+      toast.info("Đã dán nội dung từ clipboard.");
+    } catch (error) {
+      toast.fromError(error, "Không đọc được clipboard");
+    }
+  }
+
+  async function handleImportStoryboardJson() {
+    if (!jsonDraft.trim()) {
+      toast.warning("Hãy dán JSON Storyboard từ ChatGPT / Gemini Web trước.");
+      return;
+    }
+
+    const shouldCreateNew = !activeVersion || importAsNewVersion;
+    if (
+      !shouldCreateNew &&
+      hasGeneratedImages &&
+      !window.confirm(
+        "Version hiện tại đã có ảnh vẽ sẵn. Ghi đè Storyboard sẽ bỏ liên kết ảnh cũ trong DB. Bạn có muốn tiếp tục?",
+      )
+    ) {
+      return;
+    }
+
+    setImportingJson(true);
+    try {
+      const cleaned = jsonDraft
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+      const rawParsed = JSON.parse(cleaned) as unknown;
+      const payload = Array.isArray(rawParsed)
+        ? { layoutType: "CAROUSEL", panels: rawParsed }
+        : rawParsed;
+
+      if (shouldCreateNew) {
+        await apiClient.importStoryboardVersion(comicId, payload);
+        toast.success("Đã nhập JSON & tạo phiên bản Storyboard mới.");
+      } else if (activeVersion) {
+        await apiClient.updateVersionPanels(
+          comicId,
+          activeVersion.id,
+          payload as Parameters<typeof apiClient.updateVersionPanels>[2],
+        );
+        toast.success(
+          `Đã cập nhật Storyboard v${activeVersion.versionNumber} từ JSON.`,
+        );
+      }
+
+      setJsonDraft("");
+      setShowJsonImport(false);
+      penguReact("STORYBOARD_READY");
+      await refreshComic();
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        toast.error(
+          "JSON không hợp lệ",
+          "Kiểm tra lại định dạng JSON (chỉ dán khối {...} hoặc [...] do AI trả về).",
+        );
+      } else {
+        toast.fromError(error, "Nhập JSON Storyboard thất bại");
+      }
+    } finally {
+      setImportingJson(false);
+    }
+  }
+
+  const jsonImportBox = showJsonImport ? (
+    <section className="sc-panel mb-5 grid gap-3 p-4 sm:p-5 text-left">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <EyebrowLabel index="JSON">NHẬP STORYBOARD TỪ CHATGPT / GEMINI</EyebrowLabel>
+          <p className="mt-1 text-xs text-ink-secondary">
+            Dán nguyên khối JSON (có chứa mảng <code>panels</code>) mà ChatGPT
+            hoặc Gemini Web trả về từ prompt đã copy.
+          </p>
+        </div>
+        <StudioButton
+          variant="secondary"
+          size="sm"
+          onClick={() => void handlePasteClipboardJson()}
+        >
+          Dán từ Clipboard
+        </StudioButton>
+      </div>
+
+      <textarea
+        rows={8}
+        value={jsonDraft}
+        onChange={(e) => setJsonDraft(e.target.value)}
+        placeholder={'{\n  "layoutType": "CAROUSEL",\n  "panels": [ ... ]\n}'}
+        className="w-full font-mono text-xs"
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {activeVersion ? (
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
+            <input
+              type="checkbox"
+              checked={importAsNewVersion}
+              onChange={(e) => setImportAsNewVersion(e.target.checked)}
+              className="accent-[var(--accent)]"
+            />
+            <span>
+              Tạo thành Version mới (khuyên dùng để giữ nguyên v
+              {activeVersion.versionNumber})
+            </span>
+          </label>
+        ) : (
+          <span className="font-mono text-xs text-ink-secondary">
+            Sẽ tạo thành phiên bản v1
+          </span>
+        )}
+
+        <div className="flex flex-wrap gap-2">
           <StudioButton
-            disabled={creatingVersion}
-            onClick={() => void handleCreateNewVersion()}
+            variant="secondary"
+            disabled={importingJson}
+            onClick={() => setShowJsonImport(false)}
           >
-            {creatingVersion ? "Đang xếp hàng..." : "Sinh Storyboard mới"}
+            Đóng
+          </StudioButton>
+          <StudioButton
+            disabled={importingJson || !jsonDraft.trim()}
+            onClick={() => void handleImportStoryboardJson()}
+          >
+            {importingJson
+              ? "Đang nhập..."
+              : activeVersion && !importAsNewVersion
+                ? `Ghi đè v${activeVersion.versionNumber}`
+                : "Nhập JSON & Tạo Storyboard"}
           </StudioButton>
         </div>
+      </div>
+    </section>
+  ) : null;
+
+  if (!activeVersion) {
+    const isGenerating =
+      comic?.status === "QUEUED" || comic?.status === "GENERATING";
+
+    return (
+      <div className="grid gap-5">
+        <div className="sc-panel p-6 sm:p-8">
+          <EyebrowLabel index="01">CHỌN CÁCH TẠO STORYBOARD</EyebrowLabel>
+          <h2 className="mt-2">
+            {isGenerating
+              ? "AI đang chia Storyboard thành từng khung tranh..."
+              : "Chưa có phiên bản Storyboard nào"}
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-ink-secondary">
+            {isGenerating
+              ? "Hệ thống đang chạy ngầm trên hàng đợi, trang sẽ tự cập nhật sau vài giây."
+              : "Bạn có thể copy prompt dán sang ChatGPT / Gemini Web (miễn phí, không tốn quota API) rồi nhập JSON ngược lại, hoặc bấm gọi AI API tự động."}
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-end gap-3 border-t border-hairline pt-5">
+            <label className="grid gap-1.5 text-xs text-ink-secondary">
+              <span>Số khung tranh</span>
+              <input
+                type="number"
+                min={4}
+                max={20}
+                value={targetPanelCount}
+                onChange={(e) =>
+                  setTargetPanelCount(
+                    Math.max(4, Math.min(20, Number(e.target.value) || 10)),
+                  )
+                }
+                className="min-h-11 w-24 border border-hairline bg-canvas px-3 font-mono text-sm text-ink"
+              />
+            </label>
+
+            <StudioButton
+              variant="secondary"
+              disabled={isGenerating}
+              onClick={() => void handleCopyStoryboardPrompt()}
+            >
+              1. Copy Prompt Storyboard
+            </StudioButton>
+
+            <StudioButton
+              variant="primary"
+              disabled={isGenerating}
+              onClick={() => setShowJsonImport((v) => !v)}
+            >
+              {showJsonImport ? "Ẩn ô nhập JSON" : "2. Nhập JSON Storyboard"}
+            </StudioButton>
+
+            <StudioButton
+              variant="secondary"
+              disabled={creatingVersion || isGenerating}
+              onClick={() => void handleCreateNewVersion()}
+            >
+              {creatingVersion || isGenerating
+                ? "AI đang sinh..."
+                : "Hoặc: Gọi AI API tự động"}
+            </StudioButton>
+          </div>
+        </div>
+
+        {jsonImportBox}
       </div>
     );
   }
@@ -180,10 +396,16 @@ export default function ComicStoryboardPage() {
         </StudioButton>
         <StudioButton
           variant="secondary"
+          onClick={() => setShowJsonImport((v) => !v)}
+        >
+          {showJsonImport ? "Đóng nhập JSON" : "Nhập JSON"}
+        </StudioButton>
+        <StudioButton
+          variant="secondary"
           disabled={creatingVersion}
           onClick={() => void handleCreateNewVersion()}
         >
-          + Version mới
+          {creatingVersion ? "Đang gọi AI..." : "+ Gọi AI Version mới"}
         </StudioButton>
         <StudioButton
           variant="secondary"
@@ -199,6 +421,8 @@ export default function ComicStoryboardPage() {
           {approving ? "Đang duyệt..." : "Duyệt & Sang Vẽ tranh →"}
         </StudioButton>
       </div>
+
+      {jsonImportBox}
 
       {hasGeneratedImages && (
         <div className="mb-4 border border-hairline bg-surface px-4 py-3 text-ink-secondary">

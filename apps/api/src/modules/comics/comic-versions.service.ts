@@ -135,6 +135,105 @@ export class ComicVersionsService {
     };
   }
 
+  async importStoryboardVersion(comicId: string, rawBody: unknown) {
+    const normalizedBody = Array.isArray(rawBody)
+      ? { layoutType: "CAROUSEL", panels: rawBody }
+      : rawBody;
+
+    const parsed = UpdateStoryboardPanelsSchema.safeParse(normalizedBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid storyboard JSON payload",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const comic = await this.prisma.comic.findUnique({
+      where: { id: comicId },
+      include: {
+        story: {
+          include: { characters: true },
+        },
+        versions: {
+          orderBy: { versionNumber: "desc" },
+          take: 1,
+          select: { versionNumber: true },
+        },
+      },
+    });
+
+    if (!comic) {
+      throw new NotFoundException(`Comic with ID "${comicId}" not found`);
+    }
+
+    const dto = parsed.data;
+    const sortedPanels = [...dto.panels]
+      .sort((a, b) => a.panelNumber - b.panelNumber)
+      .map((p, idx) => ({ ...p, panelNumber: idx + 1 }));
+
+    const nextVersionNumber = (comic.versions[0]?.versionNumber ?? 0) + 1;
+    const characterById = new Map(
+      comic.story.characters.map((c) => [c.id, c]),
+    );
+    const characterByName = new Map(
+      comic.story.characters.map((c) => [c.name.trim().toLowerCase(), c]),
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      const version = await tx.comicVersion.create({
+        data: {
+          comicId,
+          versionNumber: nextVersionNumber,
+          layoutType: dto.layoutType ?? "CAROUSEL",
+          totalPanels: sortedPanels.length,
+        },
+      });
+
+      for (const panelDraft of sortedPanels) {
+        const panel = await tx.panel.create({
+          data: {
+            comicVersionId: version.id,
+            panelNumber: panelDraft.panelNumber,
+            sceneDescription: panelDraft.sceneDescription,
+            actionDescription: panelDraft.actionDescription ?? "",
+            expressionDescription: panelDraft.expressionDescription ?? "",
+            cameraAngle: panelDraft.cameraAngle ?? "MEDIUM_SHOT",
+            background: panelDraft.background ?? "",
+            narration: panelDraft.narration ?? null,
+            dialogue: panelDraft.dialogue as any,
+            status: "PENDING",
+          },
+        });
+
+        const linkedIds = new Set<string>();
+        for (const ch of panelDraft.characters ?? []) {
+          const matched =
+            (ch.characterId && characterById.get(ch.characterId)) ||
+            (ch.characterName &&
+              characterByName.get(ch.characterName.trim().toLowerCase()));
+          if (matched && !linkedIds.has(matched.id)) {
+            linkedIds.add(matched.id);
+            await tx.panelCharacter.create({
+              data: {
+                panelId: panel.id,
+                characterId: matched.id,
+                action: ch.action ?? null,
+                expression: ch.expression ?? null,
+              },
+            });
+          }
+        }
+      }
+
+      await tx.comic.update({
+        where: { id: comicId },
+        data: { status: "NEEDS_REVIEW" },
+      });
+    });
+
+    return this.comicsService.findOne(comicId);
+  }
+
   async updateVersionPanels(
     comicId: string,
     versionId: string,

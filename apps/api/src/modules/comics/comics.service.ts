@@ -37,6 +37,23 @@ export class ComicsService {
     const comicTitle =
       dto.title ?? `${story.title} (Comic ${targetPanelCount} khung)`;
 
+    if (dto.autoGenerateStoryboard === false) {
+      const createdComic = await this.prisma.comic.create({
+        data: {
+          storyId: story.id,
+          artStyleId: artStyle.id,
+          title: comicTitle,
+          status: "DRAFT",
+        },
+      });
+
+      return {
+        comicId: createdComic.id,
+        workflowId: null,
+        status: "DRAFT",
+      };
+    }
+
     const { comic, workflow } = await this.prisma.$transaction(async (tx) => {
       const createdComic = await tx.comic.create({
         data: {

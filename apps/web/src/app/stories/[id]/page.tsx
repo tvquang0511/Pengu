@@ -218,10 +218,15 @@ export default function StoryDetailPage() {
         artStyleId: selectedArtStyleId || undefined,
         title: comicTitle.trim() || story?.title,
         targetPanelCount,
+        autoGenerateStoryboard: false,
       });
-      toast.success("Đã khởi tạo Comic & đang sinh Storyboard.");
-      penguReact("STORYBOARD_READY");
-      router.push(`/comics/${res.comicId}/storyboard`);
+      toast.success(
+        "Đã tạo Comic.",
+        "Chọn gọi AI API hoặc Copy Prompt + Nhập JSON ở bước Storyboard.",
+      );
+      router.push(
+        `/comics/${res.comicId}/storyboard?panels=${targetPanelCount}`,
+      );
     } catch (error) {
       toast.fromError(error, "Tạo Comic thất bại");
     } finally {
@@ -629,7 +634,7 @@ export default function StoryDetailPage() {
               >
                 {creatingComic
                   ? "Đang khởi tạo..."
-                  : "Tạo Comic & Sinh Storyboard →"}
+                  : "Tạo Comic & Mở Storyboard →"}
               </StudioButton>
             </form>
           </section>

@@ -168,6 +168,12 @@ export const comicsApi = {
       `/comics/${comicId}/storyboard-prompt?targetPanelCount=${targetPanelCount}`,
     ),
 
+  importStoryboardVersion: (comicId: string, payload: unknown) =>
+    request<ComicDetailResponse>(`/comics/${comicId}/versions/import`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   updateVersionPanels: (
     comicId: string,
     versionId: string,
