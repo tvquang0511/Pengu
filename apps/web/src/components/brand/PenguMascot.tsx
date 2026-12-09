@@ -18,6 +18,12 @@ export type PenguMascotVariant =
   | "sleep"
   | "excited"
   | "draw"
+  | "search"
+  | "sketch"
+  | "render"
+  | "export"
+  | "publish"
+  | "fix"
   | "peek"
   | "peek-alert"
   | "head"
@@ -46,6 +52,12 @@ const VARIANT_ANIMATION_CLASS: Record<PenguMascotVariant, string> = {
   sleep: "pengu-anim-breathe",
   excited: "pengu-anim-bounce",
   draw: "pengu-anim-float",
+  search: "pengu-anim-wiggle",
+  sketch: "pengu-anim-wiggle",
+  render: "pengu-anim-bounce",
+  export: "pengu-anim-bounce",
+  publish: "pengu-anim-bounce",
+  fix: "pengu-anim-wiggle",
   peek: "pengu-anim-float",
   "peek-alert": "pengu-anim-bounce",
   head: "",
