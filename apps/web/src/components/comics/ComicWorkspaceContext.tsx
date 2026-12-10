@@ -286,12 +286,12 @@ export function ComicWorkspaceProvider({
         </div>
 
         {/* Monumental Title + Controls */}
-        <section className="flex flex-wrap items-end justify-between gap-5 pt-1 pb-7">
-          <div className="min-w-0 flex-1">
+        <section className="grid gap-5 pt-1 pb-7">
+          <div className="min-w-0">
             <EyebrowLabel index="XƯỞNG TRUYỆN TRANH" className="mb-2">
               {comic?.status ?? "STUDIO"}
             </EyebrowLabel>
-            <h1 className="sc-display text-[clamp(32px,4.8vw,60px)]">
+            <h1 className="sc-display text-[clamp(28px,3.6vw,48px)]">
               {comic?.title ?? "Đang tải Comic..."}
               <span className="text-vermilion">.</span>
             </h1>
@@ -314,7 +314,7 @@ export function ComicWorkspaceProvider({
                     value={comic.artStyleId}
                     disabled={changingStyle}
                     onChange={(e) => void handleChangeArtStyle(e.target.value)}
-                    className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion disabled:opacity-50"
+                    className="min-h-11 border border-hairline bg-canvas pl-3 pr-9 text-sm text-ink outline-none focus:border-vermilion disabled:opacity-50"
                   >
                     {artStyles.map((st) => (
                       <option key={st.id} value={st.id}>
@@ -341,7 +341,7 @@ export function ComicWorkspaceProvider({
                   <select
                     value={activeVersion?.id ?? ""}
                     onChange={(e) => setSelectedVersionId(e.target.value)}
-                    className="min-h-11 border border-hairline bg-canvas px-3 font-mono text-sm text-ink outline-none focus:border-vermilion"
+                    className="min-h-11 border border-hairline bg-canvas pl-3 pr-9 font-mono text-sm text-ink outline-none focus:border-vermilion"
                   >
                     {comic.versions.map((v) => (
                       <option key={v.id} value={v.id}>

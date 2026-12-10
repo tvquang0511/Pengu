@@ -136,23 +136,9 @@ export function PanelArtworkCard({
           </div>
         </div>
       ) : (
-        <div className="flex items-start justify-between gap-2">
-          <p className="line-clamp-2 flex-1 text-ink">
-            {panel.narration || panel.sceneDescription || "Chưa có lời dẫn."}
-          </p>
-          {onSaveNarration && (
-            <button
-              type="button"
-              onClick={() => {
-                setNarrationDraft(panel.narration ?? "");
-                setEditingNarration(true);
-              }}
-              className="shrink-0 font-mono text-[11px] text-ink-secondary underline hover:text-vermilion"
-            >
-              Sửa lời
-            </button>
-          )}
-        </div>
+        <p className="line-clamp-2 text-ink">
+          {panel.narration || panel.sceneDescription || "Chưa có lời dẫn."}
+        </p>
       )}
 
       {/* Asset history switcher matching prototype Comics.tsx line 96 */}
@@ -223,6 +209,19 @@ export function PanelArtworkCard({
         >
           Sửa prompt
         </StudioButton>
+        {onSaveNarration && (
+          <StudioButton
+            variant="secondary"
+            onClick={() => {
+              if (!editingNarration) {
+                setNarrationDraft(panel.narration ?? "");
+              }
+              setEditingNarration((cur) => !cur);
+            }}
+          >
+            Sửa lời
+          </StudioButton>
+        )}
         <PanelUploadControls
           panelId={panel.id}
           panelNumber={panel.panelNumber}
