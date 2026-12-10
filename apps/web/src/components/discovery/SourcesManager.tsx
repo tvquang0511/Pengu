@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
@@ -17,6 +17,7 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
   const [loading, setLoading] = useState(true);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [runningAll, setRunningAll] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<string>("ALL");
 
   const [newType, setNewType] = useState<"RSS" | "REDDIT">("RSS");
   const [newName, setNewName] = useState("");
@@ -231,6 +232,35 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
     }
   };
 
+  const typeTabs = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of sources) {
+      const key = (s.type || "RSS").toUpperCase();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    const baseTypes = ["RSS", "REDDIT"];
+    const extraTypes = Array.from(counts.keys())
+      .filter((t) => !baseTypes.includes(t))
+      .sort();
+
+    return [
+      { id: "ALL", label: "ALL", count: sources.length },
+      ...[...baseTypes, ...extraTypes].map((t) => ({
+        id: t,
+        label: t,
+        count: counts.get(t) ?? 0,
+      })),
+    ];
+  }, [sources]);
+
+  const filteredSources = useMemo(() => {
+    if (typeFilter === "ALL") return sources;
+    return sources.filter(
+      (s) => (s.type || "RSS").toUpperCase() === typeFilter,
+    );
+  }, [sources, typeFilter]);
+
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -246,13 +276,53 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
         </StudioButton>
       </div>
 
+      {/* Filter tabs: ALL / RSS / REDDIT / ... */}
+      {!loading && (
+        <div
+          role="tablist"
+          aria-label="Lọc nguồn theo loại"
+          className="mb-4 flex flex-wrap gap-x-6 border-b border-hairline"
+        >
+          {typeTabs.map((tab) => {
+            const active = typeFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTypeFilter(tab.id)}
+                className={`-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 text-sm transition ${
+                  active
+                    ? "border-vermilion font-semibold text-ink"
+                    : "border-transparent text-ink-secondary hover:text-ink"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`font-mono text-xs ${
+                    active ? "text-vermilion" : "text-ink-muted"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {loading ? (
         <p className="font-mono text-ink-secondary">
           Đang tải danh sách nguồn...
         </p>
+      ) : filteredSources.length === 0 ? (
+        <div className="sc-panel p-6 text-center text-sm text-ink-secondary">
+          Chưa có nguồn nào trong mục <strong className="text-ink">{typeFilter}</strong>.
+        </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-3">
-          {sources.map((source) => {
+          {filteredSources.map((source) => {
             const feedUrl =
               typeof source.config?.feedUrl === "string"
                 ? source.config.feedUrl
