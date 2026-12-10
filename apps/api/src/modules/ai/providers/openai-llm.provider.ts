@@ -41,12 +41,24 @@ import {
 } from "../prompts/storyboard.prompt.js";
 
 function extractJsonObject(rawText: string): unknown {
-  const trimmed = rawText.trim();
-  const withoutFence = trimmed
+  const withoutThink = rawText
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .trim();
+  const withoutFence = withoutThink
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  return JSON.parse(withoutFence);
+
+  try {
+    return JSON.parse(withoutFence);
+  } catch {
+    const firstBrace = withoutFence.indexOf("{");
+    const lastBrace = withoutFence.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(withoutFence.slice(firstBrace, lastBrace + 1));
+    }
+    throw new Error("Model response did not contain a valid JSON object");
+  }
 }
 
 @Injectable()
@@ -54,15 +66,43 @@ export class OpenAiLlmProvider implements LlmProvider {
   readonly name = "openai" as const;
 
   private getApiKey(): string {
-    return (process.env.OPENAI_API_KEY ?? "").trim();
+    return (
+      process.env.OPENAI_API_KEY ??
+      process.env.FITAI_API_KEY ??
+      ""
+    ).trim();
   }
 
-  private getModel(): string {
+  getModel(): string {
     return (process.env.OPENAI_MODEL ?? "gpt-4o-mini").trim();
+  }
+
+  getBaseUrl(): string {
+    return (
+      process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1"
+    )
+      .trim()
+      .replace(/\/$/, "");
   }
 
   isConfigured(): boolean {
     return this.getApiKey().length > 0;
+  }
+
+  private async sendChatCompletion(
+    baseUrl: string,
+    apiKey: string,
+    body: Record<string, unknown>,
+  ): Promise<Response> {
+    return fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(90000),
+    });
   }
 
   private async callOpenAi(
@@ -78,37 +118,42 @@ export class OpenAiLlmProvider implements LlmProvider {
   }> {
     const apiKey = this.getApiKey();
     if (!apiKey) {
-      throw new Error("OPENAI_API_KEY is not configured");
+      throw new Error("OPENAI_API_KEY / FITAI_API_KEY is not configured");
     }
 
     const model = this.getModel();
     const startedAt = Date.now();
-    const baseUrl = (
-      process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1"
-    ).replace(/\/$/, "");
+    const baseUrl = this.getBaseUrl();
 
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemInstruction },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-      signal: AbortSignal.timeout(60000),
+    const baseBody: Record<string, unknown> = {
+      model,
+      temperature,
+      messages: [
+        { role: "system", content: systemInstruction },
+        { role: "user", content: userPrompt },
+      ],
+    };
+
+    let response = await this.sendChatCompletion(baseUrl, apiKey, {
+      ...baseBody,
+      response_format: { type: "json_object" },
     });
+
+    if (response.status === 400) {
+      const errText = await response.text().catch(() => "");
+      if (/response_format|json_object/i.test(errText)) {
+        response = await this.sendChatCompletion(baseUrl, apiKey, baseBody);
+      } else {
+        throw new Error(
+          `OpenAI-compatible API error (400): ${errText || response.statusText}`,
+        );
+      }
+    }
 
     if (!response.ok) {
       const errorBody = await response.text().catch(() => "");
       throw new Error(
-        `OpenAI API error (${response.status}): ${errorBody || response.statusText}`,
+        `OpenAI-compatible API error (${response.status}): ${errorBody || response.statusText}`,
       );
     }
 

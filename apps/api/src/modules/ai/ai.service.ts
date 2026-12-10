@@ -32,8 +32,21 @@ export class AiService {
   ) {}
 
   getProviderStatus() {
+    const active = this.resolveProvider("auto");
+    const envPreferred = (process.env.LLM_PROVIDER ?? "").trim().toLowerCase();
+    const defaultPriority =
+      envPreferred === "openai"
+        ? ["openai", "gemini", "fallback"]
+        : ["gemini", "openai", "fallback"];
+
     return {
-      defaultPriority: ["gemini", "openai", "fallback"],
+      activeProvider: active.name,
+      defaultPriority,
+      models: {
+        openai: this.openAiProvider.getModel(),
+        gemini: (process.env.GEMINI_MODEL ?? "gemini-2.5-flash").trim(),
+      },
+      openaiBaseUrl: this.openAiProvider.getBaseUrl(),
       configured: {
         gemini: this.geminiProvider.isConfigured(),
         openai: this.openAiProvider.isConfigured(),
@@ -93,113 +106,107 @@ export class AiService {
     return `${systemInstruction}\n\n---\n\n${userPrompt}`;
   }
 
+  private buildProviderChain(
+    requested: RequestedLlmProvider = "auto",
+  ): LlmProvider[] {
+    const primary = this.resolveProvider(requested);
+    const chain: LlmProvider[] = [primary];
+
+    if (primary.name === "openai" && this.geminiProvider.isConfigured()) {
+      chain.push(this.geminiProvider);
+    } else if (primary.name === "gemini" && this.openAiProvider.isConfigured()) {
+      chain.push(this.openAiProvider);
+    }
+
+    if (primary.name !== "fallback") {
+      chain.push(this.fallbackProvider);
+    }
+
+    return chain;
+  }
+
+  private async runWithFallback<T>(
+    requestedProvider: RequestedLlmProvider,
+    taskDescription: string,
+    executor: (provider: LlmProvider) => Promise<T>,
+  ): Promise<T> {
+    const chain = this.buildProviderChain(requestedProvider);
+    let lastError: unknown;
+
+    for (let i = 0; i < chain.length; i++) {
+      const provider = chain[i];
+      try {
+        if (i === 0) {
+          this.logger.log(`${taskDescription} using provider "${provider.name}"`);
+        } else {
+          this.logger.warn(
+            `${taskDescription}: retrying with fallback provider "${provider.name}"`,
+          );
+        }
+        return await executor(provider);
+      } catch (error) {
+        lastError = error;
+        this.logger.warn(
+          `Provider "${provider.name}" failed for ${taskDescription} (${(error as Error).message}).`,
+        );
+      }
+    }
+
+    throw lastError;
+  }
+
   async adaptStory(
     input: StoryAdaptationPromptInput,
     requestedProvider: RequestedLlmProvider = "auto",
   ): Promise<LlmAdaptationOutput> {
-    const provider = this.resolveProvider(requestedProvider);
-    this.logger.log(
-      `Adapting story "${input.title}" using provider "${provider.name}"`,
+    return this.runWithFallback(
+      requestedProvider,
+      `Adapting story "${input.title}"`,
+      (provider) => provider.adaptStory(input),
     );
-
-    try {
-      return await provider.adaptStory(input);
-    } catch (error) {
-      if (provider.name !== "fallback") {
-        this.logger.warn(
-          `Provider "${provider.name}" failed (${(error as Error).message}). Falling back to deterministic analyzer.`,
-        );
-        return this.fallbackProvider.adaptStory(input);
-      }
-      throw error;
-    }
   }
 
   async generateStoryboard(
     input: StoryboardPromptInput,
     requestedProvider: RequestedLlmProvider = "auto",
   ): Promise<LlmStoryboardOutput> {
-    const provider = this.resolveProvider(requestedProvider);
-    this.logger.log(
-      `Generating ${input.targetPanelCount}-panel storyboard for "${input.title}" using provider "${provider.name}"`,
+    return this.runWithFallback(
+      requestedProvider,
+      `Generating ${input.targetPanelCount}-panel storyboard for "${input.title}"`,
+      (provider) => provider.generateStoryboard(input),
     );
-
-    try {
-      return await provider.generateStoryboard(input);
-    } catch (error) {
-      if (provider.name !== "fallback") {
-        this.logger.warn(
-          `Provider "${provider.name}" failed (${(error as Error).message}). Falling back to deterministic storyboard.`,
-        );
-        return this.fallbackProvider.generateStoryboard(input);
-      }
-      throw error;
-    }
   }
 
   async scoreStory(
     input: StoryScoringPromptInput,
     requestedProvider: RequestedLlmProvider = "auto",
   ): Promise<LlmScoringOutput> {
-    const provider = this.resolveProvider(requestedProvider);
-    this.logger.log(
-      `Scoring story "${input.title}" using provider "${provider.name}"`,
+    return this.runWithFallback(
+      requestedProvider,
+      `Scoring story "${input.title}"`,
+      (provider) => provider.scoreStory(input),
     );
-
-    try {
-      return await provider.scoreStory(input);
-    } catch (error) {
-      if (provider.name !== "fallback") {
-        this.logger.warn(
-          `Provider "${provider.name}" failed (${(error as Error).message}). Falling back to deterministic scorer.`,
-        );
-        return this.fallbackProvider.scoreStory(input);
-      }
-      throw error;
-    }
   }
 
   async localizeStory(
     input: StoryLocalizationPromptInput,
     requestedProvider: RequestedLlmProvider = "auto",
   ): Promise<LlmLocalizationOutput> {
-    const provider = this.resolveProvider(requestedProvider);
-    this.logger.log(
-      `Localizing story "${input.title}" using provider "${provider.name}"`,
+    return this.runWithFallback(
+      requestedProvider,
+      `Localizing story "${input.title}"`,
+      (provider) => provider.localizeStory(input),
     );
-
-    try {
-      return await provider.localizeStory(input);
-    } catch (error) {
-      if (provider.name !== "fallback") {
-        this.logger.warn(
-          `Provider "${provider.name}" failed localization (${(error as Error).message}). Falling back to original text.`,
-        );
-        return this.fallbackProvider.localizeStory(input);
-      }
-      throw error;
-    }
   }
 
   async generateStoryFromSeed(
     input: StorySeedPromptInput,
     requestedProvider: RequestedLlmProvider = "auto",
   ): Promise<LlmSeedGenerationOutput> {
-    const provider = this.resolveProvider(requestedProvider);
-    this.logger.log(
-      `Generating story from seed (${input.visualAnchor}) using provider "${provider.name}"`,
+    return this.runWithFallback(
+      requestedProvider,
+      `Generating story from seed (${input.visualAnchor})`,
+      (provider) => provider.generateStoryFromSeed(input),
     );
-
-    try {
-      return await provider.generateStoryFromSeed(input);
-    } catch (error) {
-      if (provider.name !== "fallback") {
-        this.logger.warn(
-          `Provider "${provider.name}" failed seed generation (${(error as Error).message}). Falling back to deterministic template.`,
-        );
-        return this.fallbackProvider.generateStoryFromSeed(input);
-      }
-      throw error;
-    }
   }
 }

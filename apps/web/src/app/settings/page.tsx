@@ -21,7 +21,13 @@ import type {
 type SettingsTab = "infra" | "ai" | "collector" | "social";
 
 interface LlmStatus {
+  activeProvider?: string;
   defaultPriority: string[];
+  models?: {
+    openai?: string;
+    gemini?: string;
+  };
+  openaiBaseUrl?: string;
   configured: {
     gemini: boolean;
     openai: boolean;
@@ -407,28 +413,57 @@ export default function SettingsPage() {
                 LLM · Xử lý văn bản
               </h2>
               <div className="divide-y divide-hairline">
-                {(["gemini", "openai", "fallback"] as const).map((key) => {
-                  const ok = Boolean(llmStatus?.configured?.[key]);
-                  return (
-                    <div
-                      key={key}
-                      className="flex min-h-12 items-center justify-between gap-2 px-4"
-                    >
-                      <span className="font-mono text-sm uppercase text-ink">
-                        {key}
-                      </span>
-                      <span
-                        className={`rounded-full border border-hairline px-2.5 py-0.5 font-mono text-xs ${
-                          ok
-                            ? "text-[var(--status-ok)]"
-                            : "text-ink-secondary"
-                        }`}
+                {(llmStatus?.defaultPriority ?? ["gemini", "openai", "fallback"]).map(
+                  (key) => {
+                    const typedKey = key as "gemini" | "openai" | "fallback";
+                    const ok = Boolean(llmStatus?.configured?.[typedKey]);
+                    const isActive = llmStatus?.activeProvider === typedKey;
+                    const modelName =
+                      typedKey === "openai"
+                        ? llmStatus?.models?.openai
+                        : typedKey === "gemini"
+                          ? llmStatus?.models?.gemini
+                          : undefined;
+                    return (
+                      <div
+                        key={key}
+                        className="flex min-h-12 flex-wrap items-center justify-between gap-2 px-4 py-2"
                       >
-                        {ok ? "Ready" : "Missing"}
-                      </span>
-                    </div>
-                  );
-                })}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm uppercase text-ink">
+                              {typedKey === "openai"
+                                ? "OPENAI / CUSTOM"
+                                : key}
+                            </span>
+                            {isActive && (
+                              <span className="border border-vermilion px-1.5 py-0.5 font-mono text-[10px] uppercase text-vermilion">
+                                Đang dùng
+                              </span>
+                            )}
+                          </div>
+                          {modelName && (
+                            <div className="truncate font-mono text-[11px] text-ink-secondary">
+                              {modelName}
+                              {typedKey === "openai" && llmStatus?.openaiBaseUrl
+                                ? ` · ${llmStatus.openaiBaseUrl}`
+                                : ""}
+                            </div>
+                          )}
+                        </div>
+                        <span
+                          className={`rounded-full border border-hairline px-2.5 py-0.5 font-mono text-xs ${
+                            ok
+                              ? "text-[var(--status-ok)]"
+                              : "text-ink-secondary"
+                          }`}
+                        >
+                          {ok ? "Ready" : "Missing"}
+                        </span>
+                      </div>
+                    );
+                  },
+                )}
               </div>
             </article>
 
