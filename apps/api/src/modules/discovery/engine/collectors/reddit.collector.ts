@@ -32,6 +32,27 @@ interface RedditListingResponse {
   };
 }
 
+interface ArcticShiftPost {
+  id?: string;
+  title?: string;
+  selftext?: string;
+  is_self?: boolean;
+  stickied?: boolean;
+  over_18?: boolean;
+  score?: number;
+  ups?: number;
+  num_comments?: number;
+  author?: string;
+  permalink?: string;
+  url?: string;
+  created_utc?: number;
+  subreddit?: string;
+}
+
+interface ArcticShiftResponse {
+  data?: ArcticShiftPost[];
+}
+
 const REDDIT_USER_AGENT =
   "PenguStoryCollector/1.0 (+https://pengu.io.vn; educational comic discovery)";
 
@@ -59,9 +80,9 @@ function isRemovedText(text: string): boolean {
   const lower = text.trim().toLowerCase();
   return (
     !lower ||
+    /^\[\s*(removed|deleted)/i.test(lower) ||
     lower === "[removed]" ||
-    lower === "[deleted]" ||
-    lower.startsWith("[removed]")
+    lower === "[deleted]"
   );
 }
 
@@ -167,12 +188,91 @@ export class RedditCollector implements ContentCollector<RedditCollectorConfig> 
       }
     }
 
-    // Fallback to Reddit public Atom RSS if JSON endpoint is rate-limited/blocked on cloud IP
+    // Fallback 1: Arctic Shift public Reddit archive API (fast, no OAuth, avoids Reddit cloud/IP 403/404 blocks)
+    try {
+      const arcticLimit = Math.min(Math.max(limit * 3, 25), 100);
+      const arcticUrl = `https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=${encodeURIComponent(subreddit)}&limit=${arcticLimit}&sort=desc`;
+      const arcticRes = await this.fetchImpl(arcticUrl, {
+        headers: {
+          "User-Agent": REDDIT_USER_AGENT,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(15_000),
+      });
+
+      if (arcticRes.ok) {
+        const payload = (await arcticRes.json()) as ArcticShiftResponse;
+        const posts = payload?.data ?? [];
+        const candidates: CollectedItem[] = [];
+
+        for (const post of posts) {
+          if (!post) continue;
+          if (post.stickied) continue;
+          if (!includeNsfw && post.over_18) continue;
+          if (post.is_self === false) continue;
+
+          const title = cleanRedditSelfText(post.title ?? "");
+          const body = cleanRedditSelfText(post.selftext ?? "");
+          if (!title || isRemovedText(title) || isRemovedText(body)) continue;
+          if (body.length < minLength) continue;
+
+          const upvotes = Number(post.score ?? post.ups ?? 0);
+          const permalink = post.permalink
+            ? `https://www.reddit.com${post.permalink}`
+            : post.url ?? null;
+
+          candidates.push({
+            title,
+            originalText: body.slice(0, 8000),
+            sourceUrl: permalink,
+            cleanUrl: cleanUrl(permalink),
+            sourceName,
+            sourceType: "REDDIT",
+            language,
+            category,
+            author: post.author ? `u/${post.author}` : undefined,
+            publishedAt: post.created_utc
+              ? new Date(post.created_utc * 1000).toISOString()
+              : undefined,
+            engagementScore: upvotes,
+            metadata: {
+              extractor: "reddit-arctic-shift",
+              subreddit,
+              redditPostId: post.id,
+              upvotes,
+              numComments: post.num_comments ?? 0,
+              localizeToVi,
+            },
+          });
+        }
+
+        const highScore = candidates.filter(
+          (item) => (item.engagementScore ?? 0) >= minUpvotes,
+        );
+        // Arctic Shift ingests fresh posts with initial score=1; if none have backfilled scores yet, keep the best full-text posts
+        const chosen =
+          highScore.length > 0
+            ? highScore
+            : candidates.sort(
+                (a, b) =>
+                  (b.engagementScore ?? 0) - (a.engagementScore ?? 0) ||
+                  b.originalText.length - a.originalText.length,
+              );
+
+        if (chosen.length > 0) {
+          return chosen.slice(0, limit);
+        }
+      }
+    } catch {
+      // Fall through to RSS fallback
+    }
+
+    // Fallback 2: Reddit public Atom RSS
     const rssQuery =
       sort === "top"
         ? `t=${encodeURIComponent(timeRange)}&limit=${limit}`
         : `limit=${limit}`;
-    const rssUrl = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/${sort}/.rss?${rssQuery}`;
+    const rssUrl = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/.rss?${rssQuery}`;
 
     const rssRes = await this.fetchImpl(rssUrl, {
       headers: {

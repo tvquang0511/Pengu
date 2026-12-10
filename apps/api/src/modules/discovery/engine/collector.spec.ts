@@ -231,6 +231,60 @@ describe("@storycanvas/content-collector", () => {
     expect(items[0].metadata?.subreddit).toBe("unsentletters");
   });
 
+  it("falls back to Arctic Shift when reddit.com returns 403/404", async () => {
+    const validBody =
+      "We spent three winters sharing the same scarf at the bus stop until the morning you moved away without saying goodbye. ".repeat(
+        3,
+      );
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("arctic-shift.photon-reddit.com")) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: "a1",
+                title: "[ Removed by moderator ]",
+                selftext: "[removed]",
+                is_self: true,
+                score: 1,
+                permalink: "/r/heartbreak/comments/a1/removed/",
+              },
+              {
+                id: "a2",
+                title: "The scarf we shared",
+                selftext: validBody,
+                is_self: true,
+                score: 1,
+                author: "winter_train",
+                permalink: "/r/heartbreak/comments/a2/scarf/",
+                created_utc: 1700000100,
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("reddit.com")) {
+        return new Response("Blocked", { status: 403 });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const collector = new RedditCollector(mockFetch);
+    const items = await collector.collect({
+      subreddit: "heartbreak",
+      minUpvotes: 100,
+      minLength: 100,
+      limit: 5,
+    });
+
+    expect(items).toHaveLength(1);
+    expect(items[0].title).toBe("The scarf we shared");
+    expect(items[0].metadata?.extractor).toBe("reddit-arctic-shift");
+  });
+
   it("picks unique Story Seed Matrix combinations avoiding previously used keys", () => {
     const catalog = getSeedMatrixCatalog();
     expect(catalog.characterPairs.length).toBeGreaterThanOrEqual(6);
