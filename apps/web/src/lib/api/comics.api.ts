@@ -187,6 +187,20 @@ export const comicsApi = {
       },
     ),
 
+  updateSinglePanel: (
+    comicId: string,
+    versionId: string,
+    panelId: string,
+    payload: { narration?: string | null; sceneDescription?: string },
+  ) =>
+    request<ComicPanelDetail>(
+      `/comics/${comicId}/versions/${versionId}/panels/${panelId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    ),
+
   approveStoryboardVersion: (comicId: string, versionId: string) =>
     request<ComicDetailResponse>(
       `/comics/${comicId}/versions/${versionId}/approve`,

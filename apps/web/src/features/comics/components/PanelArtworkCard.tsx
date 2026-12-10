@@ -13,6 +13,7 @@ interface PanelArtworkCardProps {
     promptOverride?: string,
   ) => Promise<void>;
   onSelectAsset: (panelId: string, assetId: string) => Promise<void>;
+  onSaveNarration?: (panelId: string, narration: string) => Promise<void>;
   onUploaded: () => Promise<void>;
   onPreview?: (assetId: string) => void;
 }
@@ -22,11 +23,15 @@ export function PanelArtworkCard({
   regenerating,
   onRegenerate,
   onSelectAsset,
+  onSaveNarration,
   onUploaded,
   onPreview,
 }: PanelArtworkCardProps) {
   const [editingPrompt, setEditingPrompt] = useState(false);
   const [promptOverride, setPromptOverride] = useState(panel.imagePrompt ?? "");
+  const [editingNarration, setEditingNarration] = useState(false);
+  const [narrationDraft, setNarrationDraft] = useState(panel.narration ?? "");
+  const [savingNarration, setSavingNarration] = useState(false);
 
   const panelAssets = (panel.assets ?? []).filter(
     (a) => a.type === "PANEL_IMAGE",
@@ -39,6 +44,17 @@ export function PanelArtworkCard({
   async function handleRegenerateWithOverride() {
     await onRegenerate(panel, promptOverride.trim() || undefined);
     setEditingPrompt(false);
+  }
+
+  async function handleSaveNarration() {
+    if (!onSaveNarration) return;
+    setSavingNarration(true);
+    try {
+      await onSaveNarration(panel.id, narrationDraft);
+      setEditingNarration(false);
+    } finally {
+      setSavingNarration(false);
+    }
   }
 
   return (
@@ -77,10 +93,67 @@ export function PanelArtworkCard({
         )}
       </button>
 
-      {/* Narration preview */}
-      <p className="line-clamp-2 text-ink">
-        {panel.narration || panel.sceneDescription || "Chưa có lời dẫn."}
-      </p>
+      {/* Narration preview / inline editor */}
+      {editingNarration ? (
+        <div className="grid gap-2 border-t border-hairline pt-2.5">
+          <textarea
+            rows={3}
+            value={narrationDraft}
+            onChange={(e) => setNarrationDraft(e.target.value)}
+            placeholder="Nhập lời dẫn tiếng Việt hiển thị trên slide..."
+            className="w-full text-sm"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`font-mono text-[11px] ${
+                narrationDraft.trim().length > 95
+                  ? "text-[var(--status-warn)]"
+                  : "text-ink-secondary"
+              }`}
+            >
+              {narrationDraft.trim().length} / 90 KÝ TỰ
+            </span>
+            <div className="flex gap-1.5">
+              <StudioButton
+                variant="secondary"
+                size="sm"
+                disabled={savingNarration}
+                onClick={() => {
+                  setNarrationDraft(panel.narration ?? "");
+                  setEditingNarration(false);
+                }}
+              >
+                Hủy
+              </StudioButton>
+              <StudioButton
+                size="sm"
+                disabled={savingNarration}
+                onClick={() => void handleSaveNarration()}
+              >
+                {savingNarration ? "Đang lưu..." : "Lưu lời"}
+              </StudioButton>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-start justify-between gap-2">
+          <p className="line-clamp-2 flex-1 text-ink">
+            {panel.narration || panel.sceneDescription || "Chưa có lời dẫn."}
+          </p>
+          {onSaveNarration && (
+            <button
+              type="button"
+              onClick={() => {
+                setNarrationDraft(panel.narration ?? "");
+                setEditingNarration(true);
+              }}
+              className="shrink-0 font-mono text-[11px] text-ink-secondary underline hover:text-vermilion"
+            >
+              Sửa lời
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Asset history switcher matching prototype Comics.tsx line 96 */}
       {panelAssets.length > 1 && (

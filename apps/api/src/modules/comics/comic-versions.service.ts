@@ -334,6 +334,47 @@ export class ComicVersionsService {
     return this.comicsService.findOne(comicId);
   }
 
+  async updateSinglePanel(
+    comicId: string,
+    versionId: string,
+    panelId: string,
+    body: { narration?: string | null; sceneDescription?: string },
+  ) {
+    const panel = await this.prisma.panel.findUnique({
+      where: { id: panelId },
+      include: { comicVersion: true },
+    });
+
+    if (
+      !panel ||
+      panel.comicVersionId !== versionId ||
+      panel.comicVersion.comicId !== comicId
+    ) {
+      throw new NotFoundException(
+        `Panel "${panelId}" not found in ComicVersion "${versionId}"`,
+      );
+    }
+
+    const updateData: { narration?: string | null; sceneDescription?: string } =
+      {};
+    if (body.narration !== undefined) {
+      const cleaned =
+        typeof body.narration === "string" ? body.narration.trim() : "";
+      updateData.narration = cleaned.length > 0 ? cleaned.slice(0, 260) : null;
+    }
+    if (
+      typeof body.sceneDescription === "string" &&
+      body.sceneDescription.trim().length > 0
+    ) {
+      updateData.sceneDescription = body.sceneDescription.trim();
+    }
+
+    return this.prisma.panel.update({
+      where: { id: panelId },
+      data: updateData,
+    });
+  }
+
   async approveStoryboardVersion(comicId: string, versionId: string) {
     const version = await this.prisma.comicVersion.findUnique({
       where: { id: versionId },

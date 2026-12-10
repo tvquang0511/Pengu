@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { penguReact } from "@/components/brand/pengu-bus";
 import { useComicWorkspace } from "@/components/comics/ComicWorkspaceContext";
@@ -22,11 +23,13 @@ interface LightboxState {
 
 export default function ComicArtworkPage() {
   const { comicId, comic, activeVersion, refreshComic } = useComicWorkspace();
+  const router = useRouter();
   const toast = useToast();
 
   const [genTab, setGenTab] = useState<GenTab>("bridge");
   const [provider, setProvider] = useState("auto");
   const [generatingAll, setGeneratingAll] = useState(false);
+  const [publishingRaw, setPublishingRaw] = useState(false);
   const [showCharacters, setShowCharacters] = useState(false);
   const [filterMode, setFilterMode] = useState<"ALL" | "ISSUES">("ALL");
   const [regenPanelId, setRegenPanelId] = useState<string | null>(null);
@@ -130,6 +133,43 @@ export default function ComicArtworkPage() {
     }
   }
 
+  async function handleSaveNarration(panelId: string, narration: string) {
+    if (!activeVersion) return;
+    try {
+      await apiClient.updateSinglePanel(comicId, activeVersion.id, panelId, {
+        narration,
+      });
+      toast.success("Đã cập nhật lời dẫn (giữ nguyên ảnh đã vẽ).");
+      await refreshComic();
+    } catch (error) {
+      toast.fromError(error, "Cập nhật lời dẫn thất bại");
+    }
+  }
+
+  async function handleSkipRenderToPublish() {
+    if (!activeVersion) return;
+    setPublishingRaw(true);
+    try {
+      const res = await apiClient.renderComicVersion(
+        comicId,
+        activeVersion.id,
+        "CAROUSEL",
+        true,
+      );
+      toast.success(
+        `Đã đóng gói ${res.totalPages} slide từ ảnh có sẵn chữ (bỏ qua chèn chữ).`,
+        "Chuyển thẳng sang bước Xuất bản.",
+      );
+      penguReact("RENDER_DONE", { count: res.totalPages });
+      await refreshComic();
+      router.push(`/comics/${comicId}/publish`);
+    } catch (error) {
+      toast.fromError(error, "Đóng gói slide bỏ qua chèn chữ thất bại");
+    } finally {
+      setPublishingRaw(false);
+    }
+  }
+
   async function handleGenerateCharacterSheet(characterId: string) {
     try {
       await apiClient.generateCharacterSheet(characterId, provider);
@@ -161,6 +201,18 @@ export default function ComicArtworkPage() {
               onClick={() => setShowCharacters((v) => !v)}
             >
               {showCharacters ? "Ẩn nhân vật" : `Nhân vật (${characters.length})`}
+            </StudioButton>
+          )}
+          {generatedCount > 0 && (
+            <StudioButton
+              variant="secondary"
+              disabled={publishingRaw}
+              onClick={() => void handleSkipRenderToPublish()}
+              title="Dùng khi ảnh AI đã có sẵn chữ — đóng gói thẳng 1080×1350 sang bước Xuất bản mà không chèn thêm chữ"
+            >
+              {publishingRaw
+                ? "Đang đóng gói..."
+                : "Ảnh đã có chữ → Xuất bản luôn"}
             </StudioButton>
           )}
           <Link href={`/comics/${comicId}/render`}>
@@ -295,6 +347,7 @@ export default function ComicArtworkPage() {
             regenerating={regenPanelId === panel.id}
             onRegenerate={handleRegeneratePanel}
             onSelectAsset={handleSelectAsset}
+            onSaveNarration={handleSaveNarration}
             onUploaded={handleArtworkUploaded}
             onPreview={(assetId) =>
               setLightbox({

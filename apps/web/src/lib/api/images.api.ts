@@ -104,19 +104,32 @@ export const imagesApi = {
       },
     ),
 
-  getVersionBatchPrompt: (comicId: string, versionId: string) =>
-    request<{
+  getVersionBatchPrompt: (
+    comicId: string,
+    versionId: string,
+    includeTextInImage = false,
+  ) => {
+    const qs = includeTextInImage ? "?includeTextInImage=true" : "";
+    return request<{
       comicId: string;
       versionId: string;
       totalPanels: number;
       artStyleName: string;
+      includeTextInImage?: boolean;
       masterPrompt: string;
-    }>(`/comics/${comicId}/versions/${versionId}/batch-prompt`),
+    }>(`/comics/${comicId}/versions/${versionId}/batch-prompt${qs}`);
+  },
 
-  getVersionExtensionJob: (comicId: string, versionId: string) =>
-    request<ExtensionJobPayload>(
-      `/comics/${comicId}/versions/${versionId}/extension-job`,
-    ),
+  getVersionExtensionJob: (
+    comicId: string,
+    versionId: string,
+    includeTextInImage = false,
+  ) => {
+    const qs = includeTextInImage ? "?includeTextInImage=true" : "";
+    return request<ExtensionJobPayload>(
+      `/comics/${comicId}/versions/${versionId}/extension-job${qs}`,
+    );
+  },
 
   getPanelPrompt: (panelId: string) =>
     request<{
@@ -149,6 +162,7 @@ export const imagesApi = {
     comicId: string,
     versionId: string,
     layoutMode?: "CAROUSEL" | "GRID" | "VERTICAL",
+    skipTextOverlay = false,
   ) =>
     request<{
       comicId: string;
@@ -158,6 +172,9 @@ export const imagesApi = {
       pages: PanelAssetDetail[];
     }>(`/comics/${comicId}/versions/${versionId}/render`, {
       method: "POST",
-      body: JSON.stringify(layoutMode ? { layoutMode } : {}),
+      body: JSON.stringify({
+        ...(layoutMode ? { layoutMode } : {}),
+        ...(skipTextOverlay ? { skipTextOverlay: true } : {}),
+      }),
     }),
 };

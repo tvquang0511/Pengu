@@ -10,6 +10,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Res,
 } from "@nestjs/common";
 import { ApiBody, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
@@ -204,11 +205,14 @@ export class ImagesController {
   getVersionBatchPrompt(
     @Param("id", new ParseUUIDPipe()) id: string,
     @Param("versionId", new ParseUUIDPipe()) versionId: string,
+    @Query("includeTextInImage") includeTextInImage?: string,
   ) {
     if (!this.panelUpload) {
       throw new BadRequestException("PanelUploadService is not available");
     }
-    return this.panelUpload.getVersionBatchPrompt(id, versionId);
+    const bakeText =
+      includeTextInImage === "true" || includeTextInImage === "1";
+    return this.panelUpload.getVersionBatchPrompt(id, versionId, bakeText);
   }
 
   @Get("comics/:id/versions/:versionId/extension-job")
@@ -219,11 +223,14 @@ export class ImagesController {
   getVersionExtensionJob(
     @Param("id", new ParseUUIDPipe()) id: string,
     @Param("versionId", new ParseUUIDPipe()) versionId: string,
+    @Query("includeTextInImage") includeTextInImage?: string,
   ) {
     if (!this.panelUpload) {
       throw new BadRequestException("PanelUploadService is not available");
     }
-    return this.panelUpload.getVersionExtensionJob(id, versionId);
+    const bakeText =
+      includeTextInImage === "true" || includeTextInImage === "1";
+    return this.panelUpload.getVersionExtensionJob(id, versionId, bakeText);
   }
 
   @Get("panels/:id/prompt")

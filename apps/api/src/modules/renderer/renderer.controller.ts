@@ -27,12 +27,13 @@ export class RendererController {
   renderComicVersion(
     @Param("id", new ParseUUIDPipe()) id: string,
     @Param("versionId", new ParseUUIDPipe()) versionId: string,
-    @Body() body?: { layoutMode?: RenderLayoutMode },
+    @Body() body?: { layoutMode?: RenderLayoutMode; skipTextOverlay?: boolean },
   ) {
     return this.comicRenderer.renderComicVersion({
       comicId: id,
       versionId,
       layoutMode: body?.layoutMode,
+      skipTextOverlay: Boolean(body?.skipTextOverlay),
     });
   }
 }

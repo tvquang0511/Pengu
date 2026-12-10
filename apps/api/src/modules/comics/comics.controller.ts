@@ -112,6 +112,25 @@ export class ComicsController {
     return this.comicVersionsService.updateVersionPanels(id, versionId, body);
   }
 
+  @Patch(":id/versions/:versionId/panels/:panelId")
+  @ApiOperation({
+    summary:
+      "Cập nhật lời dẫn (narration) của 1 panel trực tiếp mà không làm mất ảnh đã vẽ",
+  })
+  updateSinglePanel(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+    @Param("panelId", new ParseUUIDPipe()) panelId: string,
+    @Body() body: { narration?: string | null; sceneDescription?: string },
+  ) {
+    return this.comicVersionsService.updateSinglePanel(
+      id,
+      versionId,
+      panelId,
+      body,
+    );
+  }
+
   @Post(":id/versions/:versionId/approve")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

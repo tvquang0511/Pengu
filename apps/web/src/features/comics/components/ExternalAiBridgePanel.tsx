@@ -35,11 +35,16 @@ export function ExternalAiBridgePanel({
   const [showConfig, setShowConfig] = useState(false);
   const [copyingPrompt, setCopyingPrompt] = useState(false);
   const [dispatchingExt, setDispatchingExt] = useState(false);
+  const [includeTextInImage, setIncludeTextInImage] = useState(false);
 
   async function handleDispatchToExtension() {
     setDispatchingExt(true);
     try {
-      const payload = await apiClient.getVersionExtensionJob(comicId, versionId);
+      const payload = await apiClient.getVersionExtensionJob(
+        comicId,
+        versionId,
+        includeTextInImage,
+      );
       const targetProvider =
         selectedTool?.id === "chatgpt-image" ? "chatgpt" : "gemini";
       const dispatchPayload = { ...payload, targetProvider };
@@ -92,7 +97,11 @@ export function ExternalAiBridgePanel({
   async function handleCopyMasterPrompt(openExternal = false) {
     setCopyingPrompt(true);
     try {
-      const res = await apiClient.getVersionBatchPrompt(comicId, versionId);
+      const res = await apiClient.getVersionBatchPrompt(
+        comicId,
+        versionId,
+        includeTextInImage,
+      );
       await navigator.clipboard.writeText(res.masterPrompt);
       if (openExternal && selectedTool?.url) {
         window.open(selectedTool.url, "_blank", "noopener,noreferrer");
@@ -115,6 +124,22 @@ export function ExternalAiBridgePanel({
 
   return (
     <div className="grid gap-4">
+      <label className="inline-flex cursor-pointer items-center gap-2.5 border border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink">
+        <input
+          type="checkbox"
+          checked={includeTextInImage}
+          onChange={(e) => setIncludeTextInImage(e.target.checked)}
+          className="h-4 w-4 accent-[var(--accent)]"
+        />
+        <span>
+          <strong>Để AI vẽ luôn chữ tiếng Việt vào ảnh</strong>{" "}
+          <span className="text-ink-secondary">
+            (đưa lời dẫn vào prompt Gemini / ChatGPT — vẽ xong có thể bỏ qua
+            chèn chữ ở bước Render)
+          </span>
+        </span>
+      </label>
+
       <div className="flex flex-wrap gap-2">
         <StudioButton
           disabled={dispatchingExt}

@@ -19,6 +19,7 @@ export default function ComicRenderPage() {
   const [layoutMode, setLayoutMode] = useState<
     "CAROUSEL" | "VERTICAL" | "GRID"
   >("CAROUSEL");
+  const [skipTextOverlay, setSkipTextOverlay] = useState(false);
   const [rendering, setRendering] = useState(false);
 
   const renderedPages: RenderedSlideItem[] = useMemo(() => {
@@ -50,9 +51,12 @@ export default function ComicRenderPage() {
         comicId,
         activeVersion.id,
         layoutMode,
+        skipTextOverlay,
       );
       toast.success(
-        `Đã render xong ${res.totalPages} slide PNG (1080×1350).`,
+        skipTextOverlay
+          ? `Đã đóng gói ${res.totalPages} slide PNG (bỏ qua chèn chữ).`
+          : `Đã render xong ${res.totalPages} slide PNG (1080×1350).`,
         "Dùng phím mũi tên ← → để soi từng slide như trên TikTok.",
       );
       penguReact("RENDER_DONE", { count: res.totalPages });
@@ -99,6 +103,17 @@ export default function ComicRenderPage() {
               <option value="VERTICAL">Dọc 2 khung</option>
               <option value="GRID">Lưới 2×2</option>
             </select>
+          </label>
+
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-hairline bg-canvas px-3 text-xs text-ink">
+            <input
+              type="checkbox"
+              disabled={rendering}
+              checked={skipTextOverlay}
+              onChange={(e) => setSkipTextOverlay(e.target.checked)}
+              className="h-4 w-4 accent-[var(--accent)]"
+            />
+            <span>Ảnh đã có chữ (bỏ chèn chữ)</span>
           </label>
 
           <StudioButton

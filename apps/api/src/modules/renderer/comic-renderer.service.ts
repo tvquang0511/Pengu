@@ -34,6 +34,7 @@ export class ComicRendererService {
     slotHeight: number;
     style: ResolvedRenderStyle;
     isSingleSlide: boolean;
+    skipTextOverlay?: boolean;
     panel: {
       panelNumber: number;
       narration?: string | null;
@@ -41,7 +42,14 @@ export class ComicRendererService {
       assets: Array<{ storageKey: string; isSelected: boolean }>;
     };
   }): Promise<Buffer> {
-    const { slotWidth, slotHeight, style, isSingleSlide, panel } = params;
+    const {
+      slotWidth,
+      slotHeight,
+      style,
+      isSingleSlide,
+      skipTextOverlay = false,
+      panel,
+    } = params;
     const bgRgba = hexToRgba(style.canvasBg);
     const selectedAsset =
       panel.assets.find((a) => a.isSelected) ?? panel.assets[0];
@@ -49,12 +57,12 @@ export class ComicRendererService {
     const dialogue = Array.isArray(panel.dialogue)
       ? (panel.dialogue as DialogueBubble[])
       : [];
-    const effectiveNarration = resolveEffectiveNarration(
-      panel.narration,
-      dialogue,
-    );
+    const effectiveNarration = skipTextOverlay
+      ? ""
+      : resolveEffectiveNarration(panel.narration, dialogue);
 
     const reserveTopPx =
+      !skipTextOverlay &&
       isSingleSlide &&
       effectiveNarration.length > 0 &&
       style.narrationPosition === "top-center" &&
@@ -62,16 +70,30 @@ export class ComicRendererService {
         ? Math.round(slotHeight * style.topReserveRatio)
         : 0;
 
-    const artTargetW = slotWidth - (style.artworkFit === "contain" ? 28 : 0);
+    const artTargetW = skipTextOverlay
+      ? slotWidth
+      : slotWidth - (style.artworkFit === "contain" ? 28 : 0);
     const artTargetH = Math.max(
       200,
-      slotHeight - reserveTopPx - (style.artworkFit === "contain" ? 28 : 0),
+      skipTextOverlay
+        ? slotHeight
+        : slotHeight - reserveTopPx - (style.artworkFit === "contain" ? 28 : 0),
     );
 
     let baseCanvas: Buffer;
     if (selectedAsset) {
       try {
         const raw = await this.storage.readFileBuffer(selectedAsset.storageKey);
+        if (skipTextOverlay) {
+          const resizedRaw = await sharp(raw)
+            .resize(artTargetW, artTargetH, {
+              fit: "contain",
+              background: bgRgba,
+            })
+            .png()
+            .toBuffer();
+          return resizedRaw;
+        }
         const cleanedArt = await postProcessArtworkForStyle(raw, style);
         const croppedArt =
           style.artworkFit === "contain"
@@ -145,6 +167,7 @@ export class ComicRendererService {
     comicId: string;
     versionId: string;
     layoutMode?: RenderLayoutMode;
+    skipTextOverlay?: boolean;
   }) {
     const version = await this.prisma.comicVersion.findUnique({
       where: { id: params.versionId },
@@ -179,8 +202,9 @@ export class ComicRendererService {
 
     const canvasW = 1080;
     const canvasH = 1350;
-    const footerH = style.showFooter ? 44 : 0;
-    const padding = layoutMode === "CAROUSEL" ? 16 : 32;
+    const skipText = Boolean(params.skipTextOverlay);
+    const footerH = skipText ? 0 : style.showFooter ? 44 : 0;
+    const padding = skipText ? 0 : layoutMode === "CAROUSEL" ? 16 : 32;
     const gutter = 24;
 
     const panelsPerPage =
@@ -217,6 +241,7 @@ export class ComicRendererService {
           slotHeight: slotH,
           style,
           isSingleSlide: true,
+          skipTextOverlay: skipText,
           panel: pagePanels[0],
         });
         composites.push({ input: panelBuf, left: padding, top: padding });
@@ -231,6 +256,7 @@ export class ComicRendererService {
             slotHeight: slotH,
             style,
             isSingleSlide: false,
+            skipTextOverlay: skipText,
             panel: pagePanels[idx],
           });
           composites.push({
@@ -252,6 +278,7 @@ export class ComicRendererService {
             slotHeight: slotH,
             style,
             isSingleSlide: false,
+            skipTextOverlay: skipText,
             panel: pagePanels[idx],
           });
           composites.push({
@@ -262,7 +289,7 @@ export class ComicRendererService {
         }
       }
 
-      if (style.showFooter) {
+      if (style.showFooter && !skipText) {
         const footerSvg = Buffer.from(
           `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasW}" height="44">
             <text x="${padding}" y="26" font-family="Segoe UI, Noto Sans, Arial, sans-serif" font-size="16" fill="#64748B">${escapeXml(version.comic.title.slice(0, 60))}</text>

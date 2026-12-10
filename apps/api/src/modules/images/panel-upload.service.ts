@@ -71,7 +71,11 @@ export class PanelUploadService {
     };
   }
 
-  async getVersionBatchPrompt(comicId: string, versionId: string) {
+  async getVersionBatchPrompt(
+    comicId: string,
+    versionId: string,
+    includeTextInImage = false,
+  ) {
     const version = await this.prisma.comicVersion.findUnique({
       where: { id: versionId },
       include: {
@@ -126,6 +130,9 @@ export class PanelUploadService {
           : "Main character";
       return [
         `### Panel ${p.panelNumber} (${p.cameraAngle ?? "MEDIUM_SHOT"})`,
+        includeTextInImage && p.narration?.trim()
+          ? `- Vietnamese Caption Text (RENDER VERBATIM in top white header bar, accurate Vietnamese diacritics): "${p.narration.trim()}"`
+          : "",
         `- Scene: ${p.sceneDescription ?? ""}`,
         p.actionDescription ? `- Action: ${p.actionDescription}` : "",
         p.expressionDescription
@@ -138,6 +145,23 @@ export class PanelUploadService {
         .join("\n");
     });
 
+    const strictRules = includeTextInImage
+      ? [
+          "- Aspect ratio: Vertical 4:5 (portrait, 1080x1350).",
+          "- Reserve a clean pure-white caption header strip at the top (~18% height) above the framed comic illustration.",
+          "- Render the exact Vietnamese Caption Text provided for each panel centered inside that top white header strip using clean, legible dark-ink sans-serif / hand-lettered comic typography with 100% accurate Vietnamese diacritics (dấu tiếng Việt chuẩn xác, không sai chính tả).",
+          "- Do NOT draw speech bubbles, watermarks, or any other text inside the illustration area.",
+          "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
+          "- Wholesome, safe-for-work emotional storytelling illustration.",
+        ]
+      : [
+          "- Aspect ratio: Vertical 4:5 (portrait).",
+          "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions will be placed separately outside the artwork).",
+          "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS anywhere inside the image.",
+          "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
+          "- Wholesome, safe-for-work emotional storytelling illustration.",
+        ];
+
     const masterPrompt = [
       `You are an expert 2D webcomic illustrator. We will generate a consistent ${version.panels.length}-panel comic series for "${version.comic.title}".`,
       "",
@@ -145,11 +169,7 @@ export class PanelUploadService {
       artStyle.basePrompt,
       "",
       "## 2. STRICT RULES (DO NOT VIOLATE)",
-      "- Aspect ratio: Vertical 4:5 (portrait).",
-      "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions will be placed separately outside the artwork).",
-      "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS anywhere inside the image.",
-      "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
-      "- Wholesome, safe-for-work emotional storytelling illustration.",
+      ...strictRules,
       "",
       "## 3. LOCKED CHARACTER DESIGNS",
       ...characterSheetLines,
@@ -166,11 +186,16 @@ export class PanelUploadService {
       versionId,
       totalPanels: version.panels.length,
       artStyleName: artStyle.name,
+      includeTextInImage,
       masterPrompt,
     };
   }
 
-  async getVersionExtensionJob(comicId: string, versionId: string) {
+  async getVersionExtensionJob(
+    comicId: string,
+    versionId: string,
+    includeTextInImage = false,
+  ) {
     const version = await this.prisma.comicVersion.findUnique({
       where: { id: versionId },
       include: {
@@ -227,7 +252,11 @@ export class PanelUploadService {
               .join(", ")
           : "Main character";
 
+      const captionText = p.narration?.trim() ?? "";
       const sceneBlock = [
+        includeTextInImage && captionText
+          ? `- Vietnamese Caption Text (MUST render verbatim in clean top white header bar, accurate Vietnamese diacritics): "${captionText}"`
+          : "",
         `- Camera: ${p.cameraAngle ?? "MEDIUM_SHOT"}`,
         `- Scene: ${p.sceneDescription ?? ""}`,
         p.actionDescription ? `- Action: ${p.actionDescription}` : "",
@@ -238,16 +267,31 @@ export class PanelUploadService {
         .filter(Boolean)
         .join("\n");
 
+      const firstTurnRules = includeTextInImage
+        ? [
+            "- Aspect ratio: Vertical 4:5 portrait.",
+            "- Reserve a clean pure-white header strip at the top (~18% height) and render the exact Vietnamese Caption Text cleanly in dark ink with 100% accurate Vietnamese diacritics.",
+            "- No speech bubbles, no watermarks, no extra text inside the illustration.",
+            "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
+          ]
+        : [
+            "- Aspect ratio: Vertical 4:5 portrait.",
+            "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions are added separately).",
+            "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS.",
+            "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
+          ];
+
+      const followUpRule = includeTextInImage
+        ? "- Rules: Vertical 4:5 portrait, keep the exact same top white header bar layout & font style as Panel #1, render the Vietnamese Caption Text verbatim with accurate diacritics, no speech bubbles or watermarks."
+        : "- Rules: Vertical 4:5 portrait, full-bleed edge-to-edge illustration (no extra blank white top margin or outer border), STRICTLY NO TEXT, NO SPEECH BUBBLES.";
+
       const turnPrompt =
         idx === 0
           ? [
               `We will create a consistent ${version.panels.length}-panel vertical comic series titled "${version.comic.title}".`,
               `ART STYLE: ${artStyle.basePrompt}`,
               "STRICT RULES FOR ALL PANELS:",
-              "- Aspect ratio: Vertical 4:5 portrait.",
-              "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions are added separately).",
-              "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS.",
-              "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
+              ...firstTurnRules,
               "",
               "LOCKED CHARACTERS:",
               ...characterLines,
@@ -258,7 +302,7 @@ export class PanelUploadService {
           : [
               `Now generate ONLY Panel #${p.panelNumber} in the exact same art style and character design as Panel #1:`,
               sceneBlock,
-              "- Rules: Vertical 4:5 portrait, full-bleed edge-to-edge illustration (no extra blank white top margin or outer border), STRICTLY NO TEXT, NO SPEECH BUBBLES.",
+              followUpRule,
             ].join("\n");
 
       return {
