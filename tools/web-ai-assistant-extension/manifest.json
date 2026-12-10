@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pengu Web AI Assistant",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Trợ lý bán tự động vẽ từng khung truyện trên Gemini & ChatGPT (Chrome thật) và đẩy thẳng ảnh về Pengu / Storage.",
   "icons": {
     "16": "icons/icon16.png",
@@ -11,7 +11,9 @@
   "permissions": ["storage", "tabs"],
   "host_permissions": [
     "https://gemini.google.com/*",
+    "https://*.google.com/*",
     "https://*.googleusercontent.com/*",
+    "https://*.gstatic.com/*",
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
     "https://*.oaiusercontent.com/*",

@@ -101,9 +101,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ ok: true, data });
       })
       .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
         sendResponse({
           ok: false,
-          error: err instanceof Error ? err.message : String(err),
+          error: `Upload lỗi (${url}): ${msg}`,
         });
       });
 
@@ -129,9 +130,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ ok: true, dataUrl: `data:${contentType};base64,${base64}` });
       })
       .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
         sendResponse({
           ok: false,
-          error: err instanceof Error ? err.message : String(err),
+          error: `Tải ảnh lỗi (${(targetUrl || "").slice(0, 70)}): ${msg}`,
         });
       });
     return true;

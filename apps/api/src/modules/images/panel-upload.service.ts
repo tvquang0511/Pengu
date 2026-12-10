@@ -314,7 +314,18 @@ export class PanelUploadService {
     });
 
     const apiPort = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
-    const apiBaseUrl = `http://localhost:${apiPort}/api/v1`;
+    const publicBase = (
+      process.env.PUBLIC_API_URL ??
+      process.env.RENDER_EXTERNAL_URL ??
+      ""
+    )
+      .trim()
+      .replace(/\/+$/, "");
+    const apiBaseUrl = publicBase
+      ? publicBase.endsWith("/api/v1")
+        ? publicBase
+        : `${publicBase}/api/v1`
+      : `http://localhost:${apiPort}/api/v1`;
 
     return {
       jobVersion: "1.0",

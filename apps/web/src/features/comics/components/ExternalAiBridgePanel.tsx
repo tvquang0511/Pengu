@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import { apiClient, type ComicPanelDetail } from "@/lib/api";
+import { API_BASE_URL, apiClient, type ComicPanelDetail } from "@/lib/api";
 import { StudioButton } from "@/shared/ui/primitives";
 import { useExternalAiTools } from "../hooks/useExternalAiTools";
 import { AiToolsConfigPanel } from "./AiToolsConfigPanel";
@@ -47,7 +47,18 @@ export function ExternalAiBridgePanel({
       );
       const targetProvider =
         selectedTool?.id === "chatgpt-image" ? "chatgpt" : "gemini";
-      const dispatchPayload = { ...payload, targetProvider };
+      const resolvedApiBase = API_BASE_URL.replace(/\/+$/, "");
+      const dispatchPayload = {
+        ...payload,
+        apiBaseUrl: resolvedApiBase,
+        styleReferenceUrl: payload.styleReferenceUrl
+          ? payload.styleReferenceUrl.replace(
+              /^https?:\/\/[^/]+\/api\/v1/i,
+              resolvedApiBase,
+            )
+          : null,
+        targetProvider,
+      };
       await navigator.clipboard
         .writeText(JSON.stringify(dispatchPayload))
         .catch(() => undefined);
