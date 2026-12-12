@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ComicWorkspaceProvider } from "@/components/comics/ComicWorkspaceContext";
+import { ComicWorkspaceProvider } from "@/features/comics/context/ComicWorkspaceContext";
 
 export default async function ComicWorkspaceLayout({
   children,

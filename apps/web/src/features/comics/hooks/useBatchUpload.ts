@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useToast } from "@/providers/ToastProvider";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
 
 function readFileAsDataUrl(file: File): Promise<string> {

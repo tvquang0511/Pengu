@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useToast } from "@/providers/ToastProvider";
 import { API_BASE_URL, apiClient, type ComicPanelDetail } from "@/lib/api";
 import { StudioButton } from "@/shared/ui/primitives";
 import { useExternalAiTools } from "../hooks/useExternalAiTools";

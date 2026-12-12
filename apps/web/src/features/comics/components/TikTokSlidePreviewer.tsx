@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useToast } from "@/providers/ToastProvider";
 import {
   apiClient,
   downloadFileFromApi,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useToast } from "@/providers/ToastProvider";
 import {
   DEFAULT_EXTERNAL_IMAGE_TOOLS,
   EXTERNAL_AI_TOOLS_STORAGE_KEY,

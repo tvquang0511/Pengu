@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PanelUploadControls } from "@/components/studio/PanelUploadControls";
+import { PanelUploadControls } from "@/features/comics/components/PanelUploadControls";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
 import { StudioButton } from "@/shared/ui/primitives";
 

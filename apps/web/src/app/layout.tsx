@@ -4,9 +4,9 @@ import {
   JetBrains_Mono,
   Newsreader,
 } from "next/font/google";
-import { PenguFloatingBuddy } from "@/components/brand/PenguFloatingBuddy";
-import { TopNav } from "@/components/layout/TopNav";
-import { ToastProvider } from "@/components/ui/ToastProvider";
+import { PenguFloatingBuddy } from "@/brand/components/PenguFloatingBuddy";
+import { TopNav } from "@/shared/layout/TopNav";
+import { ToastProvider } from "@/providers/ToastProvider";
 import { ThemeProvider } from "@/shared/ui/ThemeProvider";
 import "./globals.css";
 

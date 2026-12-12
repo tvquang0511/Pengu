@@ -1,15 +1,17 @@
-import { comicsApi } from "./comics.api";
-import { discoveryApi } from "./discovery.api";
-import { imagesApi } from "./images.api";
-import { socialApi } from "./social.api";
-import { storiesApi } from "./stories.api";
+import { artStylesApi } from "@/features/art-styles/api/art-styles.api";
+import { comicsApi } from "@/features/comics/api/comics.api";
+import { imagesApi } from "@/features/comics/api/images.api";
+import { discoveryApi } from "@/features/discovery/api/discovery.api";
+import { settingsApi } from "@/features/settings/api/settings.api";
+import { socialApi } from "@/features/social/api/social.api";
+import { storiesApi } from "@/features/stories/api/stories.api";
 
 export {
   API_BASE_URL,
   ApiError,
   downloadFileFromApi,
   request,
-} from "./client";
+} from "@/shared/api/client";
 export type {
   CharacterReferenceDetail,
   ComicDetailResponse,
@@ -17,22 +19,32 @@ export type {
   ComicVersionDetail,
   PanelAssetDetail,
   PanelGenerationJobDetail,
-} from "./comics.api";
+} from "@/features/comics/types";
 export type {
   ExtensionJobPayload,
   PublishPackageResponse,
-} from "./images.api";
+} from "@/features/comics/types";
 export type {
   SocialAccountDto,
   SocialPlatformDto,
   SocialPublishJobDto,
-} from "./social.api";
-export { comicsApi, discoveryApi, imagesApi, socialApi, storiesApi };
+} from "@/features/social/types";
+export {
+  artStylesApi,
+  comicsApi,
+  discoveryApi,
+  imagesApi,
+  settingsApi,
+  socialApi,
+  storiesApi,
+};
 
 export const apiClient = {
   ...discoveryApi,
+  ...settingsApi,
   ...storiesApi,
   ...comicsApi,
+  ...artStylesApi,
   ...imagesApi,
   ...socialApi,
 };
