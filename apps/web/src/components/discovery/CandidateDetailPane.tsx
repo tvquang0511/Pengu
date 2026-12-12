@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { AiScoreBadge } from "@/shared/ui/AiScoreBadge";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 import type { StoryResponseDto } from "@/types/api";
 
@@ -152,9 +153,11 @@ export function CandidateDetailPane({
               <div className="font-mono text-xs text-ink-secondary">
                 {item.label}
               </div>
-              <strong className="font-mono text-2xl text-ink">
-                {item.val}
-              </strong>
+              {typeof item.val === "number" && Number.isFinite(item.val) ? (
+                <AiScoreBadge score={item.val} size="lg" showTier />
+              ) : (
+                <span className="font-mono text-2xl text-ink">—</span>
+              )}
             </div>
           ))}
         </div>

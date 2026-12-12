@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { AiScoreBadge } from "@/shared/ui/AiScoreBadge";
 import { StudioButton } from "@/shared/ui/primitives";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
 import type { StoryResponseDto } from "@/types/api";
@@ -647,11 +648,13 @@ export function CollectorInbox({
                           )}
                           {story.title}
                         </span>
-                        <span className="shrink-0 font-mono text-ink-secondary">
-                          {typeof score === "number"
-                            ? `${score}đ`
-                            : (disc?.scoringStatus ?? "IDLE")}
-                        </span>
+                        {typeof score === "number" ? (
+                          <AiScoreBadge score={score} />
+                        ) : (
+                          <span className="shrink-0 font-mono text-xs text-ink-secondary">
+                            {disc?.scoringStatus ?? "IDLE"}
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-ink-secondary">

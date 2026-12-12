@@ -30,6 +30,12 @@
   --status-warn: #805016;
   --status-danger: #b53827;
 
+  --score-excellent: #6d28d9;
+  --score-strong: #15803d;
+  --score-good: #1d4ed8;
+  --score-review: var(--status-warn);
+  --score-low: var(--status-danger);
+
   --mat-paper: #ede6da;
   --mat-border: #d8cfc4;
 }
@@ -56,6 +62,10 @@
   --status-ok: #8aaa83;
   --status-warn: #e3b66e;
   --status-danger: #e56a54;
+
+  --score-excellent: #c4b5fd;
+  --score-strong: #4ade80;
+  --score-good: #93c5fd;
 
   --mat-paper: #ede6da;
   --mat-border: #2a2521;
