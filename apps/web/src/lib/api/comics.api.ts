@@ -1,5 +1,8 @@
 import type {
   ArtStyleResponseDto,
+  ComicLibraryResponseDto,
+  ComicLibraryStageDto,
+  ComicStatus,
   ComicResponseDto,
   CreateComicDto,
   CreateComicResponseDto,
@@ -71,7 +74,10 @@ export interface CharacterReferenceDetail {
   isPrimary?: boolean;
 }
 
-export interface ComicDetailResponse extends Omit<ComicResponseDto, "versions"> {
+export interface ComicDetailResponse extends Omit<
+  ComicResponseDto,
+  "versions"
+> {
   story?: {
     id: string;
     title: string;
@@ -145,6 +151,31 @@ export const comicsApi = {
     ),
 
   getComics: () => request<ComicResponseDto[]>("/comics"),
+
+  getComicLibrary: (params: {
+    page: number;
+    pageSize: number;
+    q?: string;
+    status?: ComicStatus;
+    stage?: ComicLibraryStageDto;
+    artStyleId?: string;
+    createdFrom?: string;
+    createdTo?: string;
+    sort?: "updatedAt_desc" | "createdAt_desc" | "createdAt_asc" | "title_asc";
+  }) => {
+    const query = new URLSearchParams({
+      page: String(params.page),
+      pageSize: String(params.pageSize),
+    });
+    if (params.q) query.set("q", params.q);
+    if (params.status) query.set("status", params.status);
+    if (params.stage) query.set("stage", params.stage);
+    if (params.artStyleId) query.set("artStyleId", params.artStyleId);
+    if (params.createdFrom) query.set("createdFrom", params.createdFrom);
+    if (params.createdTo) query.set("createdTo", params.createdTo);
+    if (params.sort) query.set("sort", params.sort);
+    return request<ComicLibraryResponseDto>(`/comics/library?${query}`);
+  },
 
   getComicById: (id: string) => request<ComicDetailResponse>(`/comics/${id}`),
 
@@ -225,6 +256,5 @@ export const comicsApi = {
       method: "DELETE",
     }),
 
-  getWorkflow: (id: string) =>
-    request<WorkflowResponseDto>(`/workflows/${id}`),
+  getWorkflow: (id: string) => request<WorkflowResponseDto>(`/workflows/${id}`),
 };

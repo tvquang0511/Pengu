@@ -74,7 +74,7 @@ Trong `apps/api/src/modules/images/images.controller.ts` (`GET /api/v1/assets/:i
 Trước đây các nghiệp vụ Comic, ArtStyle, Image Generation, Sharp Rendering và TikTok Export bị dồn vào 2 file rất lớn (`comics.service.ts` 601 dòng, `comic-renderer.service.ts` 776 dòng). Hiện đã tách gọn thành các module độc lập:
 
 ### 3.1. `modules/comics/` — Quản lý Comic, Phiên bản Storyboard & ArtStyle
-- `comics.service.ts`: Tạo Comic, duyệt Comic, lấy chi tiết Comic, và **đổi ArtStyle trực tiếp (`updateArtStyle`)**. Hàm `findAll()` đã trả kèm thông tin `assets` đang chọn của version mới nhất để trang Thư viện Comic hiển thị ảnh thumbnail & tiến độ tức thì.
+- `comics.service.ts`: Tạo Comic, duyệt Comic, lấy chi tiết Comic, và **đổi ArtStyle trực tiếp (`updateArtStyle`)**. `findLibrary()` cung cấp dữ liệu card gọn nhẹ, phân trang và lọc ở backend; `findAll()` vẫn giữ nguyên cho các caller cũ.
 - `comic-versions.service.ts`: Tạo version Storyboard mới, tạo prompt Storyboard thủ công, cập nhật danh sách panel và duyệt Storyboard.
 - `art-styles.service.ts` & `art-styles.controller.ts`: Quản lý độc lập các `ArtStyle` preset (`GET/POST/PATCH /api/v1/art-styles`).
 
@@ -126,7 +126,7 @@ File `apps/web/src/app/page.tsx` cũ (`2.234` dòng) đã được thay bằng r
 | `/collector` | **1. Săn truyện:** Quét RSS, dán URL, nhập tay, lọc trùng 3 lớp, chấm điểm AI, duyệt ứng viên sang Kho truyện. |
 | `/stories` | **2. Kho truyện:** Danh sách truyện có tìm kiếm, lọc `DRAFT / READY`, và modal **"+ Nhập truyện mới"**. |
 | `/stories/[id]` | **Chi tiết truyện:** Đọc truyện gốc bên trái; chạy/chỉnh sửa **Chuyển thể kịch bản**, xem nhân vật, chọn `ArtStyle` + số khung tranh và bấm **"Tạo Comic"** bên phải. |
-| `/comics` | **3. Thư viện Comic (Trang chủ):** Hiển thị **lưới thẻ (Card Grid)** có ảnh thumbnail (slide đã render hoặc ảnh thô đầu tiên), tiến độ ảnh/slide, bộ lọc nhanh (*Tất cả / Đã Render / Đã có ảnh vẽ / Chưa vẽ*) và 4 nút nhảy nhanh vào từng bước của bộ truyện cũ. |
+| `/comics` | **3. Thư viện Comic (Trang chủ):** Hiển thị **lưới thẻ (Card Grid)** có ảnh thumbnail và tiến độ; phân trang server-side (12/24/48), tìm theo Comic/truyện/phong cách, lọc trạng thái xử lý, giai đoạn sản phẩm, ArtStyle và thời gian tạo (mốc nhanh hoặc khoảng tùy chọn), kèm sắp xếp và 4 nút nhảy nhanh vào từng bước. |
 | `/comics/[id]/storyboard` | **Bước 1 — Kịch bản khung:** Sửa lời dẫn tiếng Việt (`narration`), mô tả cảnh, góc máy, chọn version (`v1`, `v2`), Copy Prompt Storyboard, Duyệt Storyboard. |
 | `/comics/[id]/artwork` | **Bước 2 — Nhân vật & Vẽ tranh:** Khung **Gemini Pro / Whisk Bridge + Batch Upload**, bảng Character Sheets thu gọn, lưới ảnh 3 cột, lọc **"Cần sửa / Fallback"**, vẽ toàn bộ, vẽ lại 1 tấm (kèm sửa prompt), Copy Prompt / Upload lẻ, và chọn lại ảnh trong lịch sử vẽ của từng panel. |
 | `/comics/[id]/render` | **Bước 3 — Render & Soi slide:** Chọn layout (`CAROUSEL` / `VERTICAL` / `GRID`), bấm **Render Comic PNG**, và **Khung soi slide kiểu TikTok 4:5** (hỗ trợ phím mũi tên `←` `→` + dải thumbnail phía dưới). |

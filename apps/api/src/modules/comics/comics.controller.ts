@@ -13,7 +13,7 @@ import {
   Put,
   Query,
 } from "@nestjs/common";
-import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ComicVersionsService } from "./comic-versions.service.js";
 import { ComicsService } from "./comics.service.js";
 import {
@@ -47,6 +47,59 @@ export class ComicsController {
   @ApiOperation({ summary: "Get list of all comics" })
   findAll() {
     return this.comicsService.findAll();
+  }
+
+  @Get("library")
+  @ApiOperation({
+    summary: "Get a filtered, paginated comic library summary",
+  })
+  @ApiQuery({ name: "page", required: false, type: Number, example: 1 })
+  @ApiQuery({
+    name: "pageSize",
+    required: false,
+    type: Number,
+    example: 12,
+    description: "Maximum 48 items per page",
+  })
+  @ApiQuery({ name: "q", required: false, type: String })
+  @ApiQuery({
+    name: "status",
+    required: false,
+    enum: [
+      "DRAFT",
+      "QUEUED",
+      "GENERATING",
+      "NEEDS_REVIEW",
+      "APPROVED",
+      "FAILED",
+    ],
+  })
+  @ApiQuery({
+    name: "stage",
+    required: false,
+    enum: ["RENDERED", "ARTWORK_ONLY", "STORYBOARD_ONLY", "NOT_STARTED"],
+  })
+  @ApiQuery({ name: "artStyleId", required: false, type: String })
+  @ApiQuery({
+    name: "createdFrom",
+    required: false,
+    type: String,
+    format: "date-time",
+  })
+  @ApiQuery({
+    name: "createdTo",
+    required: false,
+    type: String,
+    format: "date-time",
+    description: "Exclusive upper bound",
+  })
+  @ApiQuery({
+    name: "sort",
+    required: false,
+    enum: ["updatedAt_desc", "createdAt_desc", "createdAt_asc", "title_asc"],
+  })
+  findLibrary(@Query() query: Record<string, unknown>) {
+    return this.comicsService.findLibrary(query);
   }
 
   @Get(":id")

@@ -1,19 +1,10 @@
 export type StoryStatus = "DRAFT" | "READY" | "ARCHIVED";
 
 export type ComicStatus =
-  | "DRAFT"
-  | "QUEUED"
-  | "GENERATING"
-  | "NEEDS_REVIEW"
-  | "APPROVED"
-  | "FAILED";
+  "DRAFT" | "QUEUED" | "GENERATING" | "NEEDS_REVIEW" | "APPROVED" | "FAILED";
 
 export type WorkflowStatus =
-  | "PENDING"
-  | "RUNNING"
-  | "COMPLETED"
-  | "FAILED"
-  | "CANCELLED";
+  "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
 
 export type DiscoverySourceTypeDto =
   | "RSS"
@@ -305,6 +296,44 @@ export interface ComicResponseDto {
       }>;
     }>;
   }>;
+}
+
+export type ComicLibraryStageDto =
+  "RENDERED" | "ARTWORK_ONLY" | "STORYBOARD_ONLY" | "NOT_STARTED";
+
+export interface ComicLibraryItemDto {
+  comic: Pick<
+    ComicResponseDto,
+    | "id"
+    | "storyId"
+    | "artStyleId"
+    | "title"
+    | "status"
+    | "createdAt"
+    | "updatedAt"
+    | "story"
+    | "artStyle"
+    | "workflows"
+  >;
+  displayVersionId: string | null;
+  displayVersionNumber: number | null;
+  versionCount: number;
+  totalPanels: number;
+  generatedCount: number;
+  renderedCount: number;
+  thumbnailAssetId: string | null;
+  recommendedHref: string;
+}
+
+export interface ComicLibraryResponseDto {
+  items: ComicLibraryItemDto[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+  stageCounts: Record<ComicLibraryStageDto, number>;
 }
 
 export interface WorkflowResponseDto {
