@@ -1,10 +1,10 @@
 import { ConfigService } from "@nestjs/config";
 import { describe, expect, it, vi } from "vitest";
-import { AppConfigService } from "./config/app-config.service.js";
-import { validateEnv } from "./config/env.schema.js";
-import { AllExceptionsFilter } from "./filters/all-exceptions.filter.js";
-import { AppLoggerService } from "./logger/app-logger.service.js";
-import { MaintenanceService } from "../modules/maintenance/maintenance.service.js";
+import { AppConfigService } from "../../src/core/config/app-config.service.js";
+import { validateEnv } from "../../src/core/config/env.schema.js";
+import { AllExceptionsFilter } from "../../src/core/filters/all-exceptions.filter.js";
+import { AppLoggerService } from "../../src/core/logger/app-logger.service.js";
+import { MaintenanceService } from "../../src/modules/maintenance/maintenance.service.js";
 
 describe("Core Config, Exception Filter & Maintenance Ops", () => {
   it("validates env schema and masks secrets in safe config summary", () => {

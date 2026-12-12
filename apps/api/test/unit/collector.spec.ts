@@ -12,7 +12,7 @@ import {
   parseRssOrAtomXml,
   pickSeedCombinations,
   type CollectedItem,
-} from "./index.js";
+} from "../../src/modules/discovery/engine/index.js";
 
 describe("@storycanvas/content-collector", () => {
   it("strips tracking query parameters and normalizes URLs", () => {

@@ -2,13 +2,13 @@ import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import request from "supertest";
 import { App } from "supertest/types.js";
-import { PrismaModule } from "../../database/prisma.module.js";
-import { PrismaService } from "../../database/prisma.service.js";
-import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.service.js";
-import { StoryAdaptationProcessor } from "../../queue/story-adaptation.processor.js";
-import { AiModule } from "../ai/ai.module.js";
-import { StoriesController } from "./stories.controller.js";
-import { StoriesService } from "./stories.service.js";
+import { PrismaModule } from "../../src/database/prisma.module.js";
+import { PrismaService } from "../../src/database/prisma.service.js";
+import { StoryAdaptationQueueService } from "../../src/queue/story-adaptation-queue.service.js";
+import { StoryAdaptationProcessor } from "../../src/queue/story-adaptation.processor.js";
+import { AiModule } from "../../src/modules/ai/ai.module.js";
+import { StoriesController } from "../../src/modules/stories/stories.controller.js";
+import { StoriesService } from "../../src/modules/stories/stories.service.js";
 
 describe("Story Adaptation Engine Integration Flow (Sprint 2)", () => {
   let app: INestApplication<App>;

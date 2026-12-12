@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { FacebookPublisher } from "./providers/facebook.publisher.js";
-import { InstagramPublisher } from "./providers/instagram.publisher.js";
-import { decryptToken, encryptToken } from "./token-crypto.util.js";
+import { FacebookPublisher } from "../../src/modules/publish/providers/facebook.publisher.js";
+import { InstagramPublisher } from "../../src/modules/publish/providers/instagram.publisher.js";
+import { decryptToken, encryptToken } from "../../src/modules/publish/token-crypto.util.js";
 
 describe("Social Auto-Publishing (Meta Graph API)", () => {
   it("encrypts and decrypts access tokens with AES-256-GCM", () => {

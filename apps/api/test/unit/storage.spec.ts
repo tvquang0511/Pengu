@@ -2,9 +2,9 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LocalStorageDriver } from "./drivers/local-storage.driver.js";
-import { S3StorageDriver } from "./drivers/s3-storage.driver.js";
-import { StorageService } from "./storage.service.js";
+import { LocalStorageDriver } from "../../src/core/storage/drivers/local-storage.driver.js";
+import { S3StorageDriver } from "../../src/core/storage/drivers/s3-storage.driver.js";
+import { StorageService } from "../../src/core/storage/storage.service.js";
 
 describe("Core StorageService (Local & S3-compatible drivers)", () => {
   const testDir = path.resolve(process.cwd(), "storage-driver-test-tmp");

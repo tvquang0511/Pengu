@@ -5,19 +5,19 @@ import path from "node:path";
 import sharp from "sharp";
 import request from "supertest";
 import { App } from "supertest/types.js";
-import { PrismaModule } from "../../database/prisma.module.js";
-import { PrismaService } from "../../database/prisma.service.js";
-import { ImageQueueService } from "../../queue/image-queue.service.js";
-import { ComicRendererService } from "../renderer/comic-renderer.service.js";
-import { RendererController } from "../renderer/renderer.controller.js";
-import { CloudflareImageProvider } from "./providers/cloudflare-image.provider.js";
-import { FallbackSvgImageProvider } from "./providers/fallback-svg-image.provider.js";
-import { GeminiImageProvider } from "./providers/gemini-image.provider.js";
-import { OpenAiImageProvider } from "./providers/openai-image.provider.js";
-import { ImageGenerationService } from "./image-generation.service.js";
-import { ImagesController } from "./images.controller.js";
-import { PromptBuilderService } from "./prompt-builder.service.js";
-import { StorageService } from "./storage.service.js";
+import { PrismaModule } from "../../src/database/prisma.module.js";
+import { PrismaService } from "../../src/database/prisma.service.js";
+import { ImageQueueService } from "../../src/queue/image-queue.service.js";
+import { ComicRendererService } from "../../src/modules/renderer/comic-renderer.service.js";
+import { RendererController } from "../../src/modules/renderer/renderer.controller.js";
+import { CloudflareImageProvider } from "../../src/modules/images/providers/cloudflare-image.provider.js";
+import { FallbackSvgImageProvider } from "../../src/modules/images/providers/fallback-svg-image.provider.js";
+import { GeminiImageProvider } from "../../src/modules/images/providers/gemini-image.provider.js";
+import { OpenAiImageProvider } from "../../src/modules/images/providers/openai-image.provider.js";
+import { ImageGenerationService } from "../../src/modules/images/image-generation.service.js";
+import { ImagesController } from "../../src/modules/images/images.controller.js";
+import { PromptBuilderService } from "../../src/modules/images/prompt-builder.service.js";
+import { StorageService } from "../../src/modules/images/storage.service.js";
 
 describe("Comic Rendering Engine & Social Export Integration Flow (Sprint 6)", () => {
   let app: INestApplication<App>;
@@ -77,6 +77,13 @@ describe("Comic Rendering Engine & Social Export Integration Flow (Sprint 6)", (
       }),
       findUnique: vi.fn(async ({ where }: any) =>
         db.assets.get(where.id) ?? null,
+      ),
+      findMany: vi.fn(async ({ where }: any) =>
+        [...db.assets.values()].filter(
+          (asset) =>
+            asset.type === where.type &&
+            where.panelId?.in?.includes(asset.panelId),
+        ),
       ),
     },
   };
@@ -139,7 +146,7 @@ describe("Comic Rendering Engine & Social Export Integration Flow (Sprint 6)", (
 
     expect(downloadRes.headers["content-type"]).toContain("image/png");
     expect(downloadRes.headers["content-disposition"]).toContain(
-      "storycanvas-page-1.png",
+      "pengu_v1_slide-01_",
     );
 
     const meta = await sharp(downloadRes.body).metadata();

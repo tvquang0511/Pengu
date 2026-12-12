@@ -1,8 +1,8 @@
 import { BadRequestException } from "@nestjs/common";
-import { PrismaService } from "../../database/prisma.service.js";
-import { ComicQueueService } from "../../queue/comic-queue.service.js";
-import { ArtStylesService } from "./art-styles.service.js";
-import { ComicsService } from "./comics.service.js";
+import { PrismaService } from "../../src/database/prisma.service.js";
+import { ComicQueueService } from "../../src/queue/comic-queue.service.js";
+import { ArtStylesService } from "../../src/modules/comics/art-styles.service.js";
+import { ComicsService } from "../../src/modules/comics/comics.service.js";
 
 describe("ComicsService.findLibrary", () => {
   const comicId = "550e8400-e29b-41d4-a716-446655440001";

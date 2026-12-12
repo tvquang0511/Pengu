@@ -2,16 +2,16 @@ import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import request from "supertest";
 import { App } from "supertest/types.js";
-import { PrismaModule } from "../../database/prisma.module.js";
-import { PrismaService } from "../../database/prisma.service.js";
-import { ComicGenerationProcessor } from "../../queue/comic-generation.processor.js";
-import { ComicQueueService } from "../../queue/comic-queue.service.js";
-import { AiModule } from "../ai/ai.module.js";
-import { ArtStylesController } from "./art-styles.controller.js";
-import { ArtStylesService } from "./art-styles.service.js";
-import { ComicVersionsService } from "./comic-versions.service.js";
-import { ComicsController } from "./comics.controller.js";
-import { ComicsService } from "./comics.service.js";
+import { PrismaModule } from "../../src/database/prisma.module.js";
+import { PrismaService } from "../../src/database/prisma.service.js";
+import { ComicGenerationProcessor } from "../../src/queue/comic-generation.processor.js";
+import { ComicQueueService } from "../../src/queue/comic-queue.service.js";
+import { AiModule } from "../../src/modules/ai/ai.module.js";
+import { ArtStylesController } from "../../src/modules/comics/art-styles.controller.js";
+import { ArtStylesService } from "../../src/modules/comics/art-styles.service.js";
+import { ComicVersionsService } from "../../src/modules/comics/comic-versions.service.js";
+import { ComicsController } from "../../src/modules/comics/comics.controller.js";
+import { ComicsService } from "../../src/modules/comics/comics.service.js";
 
 describe("Storyboard Engine Integration Flow (Sprint 3)", () => {
   let app: INestApplication<App>;

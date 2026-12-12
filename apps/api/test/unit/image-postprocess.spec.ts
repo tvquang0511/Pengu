@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { trimOuterCanvasMargin } from "./image-postprocess.util.js";
+import { trimOuterCanvasMargin } from "../../src/modules/renderer/image-postprocess.util.js";
 
 describe("trimOuterCanvasMargin", () => {
   it("strips excess top white margin pre-drawn by AI while keeping the framed artwork intact", async () => {
