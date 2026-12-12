@@ -5,6 +5,7 @@ import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { StudioButton } from "@/shared/ui/primitives";
+import { PaginationControls } from "@/shared/ui/PaginationControls";
 import type { StoryResponseDto } from "@/types/api";
 import { CandidateDetailPane } from "./CandidateDetailPane";
 
@@ -23,8 +24,6 @@ interface CollectorInboxProps {
   onActionDone: () => void | Promise<void>;
 }
 
-const PAGE_SIZE = 20;
-
 export function CollectorInbox({
   candidates,
   loading,
@@ -34,7 +33,8 @@ export function CollectorInbox({
   const toast = useToast();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -45,7 +45,10 @@ export function CollectorInbox({
   const [minChars, setMinChars] = useState(0);
   const [extractorFilter, setExtractorFilter] = useState("ALL");
   const [scoringFilter, setScoringFilter] = useState("ALL");
-  const [dateFilter, setDateFilter] = useState<"ALL" | "today" | "7d">("ALL");
+  const [dateFilter, setDateFilter] = useState<
+    "ALL" | "today" | "7d" | "30d"
+  >("ALL");
+  const [dateFilterReferenceTime, setDateFilterReferenceTime] = useState(0);
   const [tagFilter, setTagFilter] = useState("ALL");
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
 
@@ -85,13 +88,14 @@ export function CollectorInbox({
     setExtractorFilter("ALL");
     setScoringFilter("ALL");
     setDateFilter("ALL");
+    setDateFilterReferenceTime(0);
     setTagFilter("ALL");
     setBookmarkedOnly(false);
-    setVisibleCount(PAGE_SIZE);
+    setPage(1);
   };
 
   const filtered = useMemo(() => {
-    const now = Date.now();
+    const now = dateFilterReferenceTime;
     const list = candidates.filter((item) => {
       const disc = (item.metadata as Record<string, any> | undefined)?.discovery;
       const sourceName = disc?.sourceName || item.sourceTitle || "";
@@ -123,7 +127,9 @@ export function CollectorInbox({
         const maxAgeMs =
           dateFilter === "today"
             ? 24 * 60 * 60 * 1000
-            : 7 * 24 * 60 * 60 * 1000;
+            : dateFilter === "7d"
+              ? 7 * 24 * 60 * 60 * 1000
+              : 30 * 24 * 60 * 60 * 1000;
         if (now - createdMs > maxAgeMs) return false;
       }
 
@@ -179,17 +185,24 @@ export function CollectorInbox({
     bookmarkedOnly,
     tagFilter,
     dateFilter,
+    dateFilterReferenceTime,
     search,
     sortBy,
   ]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
   const visibleItems = useMemo(
-    () => filtered.slice(0, visibleCount),
-    [filtered, visibleCount],
+    () =>
+      filtered.slice(
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize,
+      ),
+    [currentPage, filtered, pageSize],
   );
 
   const activeStory =
-    filtered.find((c) => c.id === selectedId) ?? filtered[0] ?? null;
+    visibleItems.find((c) => c.id === selectedId) ?? visibleItems[0] ?? null;
 
   const handleScore = useCallback(
     async (storyId: string) => {
@@ -273,15 +286,15 @@ export function CollectorInbox({
       ) {
         return;
       }
-      if (!activeStory || filtered.length === 0) return;
+      if (!activeStory || visibleItems.length === 0) return;
 
-      const idx = filtered.findIndex((c) => c.id === activeStory.id);
-      if (e.key === "ArrowDown" && idx < filtered.length - 1) {
+      const idx = visibleItems.findIndex((c) => c.id === activeStory.id);
+      if (e.key === "ArrowDown" && idx < visibleItems.length - 1) {
         e.preventDefault();
-        setSelectedId(filtered[idx + 1].id);
+        setSelectedId(visibleItems[idx + 1].id);
       } else if (e.key === "ArrowUp" && idx > 0) {
         e.preventDefault();
-        setSelectedId(filtered[idx - 1].id);
+        setSelectedId(visibleItems[idx - 1].id);
       } else if (e.key.toLowerCase() === "a") {
         e.preventDefault();
         void handleDecision(activeStory.id, "APPROVED", true);
@@ -296,7 +309,7 @@ export function CollectorInbox({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeStory, filtered, handleDecision, handleDelete]);
+  }, [activeStory, visibleItems, handleDecision, handleDelete]);
 
   const toggleCheck = (id: string) => {
     setCheckedIds((prev) => {
@@ -368,13 +381,19 @@ export function CollectorInbox({
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Tìm trong hộp thư…"
             className="min-w-0 grow basis-48"
           />
           <select
             value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value)}
+            onChange={(e) => {
+              setSourceFilter(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="ALL">Mọi nguồn ({candidates.length})</option>
             {availableSources.map((src) => (
@@ -385,7 +404,10 @@ export function CollectorInbox({
           </select>
           <select
             value={decisionFilter}
-            onChange={(e) => setDecisionFilter(e.target.value)}
+            onChange={(e) => {
+              setDecisionFilter(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="ALL">Mọi trạng thái</option>
             <option value="PENDING">Chờ duyệt</option>
@@ -394,7 +416,10 @@ export function CollectorInbox({
           </select>
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortMode)}
+            onChange={(e) => {
+              setSortBy(e.target.value as SortMode);
+              setPage(1);
+            }}
           >
             <option value="newest">Mới nhất</option>
             <option value="overallScore">Điểm tổng cao nhất</option>
@@ -417,7 +442,10 @@ export function CollectorInbox({
             <div className="flex w-full flex-wrap items-end gap-3 border-t border-hairline pt-3">
               <select
                 value={minScore}
-                onChange={(e) => setMinScore(Number(e.target.value))}
+                onChange={(e) => {
+                  setMinScore(Number(e.target.value));
+                  setPage(1);
+                }}
               >
                 <option value={0}>Mọi điểm AI</option>
                 <option value={60}>Điểm &gt;= 60</option>
@@ -426,7 +454,10 @@ export function CollectorInbox({
               </select>
               <select
                 value={minChars}
-                onChange={(e) => setMinChars(Number(e.target.value))}
+                onChange={(e) => {
+                  setMinChars(Number(e.target.value));
+                  setPage(1);
+                }}
               >
                 <option value={0}>Mọi độ dài</option>
                 <option value={400}>&gt;= 400 ký tự</option>
@@ -435,7 +466,10 @@ export function CollectorInbox({
               </select>
               <select
                 value={extractorFilter}
-                onChange={(e) => setExtractorFilter(e.target.value)}
+                onChange={(e) => {
+                  setExtractorFilter(e.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="ALL">Mọi bộ bóc bài</option>
                 <option value="readability">Readability</option>
@@ -445,7 +479,10 @@ export function CollectorInbox({
               </select>
               <select
                 value={scoringFilter}
-                onChange={(e) => setScoringFilter(e.target.value)}
+                onChange={(e) => {
+                  setScoringFilter(e.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="ALL">Mọi trạng thái AI</option>
                 <option value="COMPLETED">Đã chấm xong</option>
@@ -455,18 +492,26 @@ export function CollectorInbox({
               </select>
               <select
                 value={dateFilter}
-                onChange={(e) =>
-                  setDateFilter(e.target.value as "ALL" | "today" | "7d")
-                }
+                onChange={(e) => {
+                  setDateFilter(
+                    e.target.value as "ALL" | "today" | "7d" | "30d",
+                  );
+                  setDateFilterReferenceTime(Date.now());
+                  setPage(1);
+                }}
               >
                 <option value="ALL">Mọi thời gian</option>
                 <option value="today">24 giờ qua</option>
                 <option value="7d">7 ngày qua</option>
+                <option value="30d">30 ngày qua</option>
               </select>
               {availableTags.length > 0 && (
                 <select
                   value={tagFilter}
-                  onChange={(e) => setTagFilter(e.target.value)}
+                  onChange={(e) => {
+                    setTagFilter(e.target.value);
+                    setPage(1);
+                  }}
                 >
                   <option value="ALL">Mọi tag</option>
                   {availableTags.map((t) => (
@@ -480,7 +525,10 @@ export function CollectorInbox({
                 <input
                   type="checkbox"
                   checked={bookmarkedOnly}
-                  onChange={(e) => setBookmarkedOnly(e.target.checked)}
+                  onChange={(e) => {
+                    setBookmarkedOnly(e.target.checked);
+                    setPage(1);
+                  }}
                   className="accent-[var(--accent)]"
                 />
                 <span>Chỉ bài gắn sao</span>
@@ -618,16 +666,6 @@ export function CollectorInbox({
                 );
               })}
 
-              {visibleCount < filtered.length && (
-                <div className="p-3 text-center">
-                  <StudioButton
-                    variant="secondary"
-                    onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-                  >
-                    Tải thêm ({filtered.length - visibleCount} bài còn lại)
-                  </StudioButton>
-                </div>
-              )}
             </div>
 
             {/* Right Column */}
@@ -643,6 +681,23 @@ export function CollectorInbox({
                 />
               )}
             </div>
+          </div>
+        )}
+        {!loading && filtered.length > 0 && (
+          <div className="px-3 pb-3">
+            <PaginationControls
+              page={currentPage}
+              pageSize={pageSize}
+              totalItems={filtered.length}
+              totalPages={totalPages}
+              ariaLabel="Phân trang hộp thư biên tập"
+              pageSizeOptions={[20, 40, 80]}
+              onPageChange={setPage}
+              onPageSizeChange={(nextPageSize) => {
+                setPageSize(nextPageSize);
+                setPage(1);
+              }}
+            />
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PenguMascot } from "@/components/brand/PenguMascot";
 import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -12,138 +12,192 @@ import {
   StatusPill,
   StudioButton,
 } from "@/shared/ui/primitives";
-import type { ComicResponseDto } from "@/types/api";
+import { PaginationControls } from "@/shared/ui/PaginationControls";
+import type {
+  ArtStyleResponseDto,
+  ComicLibraryItemDto,
+  ComicLibraryResponseDto,
+  ComicLibraryStageDto,
+  ComicStatus,
+} from "@/types/api";
 
-interface ComicCardSummary {
-  comic: ComicResponseDto;
-  displayVersionId: string | null;
-  displayVersionNumber: number | null;
-  versionCount: number;
-  totalPanels: number;
-  generatedCount: number;
-  renderedCount: number;
-  thumbnailAssetId: string | null;
-  recommendedHref: string;
-}
+const PAGE_SIZE_OPTIONS = [12, 24, 48];
+const STAGE_TABS: Array<{
+  key: ComicLibraryStageDto | "ALL";
+  label: string;
+}> = [
+  { key: "ALL", label: "Tất cả" },
+  { key: "RENDERED", label: "Đã render" },
+  { key: "ARTWORK_ONLY", label: "Đã có tranh" },
+  { key: "STORYBOARD_ONLY", label: "Có storyboard" },
+  { key: "NOT_STARTED", label: "Chưa bắt đầu" },
+];
 
-function inspectVersion(
-  version: NonNullable<ComicResponseDto["versions"]>[number],
-) {
-  const panels = version.panels ?? [];
-  const totalPanels = version.totalPanels ?? panels.length;
+const STATUS_OPTIONS: Array<{ value: ComicStatus | "ALL"; label: string }> = [
+  { value: "ALL", label: "Mọi trạng thái" },
+  { value: "DRAFT", label: "Nháp" },
+  { value: "QUEUED", label: "Đang chờ" },
+  { value: "GENERATING", label: "Đang tạo" },
+  { value: "NEEDS_REVIEW", label: "Chờ duyệt" },
+  { value: "APPROVED", label: "Đã duyệt" },
+  { value: "FAILED", label: "Thất bại" },
+];
 
-  let generatedCount = 0;
-  let renderedCount = 0;
-  let firstRenderedId: string | null = null;
-  let firstPanelImageId: string | null = null;
+type TimeRange = "ALL" | "TODAY" | "7D" | "30D" | "90D" | "CUSTOM";
 
-  for (const p of panels) {
-    const assets = p.assets ?? [];
-    const panelImg = assets.find((a) => a.type === "PANEL_IMAGE");
-    const pageImg = assets.find((a) => a.type === "COMIC_PAGE");
-    if (panelImg) {
-      generatedCount += 1;
-      if (!firstPanelImageId) firstPanelImageId = panelImg.id;
+function getCreatedAtRange(
+  range: TimeRange,
+  fromDate: string,
+  toDate: string,
+): { createdFrom?: string; createdTo?: string; error?: string } {
+  if (range === "ALL") return {};
+
+  if (range === "CUSTOM") {
+    if (!fromDate || !toDate) {
+      return { error: "Chọn ngày bắt đầu và ngày kết thúc." };
     }
-    if (pageImg) {
-      renderedCount += 1;
-      if (!firstRenderedId) firstRenderedId = pageImg.id;
+    if (fromDate > toDate) {
+      return { error: "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." };
     }
+
+    const start = new Date(`${fromDate}T00:00:00`);
+    const endExclusive = new Date(`${toDate}T00:00:00`);
+    endExclusive.setDate(endExclusive.getDate() + 1);
+    return {
+      createdFrom: start.toISOString(),
+      createdTo: endExclusive.toISOString(),
+    };
   }
 
-  return {
-    version,
-    totalPanels,
-    generatedCount,
-    renderedCount,
-    thumbnailAssetId: firstRenderedId ?? firstPanelImageId,
-  };
-}
+  const now = new Date();
+  const start = new Date(now);
+  if (range === "TODAY") {
+    start.setHours(0, 0, 0, 0);
+    const endExclusive = new Date(start);
+    endExclusive.setDate(endExclusive.getDate() + 1);
+    return {
+      createdFrom: start.toISOString(),
+      createdTo: endExclusive.toISOString(),
+    };
+  }
 
-function summarizeComic(comic: ComicResponseDto): ComicCardSummary {
-  const versions = comic.versions ?? [];
-  const inspected = versions.map(inspectVersion);
-
-  const chosen =
-    inspected.find((v) => v.renderedCount > 0) ??
-    inspected.find((v) => v.generatedCount > 0) ??
-    inspected[0] ??
-    null;
-
-  const totalPanels = chosen?.totalPanels ?? 0;
-  const generatedCount = chosen?.generatedCount ?? 0;
-  const renderedCount = chosen?.renderedCount ?? 0;
-  const thumbnailAssetId = chosen?.thumbnailAssetId ?? null;
-
-  const recommendedHref =
-    renderedCount > 0
-      ? `/comics/${comic.id}/render`
-      : generatedCount > 0
-        ? `/comics/${comic.id}/artwork`
-        : `/comics/${comic.id}/storyboard`;
-
-  return {
-    comic,
-    displayVersionId: chosen?.version.id ?? null,
-    displayVersionNumber: chosen?.version.versionNumber ?? null,
-    versionCount: versions.length,
-    totalPanels,
-    generatedCount,
-    renderedCount,
-    thumbnailAssetId,
-    recommendedHref,
-  };
+  const days = range === "7D" ? 7 : range === "30D" ? 30 : 90;
+  start.setDate(start.getDate() - days);
+  return { createdFrom: start.toISOString(), createdTo: now.toISOString() };
 }
 
 export default function ComicsLibraryPage() {
   const toast = useToast();
-  const [comics, setComics] = useState<ComicResponseDto[]>([]);
+  const [library, setLibrary] = useState<ComicLibraryResponseDto | null>(null);
+  const [artStyles, setArtStyles] = useState<ArtStyleResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<
-    "ALL" | "RENDERED" | "GENERATED" | "DRAFT"
-  >("ALL");
+  const [status, setStatus] = useState<ComicStatus | "ALL">("ALL");
+  const [stage, setStage] = useState<ComicLibraryStageDto | "ALL">("ALL");
+  const [artStyleId, setArtStyleId] = useState("ALL");
+  const [timeRange, setTimeRange] = useState<TimeRange>("ALL");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [sort, setSort] = useState<
+    "updatedAt_desc" | "createdAt_desc" | "createdAt_asc" | "title_asc"
+  >("updatedAt_desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const requestSequence = useRef(0);
 
-  const loadComics = useCallback(async () => {
+  const createdAtRange = useMemo(
+    () => getCreatedAtRange(timeRange, fromDate, toDate),
+    [timeRange, fromDate, toDate],
+  );
+
+  const loadLibrary = useCallback(async () => {
+    if (createdAtRange.error) {
+      setLoading(false);
+      return;
+    }
+
+    const currentRequest = ++requestSequence.current;
     setLoading(true);
     try {
-      const data = await apiClient.getComics();
-      setComics(data);
+      const data = await apiClient.getComicLibrary({
+        page,
+        pageSize,
+        q: search || undefined,
+        status: status === "ALL" ? undefined : status,
+        stage: stage === "ALL" ? undefined : stage,
+        artStyleId: artStyleId === "ALL" ? undefined : artStyleId,
+        createdFrom: createdAtRange.createdFrom,
+        createdTo: createdAtRange.createdTo,
+        sort,
+      });
+      if (currentRequest !== requestSequence.current) return;
+      setLibrary(data);
+      if (data.pagination.page !== page) setPage(data.pagination.page);
     } catch (error) {
-      toast.fromError(error, "Không tải được danh sách Comic");
+      if (currentRequest === requestSequence.current) {
+        toast.fromError(error, "Không tải được thư viện Comic");
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestSequence.current) setLoading(false);
     }
-  }, [toast]);
+  }, [
+    artStyleId,
+    createdAtRange,
+    page,
+    pageSize,
+    search,
+    sort,
+    stage,
+    status,
+    toast,
+  ]);
 
   useEffect(() => {
-    void loadComics();
-  }, [loadComics]);
+    const timeout = window.setTimeout(() => {
+      void loadLibrary();
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [loadLibrary]);
 
-  const summaries = useMemo(() => comics.map(summarizeComic), [comics]);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [searchInput]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return summaries.filter((item) => {
-      if (filter === "RENDERED" && item.renderedCount === 0) return false;
-      if (filter === "GENERATED" && item.generatedCount === 0) return false;
-      if (
-        filter === "DRAFT" &&
-        (item.generatedCount > 0 || item.renderedCount > 0)
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        item.comic.title.toLowerCase().includes(q) ||
-        (item.comic.story?.title ?? "").toLowerCase().includes(q) ||
-        (item.comic.artStyle?.name ?? "").toLowerCase().includes(q)
+  useEffect(() => {
+    void apiClient
+      .getArtStyles()
+      .then(setArtStyles)
+      .catch((error) =>
+        toast.fromError(error, "Không tải được danh sách phong cách vẽ"),
       );
-    });
-  }, [summaries, search, filter]);
+  }, [toast]);
 
-  async function handleQuickZip(item: ComicCardSummary) {
+  const items = library?.items ?? [];
+  const pagination = library?.pagination;
+  const totalStageCount = library
+    ? Object.values(library.stageCounts).reduce((sum, count) => sum + count, 0)
+    : 0;
+
+  function clearFilters() {
+    setSearchInput("");
+    setSearch("");
+    setStatus("ALL");
+    setStage("ALL");
+    setArtStyleId("ALL");
+    setTimeRange("ALL");
+    setFromDate("");
+    setToDate("");
+    setSort("updatedAt_desc");
+    setPage(1);
+  }
+
+  async function handleQuickZip(item: ComicLibraryItemDto) {
     if (!item.displayVersionId) return;
     setDownloadingId(item.comic.id);
     try {
@@ -169,7 +223,10 @@ export default function ComicsLibraryPage() {
         serifSubtitle="Từ kịch bản phân cảnh đến bộ slide hoàn chỉnh."
         actions={
           <>
-            <StudioButton variant="secondary" onClick={() => void loadComics()}>
+            <StudioButton
+              variant="secondary"
+              onClick={() => void loadLibrary()}
+            >
               Làm mới
             </StudioButton>
             <Link href="/stories">
@@ -179,65 +236,201 @@ export default function ComicsLibraryPage() {
         }
       />
 
-      {/* Underline Filter Bar matching prototype */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-hairline">
-        <div className="flex flex-wrap gap-x-6">
-          {[
-            { key: "ALL", label: "Tất cả", count: summaries.length },
-            {
-              key: "RENDERED",
-              label: "Đã Render",
-              count: summaries.filter((s) => s.renderedCount > 0).length,
-            },
-            {
-              key: "GENERATED",
-              label: "Có ảnh vẽ",
-              count: summaries.filter((s) => s.generatedCount > 0).length,
-            },
-            {
-              key: "DRAFT",
-              label: "Chưa vẽ",
-              count: summaries.filter(
-                (s) => s.generatedCount === 0 && s.renderedCount === 0,
-              ).length,
-            },
-          ].map((tab) => {
-            const active = filter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setFilter(tab.key as typeof filter)}
-                className={`-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 text-sm transition ${
-                  active
-                    ? "border-vermilion text-ink"
-                    : "border-transparent text-ink-secondary hover:text-ink"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className="font-mono text-xs">({tab.count})</span>
-              </button>
-            );
-          })}
+      <section className="mb-6 space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="grid gap-1.5 text-xs text-ink-secondary">
+            <span>Tìm comic, truyện hoặc phong cách</span>
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Nhập từ khóa..."
+              className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+            />
+          </label>
+
+          <label className="grid gap-1.5 text-xs text-ink-secondary">
+            <span>Trạng thái xử lý</span>
+            <select
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as ComicStatus | "ALL");
+                setPage(1);
+              }}
+              className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+            >
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="grid gap-1.5 text-xs text-ink-secondary">
+            <span>Phong cách vẽ</span>
+            <select
+              value={artStyleId}
+              onChange={(event) => {
+                setArtStyleId(event.target.value);
+                setPage(1);
+              }}
+              className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+            >
+              <option value="ALL">Mọi phong cách</option>
+              {artStyles.map((style) => (
+                <option key={style.id} value={style.id}>
+                  {style.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="grid gap-1.5 text-xs text-ink-secondary">
+            <span>Thời gian tạo</span>
+            <select
+              value={timeRange}
+              onChange={(event) => {
+                setTimeRange(event.target.value as TimeRange);
+                setPage(1);
+              }}
+              className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+            >
+              <option value="ALL">Mọi thời gian</option>
+              <option value="TODAY">Hôm nay</option>
+              <option value="7D">7 ngày qua</option>
+              <option value="30D">30 ngày qua</option>
+              <option value="90D">90 ngày qua</option>
+              <option value="CUSTOM">Khoảng tùy chọn</option>
+            </select>
+          </label>
+
+          <label className="grid gap-1.5 text-xs text-ink-secondary">
+            <span>Sắp xếp</span>
+            <select
+              value={sort}
+              onChange={(event) => {
+                setSort(
+                  event.target.value as
+                    | "updatedAt_desc"
+                    | "createdAt_desc"
+                    | "createdAt_asc"
+                    | "title_asc",
+                );
+                setPage(1);
+              }}
+              className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+            >
+              <option value="updatedAt_desc">Cập nhật gần đây</option>
+              <option value="createdAt_desc">Mới tạo</option>
+              <option value="createdAt_asc">Cũ nhất</option>
+              <option value="title_asc">Tên A–Z</option>
+            </select>
+          </label>
+
+          {timeRange === "CUSTOM" && (
+            <>
+              <label className="grid gap-1.5 text-xs text-ink-secondary">
+                <span>Từ ngày</span>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(event) => {
+                    setFromDate(event.target.value);
+                    setPage(1);
+                  }}
+                  className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                />
+              </label>
+              <label className="grid gap-1.5 text-xs text-ink-secondary">
+                <span>Đến hết ngày</span>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(event) => {
+                    setToDate(event.target.value);
+                    setPage(1);
+                  }}
+                  className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                />
+              </label>
+            </>
+          )}
         </div>
 
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm tên comic…"
-          className="mb-2 min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion sm:w-64"
-        />
-      </div>
+        {createdAtRange.error && (
+          <p role="alert" className="text-sm text-vermilion">
+            {createdAtRange.error}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-hairline">
+          <div className="flex flex-wrap gap-x-6">
+            {STAGE_TABS.map((tab) => {
+              const active = stage === tab.key;
+              const count =
+                tab.key === "ALL"
+                  ? totalStageCount
+                  : (library?.stageCounts[tab.key] ?? 0);
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setStage(tab.key);
+                    setPage(1);
+                  }}
+                  aria-pressed={active}
+                  className={`-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 text-sm transition ${
+                    active
+                      ? "border-vermilion text-ink"
+                      : "border-transparent text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="font-mono text-xs">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mb-2 flex flex-wrap items-center gap-3">
+            <label className="flex min-h-11 items-center gap-2 text-xs text-ink-secondary">
+              Mỗi trang
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                className="min-h-11 border border-hairline bg-canvas px-2 text-sm text-ink outline-none focus:border-vermilion"
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <StudioButton variant="secondary" onClick={clearFilters}>
+              Xóa bộ lọc
+            </StudioButton>
+          </div>
+        </div>
+      </section>
 
       {/* Comic Card Grid */}
       {loading ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="sc-panel h-96 animate-pulse" />
+          {Array.from({ length: Math.min(pageSize, 6) }, (_, index) => (
+            <div key={index} className="sc-panel h-96 animate-pulse" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : createdAtRange.error ? (
+        <div className="sc-panel p-10 text-center text-sm text-ink-secondary">
+          Hãy chọn khoảng thời gian hợp lệ để xem kết quả.
+        </div>
+      ) : items.length === 0 ? (
         <div className="sc-panel flex flex-col items-center p-12 text-center">
           <PenguMascot variant="peek" size="lg" className="mb-3" />
           <p className="text-sm text-ink-secondary">
@@ -249,7 +442,7 @@ export default function ComicsLibraryPage() {
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((item, idx) => {
+          {items.map((item, idx) => {
             const {
               comic,
               totalPanels,
@@ -274,7 +467,8 @@ export default function ComicsLibraryPage() {
                 <div>
                   <div className="flex items-center justify-between gap-2 px-4 py-3">
                     <span className="font-mono text-xs text-ink-secondary">
-                      ISSUE {String(idx + 1).padStart(2, "0")}
+                      ISSUE{" "}
+                      {String((page - 1) * pageSize + idx + 1).padStart(2, "0")}
                     </span>
                     <StatusPill tone={statusTone}>{comic.status}</StatusPill>
                   </div>
@@ -315,7 +509,8 @@ export default function ComicsLibraryPage() {
                       )}
                       {item.versionCount > 1 && item.displayVersionNumber && (
                         <span className="sc-tag font-mono">
-                          Hiển thị v{item.displayVersionNumber} · {item.versionCount} bản
+                          Hiển thị v{item.displayVersionNumber} ·{" "}
+                          {item.versionCount} bản
                         </span>
                       )}
                     </div>
@@ -361,6 +556,22 @@ export default function ComicsLibraryPage() {
           })}
         </div>
       )}
+
+      {!loading &&
+        !createdAtRange.error &&
+        pagination &&
+        pagination.total > 0 && (
+          <div className="mt-6">
+            <PaginationControls
+              page={pagination.page}
+              pageSize={pagination.pageSize}
+              totalItems={pagination.total}
+              totalPages={pagination.totalPages}
+              ariaLabel="Phân trang thư viện Comic"
+              onPageChange={setPage}
+            />
+          </div>
+        )}
     </div>
   );
 }

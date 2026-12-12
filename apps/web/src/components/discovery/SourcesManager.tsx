@@ -5,6 +5,7 @@ import { penguReact } from "@/components/brand/pengu-bus";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
+import { PaginationControls } from "@/shared/ui/PaginationControls";
 import type { DiscoverySourceResponseDto } from "@/types/api";
 
 interface SourcesManagerProps {
@@ -18,6 +19,17 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
   const [runningId, setRunningId] = useState<string | null>(null);
   const [runningAll, setRunningAll] = useState(false);
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
+  const [sourceSearch, setSourceSearch] = useState("");
+  const [enabledFilter, setEnabledFilter] = useState<
+    "ALL" | "ENABLED" | "DISABLED"
+  >("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [runTimeFilter, setRunTimeFilter] = useState<
+    "ALL" | "TODAY" | "7D" | "30D" | "NEVER"
+  >("ALL");
+  const [runTimeReferenceTime, setRunTimeReferenceTime] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(6);
 
   const [newType, setNewType] = useState<"RSS" | "REDDIT">("RSS");
   const [newName, setNewName] = useState("");
@@ -213,6 +225,7 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
       }
       setNewName("");
       toast.success(`Đã thêm nguồn "${name}".`);
+      setPage(1);
       await loadSources();
     } catch (err) {
       toast.fromError(err, "Không thể thêm nguồn mới");
@@ -255,11 +268,70 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
   }, [sources]);
 
   const filteredSources = useMemo(() => {
-    if (typeFilter === "ALL") return sources;
-    return sources.filter(
-      (s) => (s.type || "RSS").toUpperCase() === typeFilter,
-    );
-  }, [sources, typeFilter]);
+    const now = runTimeReferenceTime;
+    const query = sourceSearch.trim().toLowerCase();
+    return sources.filter((source) => {
+      if (
+        typeFilter !== "ALL" &&
+        (source.type || "RSS").toUpperCase() !== typeFilter
+      ) {
+        return false;
+      }
+      if (enabledFilter === "ENABLED" && !source.isEnabled) return false;
+      if (enabledFilter === "DISABLED" && source.isEnabled) return false;
+      if (
+        categoryFilter !== "ALL" &&
+        source.category !== categoryFilter
+      ) {
+        return false;
+      }
+      if (runTimeFilter === "NEVER" && source.lastFetchedAt) return false;
+      if (runTimeFilter !== "ALL" && runTimeFilter !== "NEVER") {
+        if (!source.lastFetchedAt) return false;
+        const maxAge =
+          runTimeFilter === "TODAY"
+            ? 24 * 60 * 60 * 1000
+            : runTimeFilter === "7D"
+              ? 7 * 24 * 60 * 60 * 1000
+              : 30 * 24 * 60 * 60 * 1000;
+        if (now - new Date(source.lastFetchedAt).getTime() > maxAge) {
+          return false;
+        }
+      }
+      if (query) {
+        const haystack = [
+          source.name,
+          source.type,
+          source.category,
+          source.config?.feedUrl,
+          source.config?.subreddit,
+        ]
+          .filter((value) => typeof value === "string")
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+  }, [
+    categoryFilter,
+    enabledFilter,
+    runTimeFilter,
+    runTimeReferenceTime,
+    sourceSearch,
+    sources,
+    typeFilter,
+  ]);
+  const categories = useMemo(
+    () => Array.from(new Set(sources.map((source) => source.category))).sort(),
+    [sources],
+  );
+  const totalPages = Math.max(1, Math.ceil(filteredSources.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageSources = filteredSources.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
 
   return (
     <section>
@@ -291,7 +363,10 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTypeFilter(tab.id)}
+                onClick={() => {
+                  setTypeFilter(tab.id);
+                  setPage(1);
+                }}
                 className={`-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 text-sm transition ${
                   active
                     ? "border-vermilion font-semibold text-ink"
@@ -312,17 +387,101 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
         </div>
       )}
 
+      {!loading && (
+        <div className="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <input
+            type="search"
+            value={sourceSearch}
+            onChange={(event) => {
+              setSourceSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Tìm tên, URL, subreddit..."
+            aria-label="Tìm nguồn đã lưu"
+            className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          />
+          <select
+            value={enabledFilter}
+            onChange={(event) => {
+              setEnabledFilter(
+                event.target.value as "ALL" | "ENABLED" | "DISABLED",
+              );
+              setPage(1);
+            }}
+            aria-label="Lọc nguồn đang bật hoặc tắt"
+            className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          >
+            <option value="ALL">Nguồn bật và tắt</option>
+            <option value="ENABLED">Đang bật</option>
+            <option value="DISABLED">Đang tắt</option>
+          </select>
+          <select
+            value={categoryFilter}
+            onChange={(event) => {
+              setCategoryFilter(event.target.value);
+              setPage(1);
+            }}
+            aria-label="Lọc nguồn theo chủ đề"
+            className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          >
+            <option value="ALL">Mọi chủ đề</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+          <select
+            value={runTimeFilter}
+            onChange={(event) => {
+              setRunTimeFilter(
+                event.target.value as
+                  | "ALL"
+                  | "TODAY"
+                  | "7D"
+                  | "30D"
+                  | "NEVER",
+              );
+              setRunTimeReferenceTime(Date.now());
+              setPage(1);
+            }}
+            aria-label="Lọc nguồn theo lần quét gần nhất"
+            className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          >
+            <option value="ALL">Mọi thời điểm quét</option>
+            <option value="TODAY">Quét trong 24 giờ</option>
+            <option value="7D">Quét trong 7 ngày</option>
+            <option value="30D">Quét trong 30 ngày</option>
+            <option value="NEVER">Chưa từng quét</option>
+          </select>
+          <StudioButton
+            variant="secondary"
+            onClick={() => {
+              setSourceSearch("");
+              setEnabledFilter("ALL");
+              setCategoryFilter("ALL");
+              setRunTimeFilter("ALL");
+              setRunTimeReferenceTime(0);
+              setTypeFilter("ALL");
+              setPage(1);
+            }}
+          >
+            Xóa bộ lọc
+          </StudioButton>
+        </div>
+      )}
+
       {loading ? (
         <p className="font-mono text-ink-secondary">
           Đang tải danh sách nguồn...
         </p>
       ) : filteredSources.length === 0 ? (
         <div className="sc-panel p-6 text-center text-sm text-ink-secondary">
-          Chưa có nguồn nào trong mục <strong className="text-ink">{typeFilter}</strong>.
+          Không có nguồn nào phù hợp với bộ lọc.
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-3">
-          {filteredSources.map((source) => {
+          {pageSources.map((source) => {
             const feedUrl =
               typeof source.config?.feedUrl === "string"
                 ? source.config.feedUrl
@@ -485,6 +644,24 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
               </article>
             );
           })}
+        </div>
+      )}
+
+      {!loading && filteredSources.length > 0 && (
+        <div className="mt-4">
+          <PaginationControls
+            page={currentPage}
+            pageSize={pageSize}
+            totalItems={filteredSources.length}
+            totalPages={totalPages}
+            ariaLabel="Phân trang nguồn đã lưu"
+            pageSizeOptions={[6, 12, 24]}
+            onPageChange={setPage}
+            onPageSizeChange={(nextPageSize) => {
+              setPageSize(nextPageSize);
+              setPage(1);
+            }}
+          />
         </div>
       )}
 

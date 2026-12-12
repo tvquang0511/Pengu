@@ -11,7 +11,44 @@ import {
   StatusPill,
   StudioButton,
 } from "@/shared/ui/primitives";
-import type { StoryResponseDto } from "@/types/api";
+import { PaginationControls } from "@/shared/ui/PaginationControls";
+import type { StoryResponseDto, StoryStatus } from "@/types/api";
+
+const STORY_PAGE_SIZES = [12, 24, 48];
+type StoryTimeFilter = "ALL" | "TODAY" | "7D" | "30D" | "90D" | "CUSTOM";
+
+function getStoryDateRange(
+  filter: StoryTimeFilter,
+  fromDate: string,
+  toDate: string,
+): { from?: Date; to?: Date; error?: string } {
+  if (filter === "ALL") return {};
+  if (filter === "CUSTOM") {
+    if (!fromDate || !toDate) {
+      return { error: "Chọn ngày bắt đầu và ngày kết thúc." };
+    }
+    if (fromDate > toDate) {
+      return { error: "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." };
+    }
+    const from = new Date(`${fromDate}T00:00:00`);
+    const to = new Date(`${toDate}T00:00:00`);
+    to.setDate(to.getDate() + 1);
+    return { from, to };
+  }
+
+  const now = new Date();
+  const from = new Date(now);
+  if (filter === "TODAY") {
+    from.setHours(0, 0, 0, 0);
+    const to = new Date(from);
+    to.setDate(to.getDate() + 1);
+    return { from, to };
+  }
+  from.setDate(
+    from.getDate() - (filter === "7D" ? 7 : filter === "30D" ? 30 : 90),
+  );
+  return { from, to: now };
+}
 
 export default function StoriesPage() {
   const router = useRouter();
@@ -20,9 +57,17 @@ export default function StoriesPage() {
   const [stories, setStories] = useState<StoryResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "READY" | "DRAFT">(
-    "ALL",
-  );
+  const [statusFilter, setStatusFilter] = useState<"ALL" | StoryStatus>("ALL");
+  const [languageFilter, setLanguageFilter] = useState("ALL");
+  const [sourceFilter, setSourceFilter] = useState("ALL");
+  const [timeFilter, setTimeFilter] = useState<StoryTimeFilter>("ALL");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [sortBy, setSortBy] = useState<
+    "newest" | "oldest" | "title"
+  >("newest");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -46,18 +91,69 @@ export default function StoriesPage() {
     void loadStories();
   }, [loadStories]);
 
+  const dateRange = useMemo(
+    () => getStoryDateRange(timeFilter, fromDate, toDate),
+    [timeFilter, fromDate, toDate],
+  );
+  const languages = useMemo(
+    () => Array.from(new Set(stories.map((story) => story.language))).sort(),
+    [stories],
+  );
+  const sources = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          stories
+            .map((story) => story.sourceTitle?.trim())
+            .filter((source): source is string => Boolean(source)),
+        ),
+      ).sort(),
+    [stories],
+  );
+
   const filteredStories = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return stories.filter((s) => {
+    const filtered = stories.filter((s) => {
       if (statusFilter !== "ALL" && s.status !== statusFilter) return false;
+      if (languageFilter !== "ALL" && s.language !== languageFilter)
+        return false;
+      if (sourceFilter !== "ALL" && s.sourceTitle !== sourceFilter)
+        return false;
+      if (dateRange.from || dateRange.to) {
+        const createdAt = new Date(s.createdAt).getTime();
+        if (dateRange.from && createdAt < dateRange.from.getTime())
+          return false;
+        if (dateRange.to && createdAt >= dateRange.to.getTime()) return false;
+      }
       if (!q) return true;
       return (
         s.title.toLowerCase().includes(q) ||
         (s.summary ?? "").toLowerCase().includes(q) ||
-        (s.originalText ?? "").toLowerCase().includes(q)
+        (s.originalText ?? "").toLowerCase().includes(q) ||
+        (s.sourceTitle ?? "").toLowerCase().includes(q)
       );
     });
-  }, [stories, search, statusFilter]);
+    return filtered.sort((a, b) => {
+      if (sortBy === "title") return a.title.localeCompare(b.title);
+      const timeDifference =
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return sortBy === "newest" ? timeDifference : -timeDifference;
+    });
+  }, [
+    dateRange,
+    languageFilter,
+    search,
+    sortBy,
+    sourceFilter,
+    statusFilter,
+    stories,
+  ]);
+  const totalPages = Math.max(1, Math.ceil(filteredStories.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageStories = filteredStories.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
 
   async function handleCreateStory(e: React.FormEvent) {
     e.preventDefault();
@@ -100,41 +196,167 @@ export default function StoriesPage() {
         }
       />
 
-      {/* Underline Filter Bar matching prototype */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-hairline">
-        <div className="flex flex-wrap gap-6">
-          {(["ALL", "READY", "DRAFT"] as const).map((st) => {
-            const active = statusFilter === st;
+      <section className="mb-6 space-y-4">
+        <div className="flex flex-wrap gap-x-6 border-b border-hairline">
+          {(
+            [
+              { value: "ALL", label: "Tất cả" },
+              { value: "DRAFT", label: "Nháp" },
+              { value: "READY", label: "Sẵn sàng" },
+              { value: "ARCHIVED", label: "Đã lưu trữ" },
+            ] as const
+          ).map((tab) => {
             const count =
-              st === "ALL"
+              tab.value === "ALL"
                 ? stories.length
-                : stories.filter((s) => s.status === st).length;
+                : stories.filter((story) => story.status === tab.value).length;
+            const active = statusFilter === tab.value;
             return (
               <button
-                key={st}
+                key={tab.value}
                 type="button"
-                onClick={() => setStatusFilter(st)}
+                onClick={() => {
+                  setStatusFilter(tab.value);
+                  setPage(1);
+                }}
+                aria-pressed={active}
                 className={`-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 text-sm transition ${
                   active
                     ? "border-vermilion text-ink"
                     : "border-transparent text-ink-secondary hover:text-ink"
                 }`}
               >
-                <span>{st === "ALL" ? "Tất cả" : st}</span>
+                <span>{tab.label}</span>
                 <span className="font-mono text-xs">({count})</span>
               </button>
             );
           })}
         </div>
 
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm trong kho truyện…"
-          className="mb-2 min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion sm:w-72"
-        />
-      </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Tìm tiêu đề, nội dung, nguồn..."
+            aria-label="Tìm trong kho truyện"
+            className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          />
+          <select
+            value={languageFilter}
+            onChange={(event) => {
+              setLanguageFilter(event.target.value);
+              setPage(1);
+            }}
+            aria-label="Lọc truyện theo ngôn ngữ"
+            className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          >
+            <option value="ALL">Mọi ngôn ngữ</option>
+            {languages.map((language) => (
+              <option key={language} value={language}>
+                {language.toUpperCase()}
+              </option>
+            ))}
+          </select>
+          <select
+            value={sourceFilter}
+            onChange={(event) => {
+              setSourceFilter(event.target.value);
+              setPage(1);
+            }}
+            aria-label="Lọc truyện theo nguồn"
+            className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          >
+            <option value="ALL">Mọi nguồn</option>
+            {sources.map((source) => (
+              <option key={source} value={source}>
+                {source}
+              </option>
+            ))}
+          </select>
+          <select
+            value={timeFilter}
+            onChange={(event) => {
+              setTimeFilter(event.target.value as StoryTimeFilter);
+              setPage(1);
+            }}
+            aria-label="Lọc truyện theo thời gian tạo"
+            className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          >
+            <option value="ALL">Mọi thời gian</option>
+            <option value="TODAY">Hôm nay</option>
+            <option value="7D">7 ngày qua</option>
+            <option value="30D">30 ngày qua</option>
+            <option value="90D">90 ngày qua</option>
+            <option value="CUSTOM">Khoảng tùy chọn</option>
+          </select>
+          <select
+            value={sortBy}
+            onChange={(event) => {
+              setSortBy(event.target.value as "newest" | "oldest" | "title");
+              setPage(1);
+            }}
+            aria-label="Sắp xếp kho truyện"
+            className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          >
+            <option value="newest">Mới nhất</option>
+            <option value="oldest">Cũ nhất</option>
+            <option value="title">Tiêu đề A–Z</option>
+          </select>
+          {timeFilter === "CUSTOM" && (
+            <>
+              <label className="grid gap-1.5 text-xs text-ink-secondary">
+                <span>Từ ngày</span>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(event) => {
+                    setFromDate(event.target.value);
+                    setPage(1);
+                  }}
+                  className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                />
+              </label>
+              <label className="grid gap-1.5 text-xs text-ink-secondary">
+                <span>Đến hết ngày</span>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(event) => {
+                    setToDate(event.target.value);
+                    setPage(1);
+                  }}
+                  className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+                />
+              </label>
+            </>
+          )}
+          <StudioButton
+            variant="secondary"
+            onClick={() => {
+              setSearch("");
+              setStatusFilter("ALL");
+              setLanguageFilter("ALL");
+              setSourceFilter("ALL");
+              setTimeFilter("ALL");
+              setFromDate("");
+              setToDate("");
+              setSortBy("newest");
+              setPage(1);
+            }}
+          >
+            Xóa bộ lọc
+          </StudioButton>
+        </div>
+        {dateRange.error && (
+          <p role="alert" className="text-sm text-vermilion">
+            {dateRange.error}
+          </p>
+        )}
+      </section>
 
       {/* Story Grid */}
       {loading ? (
@@ -143,13 +365,17 @@ export default function StoriesPage() {
             <div key={i} className="sc-panel h-52 animate-pulse" />
           ))}
         </div>
+      ) : dateRange.error ? (
+        <div className="sc-panel p-10 text-center text-sm text-ink-secondary">
+          Hãy chọn khoảng thời gian hợp lệ để xem kết quả.
+        </div>
       ) : filteredStories.length === 0 ? (
         <div className="sc-panel p-12 text-center text-sm text-ink-secondary">
           Không tìm thấy truyện phù hợp.
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredStories.map((story, idx) => {
+          {pageStories.map((story, idx) => {
             const adaptStatus =
               story.metadata?.adaptation?.adaptationStatus ?? "IDLE";
             const charCount = story.characters?.length ?? 0;
@@ -162,7 +388,11 @@ export default function StoriesPage() {
                 <div className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-xs text-ink-secondary">
-                      SCRIPT {String(idx + 1).padStart(2, "0")}
+                      SCRIPT{" "}
+                      {String((currentPage - 1) * pageSize + idx + 1).padStart(
+                        2,
+                        "0",
+                      )}
                     </span>
                     <StatusPill
                       tone={story.status === "READY" ? "ok" : "neutral"}
@@ -194,6 +424,24 @@ export default function StoriesPage() {
               </article>
             );
           })}
+        </div>
+      )}
+
+      {!loading && !dateRange.error && filteredStories.length > 0 && (
+        <div className="mt-6">
+          <PaginationControls
+            page={currentPage}
+            pageSize={pageSize}
+            totalItems={filteredStories.length}
+            totalPages={totalPages}
+            ariaLabel="Phân trang kho truyện"
+            pageSizeOptions={STORY_PAGE_SIZES}
+            onPageChange={setPage}
+            onPageSizeChange={(nextPageSize) => {
+              setPageSize(nextPageSize);
+              setPage(1);
+            }}
+          />
         </div>
       )}
 
