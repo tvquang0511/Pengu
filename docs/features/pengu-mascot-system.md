@@ -19,8 +19,8 @@ Toàn bộ sprite đã được cắt tách nền trong suốt từ 2 bản gố
 - **Favicon & Tab Chrome:** `apps/web/src/app/icon.png` (`128×128`), `apps/web/src/app/apple-icon.png` (`180×180`), khai báo trong `apps/web/src/app/layout.tsx`.
 - **Chrome Extension Icons:** `tools/web-ai-assistant-extension/icons/icon16.png`, `icon48.png`, `icon128.png` (đã đóng gói trong `pengu-web-ai-extension.zip` v1.2.2).
 - **Component UI hiện có:**
-  - `apps/web/src/components/brand/PenguMascot.tsx`: hiển thị bất kỳ `variant` nào + animation đi bộ 4 frame + micro-animation CSS (`globals.css`).
-  - `apps/web/src/components/brand/PenguFloatingBuddy.tsx`: linh vật nổi `112px` kéo thả tự do (nhớ vị trí `localStorage`), bấm vào đổi ngẫu nhiên 14 biểu cảm kèm câu thoại, có nút `×` thu gọn.
+  - `apps/web/src/brand/components/PenguMascot.tsx`: hiển thị bất kỳ `variant` nào + animation đi bộ 4 frame + micro-animation CSS (`globals.css`).
+  - `apps/web/src/brand/components/PenguFloatingBuddy.tsx`: linh vật nổi `112px` kéo thả tự do (nhớ vị trí `localStorage`), bấm vào đổi ngẫu nhiên 14 biểu cảm kèm câu thoại, có nút `×` thu gọn.
 
 ---
 
@@ -28,10 +28,10 @@ Toàn bộ sprite đã được cắt tách nền trong suốt từ 2 bản gố
 
 Thiết kế tách biệt **3 lớp độc lập** để cực kỳ dễ bảo trì và nâng cấp:
 
-1. **`apps/web/src/components/brand/pengu-script.ts` (Kịch bản tập trung — 1 file duy nhất):**
+1. **`apps/web/src/brand/events/pengu-script.ts` (Kịch bản tập trung — 1 file duy nhất):**
    - Khai báo toàn bộ `PENGU_EVENT_SCRIPTS` theo từng `PenguEventKey`, mỗi sự kiện gồm `{ variant, durationMs, lines: string[] }` (tự chọn ngẫu nhiên 1 câu và hỗ trợ biến `{{count}}`, `{{mb}}`).
    - Sau này muốn sửa câu thoại hay thay sprite mới chỉ sửa đúng 1 file này.
-2. **`apps/web/src/components/brand/pengu-bus.ts` (Event Bus gọn nhẹ):**
+2. **`apps/web/src/brand/events/pengu-bus.ts` (Event Bus gọn nhẹ):**
    - Cung cấp 1 hàm `penguReact(eventKey, vars?)` dùng `CustomEvent` / pub-sub, gọi được ở mọi trang mà không gây re-render cây React.
 3. **`PenguFloatingBuddy.tsx`:**
    - Lắng nghe `pengu-bus` để tự đổi biểu cảm + nói câu thoại đúng ngữ cảnh mỗi khi hoàn thành công đoạn, sau `3.5–4.5s` dịu về trạng thái nghỉ.

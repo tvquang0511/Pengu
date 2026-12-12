@@ -25,7 +25,7 @@ flowchart LR
 | Thứ tự | File | Hàm / Thành phần cần đọc | Vai trò & Input / Output |
 | :---: | :--- | :--- | :--- |
 | 1 | `apps/api/prisma/schema.prisma` | Toàn bộ 10 `model` & 6 `enum` | Nắm quan hệ cốt lõi: `Story` → `Character` / `CharacterReference` → `Comic` → `ComicVersion` → `Panel` → `Asset`, cùng `WorkflowRun` & `GenerationJob`. |
-| 2 | `apps/api/src/schemas/index.ts` & `apps/web/src/types/api.ts` | Các file `*.dto.ts` export ra | Zod Schema validation (API) & TypeScript interfaces (Web). |
+| 2 | `apps/api/src/schemas/index.ts` & `apps/web/src/features/*/types.ts` | Các file `*.dto.ts` export ra | Zod Schema validation (API) & domain TypeScript interfaces (Web); cross-feature DTOs nằm trong `apps/web/src/shared/types/`. |
 | 3 | `apps/api/src/app.module.ts` | `AppModule` | Bản đồ toàn bộ NestJS modules: `PrismaModule`, `AiModule`, `ImagesModule`, `QueueModule`, `HealthModule`, `StoriesModule`, `ComicsModule`, `WorkflowsModule`, `DiscoveryModule`. |
 | 4 | `apps/api/src/queue/queue.module.ts` | `QueueModule` | Đăng ký kết nối Redis và 4 BullMQ queues: `story-scoring`, `story-adaptation`, `comic-generation`, `image-generation`. |
 
@@ -155,14 +155,14 @@ flowchart LR
 | File | Hàm / Thành phần | Input | Output | Vai trò |
 | :--- | :--- | :--- | :--- | :--- |
 | `apps/api/src/modules/workflows/workflows.controller.ts` | `findOne(id)` (`GET /workflows/:id`) | `id: workflowId` (UUID) | `WorkflowRun` (kèm `comic` và danh sách `jobs`) | Endpoint để Frontend polling tiến độ chạy nền. *(Sprint 9 sẽ bổ sung timeline sự kiện tại đây).* |
-| `apps/web/src/lib/api.ts` | `request<T>(path, init?)` & `apiClient` | Endpoint path + payload DTO | Typed JSON Response | Tập trung toàn bộ 27 hàm gọi REST API từ Discovery, Stories, Comics, Images đến Render. |
-| `apps/web/src/app/page.tsx` | Dashboard Component | State người dùng thao tác | UI Studio 5 Human Checkpoints | Đọc file này cuối cùng để thấy cách giao diện gọi từng hàm trong `apiClient` và polling trạng thái. |
+| `apps/web/src/shared/api/client.ts` | `request<T>(path, init?)` & HTTP transport | Endpoint path + payload DTO | Typed JSON Response | API theo domain nằm trong `apps/web/src/features/<domain>/api/`; `apps/web/src/lib/api.ts` hiện là compatibility facade cho các call site cũ. |
+| `apps/web/src/features/dashboard/pages/DashboardPage.tsx` | Dashboard Component | State người dùng thao tác | UI Studio 5 Human Checkpoints | Đọc route adapter `apps/web/src/app/dashboard/page.tsx` rồi theo vào feature page để xem giao diện và polling trạng thái. |
 
 ---
 
 ## Gợi Ý Cách Đọc Hiệu Quả Trong 1–2 Giờ
 
-1. **Đọc kiểu "theo dấu một request":** Mở `apps/web/src/lib/api.ts` → tìm 1 hàm (ví dụ `createComic`) → nhảy sang `comics.controller.ts` → `comics.service.ts` → `comic-queue.service.ts` → `comic-generation.processor.ts` → `ai.service.ts`.
+1. **Đọc kiểu "theo dấu một request":** Mở `apps/web/src/features/comics/api/comics.api.ts` → tìm `createComic` → nhảy sang `comics.controller.ts` → `comics.service.ts` → `comic-queue.service.ts` → `comic-generation.processor.ts` → `ai.service.ts`.
 2. **Xem payload mẫu trong Integration Tests:** Nếu cần thấy ngay dữ liệu vào/ra thực tế mà không phải tự dựng request, mở 4 file test này:
    - `apps/api/src/modules/discovery/discovery.integration.spec.ts`
    - `apps/api/src/modules/stories/stories.adaptation.integration.spec.ts`

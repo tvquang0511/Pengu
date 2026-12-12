@@ -50,7 +50,7 @@ flowchart LR
    - Thêm `"YOUTUBE_COMMENTS"` vào `CollectorSourceType` (`apps/api/src/modules/discovery/engine/types.ts`).
    - Đăng ký `new YoutubeCommentsCollector(fetchImpl)` trong `apps/api/src/modules/discovery/engine/collectors/collector-registry.ts`.
    - Thêm endpoint `POST /api/v1/discovery/collect/youtube-comments` trong `discovery.controller.ts` & `discovery.service.ts`.
-3. **Frontend (`apps/web/src/components/discovery/SourcesManager.tsx`):**
+3. **Frontend (`apps/web/src/features/discovery/components/SourcesManager.tsx`):**
    - Trong form **Thêm nguồn mới**: thêm lựa chọn **`YouTube Comments`** (Link MV YouTube, Min Likes, Min ký tự).
    - Tab lọc **Nguồn đã lưu** (`ALL` · `RSS` · `REDDIT`) sẽ tự động hiện thêm tab **`YOUTUBE_COMMENTS`**.
 

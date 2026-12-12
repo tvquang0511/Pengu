@@ -12,7 +12,7 @@ Toàn bộ logic nằm gọn trong `apps/api` (không cần build package trung 
 
 1. **`apps/api/src/modules/discovery/engine/`:** Lõi thu thập **TypeScript thuần** (0% NestJS, 0% Prisma). Đảm nhiệm việc gọi nguồn tin, bóc trọn bài báo, làm sạch URL, lọc rác và khử trùng. Sau này muốn mang sang dự án Node.js khác chỉ cần copy đúng thư mục `engine/` này.
 2. **`apps/api/src/modules/discovery/`:** Lớp điều phối mỏng chia làm **3 service nhỏ** (`Sources` — `Ingest` — `Candidates`), lưu dữ liệu vào PostgreSQL (`discovery_sources` & `stories`) và đẩy job sang BullMQ (`story-scoring`).
-3. **`apps/web/src/app/collector/` & `apps/web/src/components/discovery/`:** Màn hình chuyên biệt để quản lý nguồn, test nhanh 1 link và đọc toàn bộ nội dung bài đã bóc theo bố cục 2 cột.
+3. **`apps/web/src/app/collector/` & `apps/web/src/features/discovery/`:** Route adapter và màn hình chuyên biệt để quản lý nguồn, test nhanh 1 link và đọc toàn bộ nội dung bài đã bóc theo bố cục 2 cột.
 
 ### Luồng xử lý khi bấm "Quét ngay"
 
@@ -148,11 +148,11 @@ Mỗi `CollectedItem` được kiểm tra tuần tự qua 3 lớp (so với cả
 
 | File | Vai trò |
 | :--- | :--- |
-| `apps/web/src/components/layout/TopNav.tsx` | Thanh điều hướng trên cùng chuyển nhanh giữa `/collector`, `/` (Studio) và `Swagger API Docs ↗`. |
-| `apps/web/src/app/collector/page.tsx` | Trang chính Công đoạn 1: thanh thống kê (*Tổng bài, Full bài, Chờ duyệt, Đã duyệt*) + tự động polling mỗi **4 giây** khi có bài đang ở trạng thái `QUEUED`/`RUNNING`. |
-| `apps/web/src/components/discovery/SourcesManager.tsx` | Quản lý danh sách nguồn tin, bật/tắt, Quét ngay, Quét tất cả, thêm/xóa nguồn RSS. |
-| `apps/web/src/components/discovery/QuickCollectBar.tsx` | Thanh test nhanh 1 lần cho 1 link RSS hoặc danh sách URL bài viết. |
-| `apps/web/src/components/discovery/CollectorInbox.tsx` | Bố cục 2 cột (Master–Detail): cột trái lọc & chọn bài (hiển thị số ký tự, bộ bóc `readability`/`rss-feed`, điểm AI); cột phải đọc toàn bộ `originalText`, xem bảng điểm `Tổng / Hook / Hình ảnh / Cảm xúc`, lý do AI, link bài gốc và 3 nút hành động. |
+| `apps/web/src/shared/layout/TopNav.tsx` | Thanh điều hướng trên cùng chuyển nhanh giữa `/collector`, `/` (Studio) và `Swagger API Docs ↗`. |
+| `apps/web/src/features/discovery/pages/CollectorPage.tsx` | Trang chính Công đoạn 1: thanh thống kê (*Tổng bài, Full bài, Chờ duyệt, Đã duyệt*) + tự động polling mỗi **4 giây** khi có bài đang ở trạng thái `QUEUED`/`RUNNING`. |
+| `apps/web/src/features/discovery/components/SourcesManager.tsx` | Quản lý danh sách nguồn tin, bật/tắt, Quét ngay, Quét tất cả, thêm/xóa nguồn RSS. |
+| `apps/web/src/features/discovery/components/QuickCollectBar.tsx` | Thanh test nhanh 1 lần cho 1 link RSS hoặc danh sách URL bài viết. |
+| `apps/web/src/features/discovery/components/CollectorInbox.tsx` | Bố cục 2 cột (Master–Detail): cột trái lọc & chọn bài (hiển thị số ký tự, bộ bóc `readability`/`rss-feed`, điểm AI); cột phải đọc toàn bộ `originalText`, xem bảng điểm `Tổng / Hook / Hình ảnh / Cảm xúc`, lý do AI, link bài gốc và 3 nút hành động. |
 
 ---
 

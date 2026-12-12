@@ -28,12 +28,11 @@ story-canvas/
 │   │       └── queue/                   # BullMQ Queues & Worker Processors (4 queues)
 │   └── web/                             # @storycanvas/web (Next.js 16, Port 3000)
 │       └── src/
-│           ├── types/api.ts             # Pure TypeScript API response interfaces
-│           ├── lib/api.ts               # Typed REST Client gọi /api/v1
-│           ├── components/              # TopNav, SourcesManager, QuickCollectBar, CollectorInbox
-│           └── app/
-│               ├── collector/page.tsx   # Content Collector Workbench (Công đoạn 1)
-│               └── page.tsx             # Studio Dashboard (5 Checkpoints UI)
+│           ├── app/                     # Next.js routes; feature routes are thin adapters
+│           ├── features/                # Domain pages, UI, APIs, and response types
+│           ├── shared/                  # Generic API transport, cross-feature types, UI, and layout
+│           ├── providers/               # React providers such as Toast
+│           └── brand/                   # Pengu visual components and reaction events
 ├── docs/                                # Engineering Wiki & Planning
 ├── docker-compose.yml                   # PostgreSQL 17 & Redis 7.4 (name: storycanvas)
 ├── pnpm-workspace.yaml                  # Workspace mapping (apps/*)
@@ -59,7 +58,7 @@ story-canvas/
 
 ```mermaid
 flowchart LR
-    WEB["@storycanvas/web<br/>(Next.js 16 + src/types)"] -->|REST /api/v1| API["@storycanvas/api<br/>(NestJS 12 ESM + src/schemas)"]
+    WEB["@storycanvas/web<br/>(Next.js 16 + feature types)"] -->|REST /api/v1| API["@storycanvas/api<br/>(NestJS 12 ESM + src/schemas)"]
     API --> ENGINE["discovery/engine/<br/>(Readability + Dedup + Collectors)"]
     API --> PRISMA["Prisma 7 Client<br/>(@prisma/adapter-pg)"]
     API --> BULL["BullMQ v6 + ioredis"]

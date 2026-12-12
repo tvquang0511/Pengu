@@ -147,6 +147,6 @@ flowchart TD
      - **Hiển thị Kho truyện:** Ưu tiên lấy ảnh preview/trạng thái render từ **version mới nhất đã có ảnh / đã render** (hoặc hiển thị badge rõ ràng kiểu `v1 đã render · v2 nháp` / cho phép chọn version chính `active/default` để hiển thị ngoài kho).
 
 4. **Đổi vị trí & chiều xếp Toast thông báo trên Frontend:**
-   - **Vấn đề hiện tại:** Toast (`apps/web/src/components/ui/ToastProvider.tsx`) đang hiển thị ở góc **dưới-phải**.
+   - **Vấn đề hiện tại:** Toast (`apps/web/src/providers/ToastProvider.tsx`) đang hiển thị ở góc **dưới-phải**.
    - **Hướng sửa:** Chuyển container toast lên góc **trên-phải** (`top-right`), xếp thứ tự **từ trên xuống dưới** (thông báo mới xuất hiện ở trên cùng hoặc nối xuống dưới rõ ràng, không đè lên header).
 

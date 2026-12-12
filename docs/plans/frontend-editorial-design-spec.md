@@ -48,7 +48,7 @@ Các file nền tảng sau **đã được cấu hình sẵn và kiểm tra Type
 | [layout.tsx](file:///d:/projects/story-canvas/apps/web/src/app/layout.tsx) | Nạp 3 Google Fonts hỗ trợ đầy đủ tiếng Việt (`Be_Vietnam_Pro`, `Newsreader`, `JetBrains_Mono`), mặc định mở ở chế độ `dark` (Warm Darkroom). |
 | [ThemeProvider.tsx](file:///d:/projects/story-canvas/apps/web/src/shared/ui/ThemeProvider.tsx) | Context đổi qua lại giữa **Darkroom (`dark`)** và **Archival Paper (`light`)**, lưu `localStorage`. |
 | [primitives.tsx](file:///d:/projects/story-canvas/apps/web/src/shared/ui/primitives.tsx) | Bộ UI primitives chuẩn phong cách ảnh mẫu: `<EyebrowLabel>`, `<EditorialHeader>`, `<StatusPill>`, `<StudioButton>`, `<PrintMatFrame>`. |
-| [TopNav.tsx](file:///d:/projects/story-canvas/apps/web/src/components/layout/TopNav.tsx) | Thanh header kiến trúc mảnh: trái `SC.` (chấm đỏ), giữa `01 Tổng quan` → `06 Hệ thống` (mục active đánh số đỏ chu sa, không bọc hộp tím), phải nút `Paper/Dark` + pill `● API READY`. |
+| [TopNav.tsx](file:///d:/projects/story-canvas/apps/web/src/shared/layout/TopNav.tsx) | Thanh header kiến trúc mảnh: trái `SC.` (chấm đỏ), giữa `01 Tổng quan` → `06 Hệ thống` (mục active đánh số đỏ chu sa, không bọc hộp tím), phải nút `Paper/Dark` + pill `● API READY`. |
 
 ### Bảng quy đổi nhanh Class Tailwind v4 dùng trong toàn bộ trang
 
@@ -81,7 +81,7 @@ Các file nền tảng sau **đã được cấu hình sẵn và kiểm tra Type
 
 ---
 
-### Màn hình `02` — Săn truyện (`apps/web/src/app/collector/page.tsx` & `components/discovery/*`) *[CHUỐT LẠI GIAO DIỆN]*
+### Màn hình `02` — Săn truyện (`apps/web/src/app/collector/page.tsx` & `features/discovery/components/*`) *[CHUỐT LẠI GIAO DIỆN]*
 - **Mục tiêu chuốt:**
   - Thay phần header cũ bằng `<EditorialHeader eyebrowIndex="ROLL 02" eyebrow="THU THẬP & TUYỂN CHỌN" title="Hộp thư bản thảo" serifSubtitle="Đọc lướt, lọc nhiễu và giữ lại những câu chuyện chạm cảm xúc." />`.
   - Ẩn thanh kỹ thuật rườm rà (`QueueHealthBar` chuyển sang `/settings`; `CollectorSettingsPanel` ẩn trong nút bật/tắt gọn `Bộ lọc nâng cao`).
@@ -155,5 +155,5 @@ Các file nền tảng sau **đã được cấu hình sẵn và kiểm tra Type
    - Chuốt `/comics` (dùng `<PrintMatFrame>`, thêm nút tải nhanh `.zip`), `ComicWorkspaceContext.tsx` (stepper gạch chân kiến trúc), `/storyboard` (bộ đếm ký tự), `/artwork` (tách 2 Tab gọn + Lightbox xem ảnh + dọn sạch emoji/indigo trong `ExternalAiBridgePanel`, `PanelArtworkCard`, `PanelUploadControls`, `StyleReferenceModal`), `/render`, `/publish`.
    - Chạy `pnpm --filter @storycanvas/web exec tsc --noEmit`.
 3. **Đợt 3 — Chuốt `/stories` & `/collector` + Kiểm tra tổng thể:**
-   - Đồng bộ toàn bộ `/stories`, `/stories/[id]` và `/collector` (`components/discovery/*`) sang hệ token mới (0% `indigo-*`, 0% emoji trang trí).
+   - Đồng bộ toàn bộ `/stories`, `/stories/[id]` và `/collector` (`features/discovery/components/*`) sang hệ token mới (0% `indigo-*`, 0% emoji trang trí).
    - Chạy `pnpm --filter @storycanvas/web exec tsc --noEmit` đảm bảo 0 lỗi trên toàn bộ dự án.

@@ -28,7 +28,7 @@ flowchart TD
 |---|---|---|---|
 | **1** | `apps/api/src/modules/comics/comics.service.ts` | `findAll()` đặt `take: 1` khi query `versions` theo `versionNumber: "desc"`. | Frontend không hề biết các version trước (`v1`) đã có ảnh hay đã render. |
 | **2** | `apps/web/src/app/comics/page.tsx` | `summarizeComic()` chỉ lấy `comic.versions[0]` làm nguồn ảnh đại diện, đếm tiến độ và gắn vào nút tải ZIP. | Chỉ cần tạo thêm bản nháp mới là ngoài thư viện mất ảnh preview và mất nút tải ZIP. |
-| **3** | `apps/web/src/components/comics/ComicWorkspaceContext.tsx` & `comics.controller.ts` | Chưa có endpoint `DELETE /comics/:id/versions/:versionId`; mở Comic luôn chọn cứng `versions[0]`. | Không thể dọn dẹp version dư thừa; mở truyện lên phải tự chuyển tay về `v1`. |
+| **3** | `apps/web/src/features/comics/context/ComicWorkspaceContext.tsx` & `comics.controller.ts` | Chưa có endpoint `DELETE /comics/:id/versions/:versionId`; mở Comic luôn chọn cứng `versions[0]`. | Không thể dọn dẹp version dư thừa; mở truyện lên phải tự chuyển tay về `v1`. |
 
 ---
 

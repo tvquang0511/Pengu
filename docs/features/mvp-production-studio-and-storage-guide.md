@@ -109,14 +109,16 @@ Bước Render chạy hoàn toàn trên máy chủ Node.js (mất ~2–3 giây c
 
 ## 4. Kiến Trúc Frontend Đa Trang & Chia Tách API Client (`apps/web`)
 
-### 4.1. Chia nhỏ API Client (`apps/web/src/lib/api/`)
-Thay cho file `lib/api.ts` (572 dòng), API client được chia theo domain:
-- `client.ts`: `API_BASE_URL`, `ApiError`, hàm `request<T>()`.
-- `discovery.api.ts`: Nguồn tin, ứng viên, cài đặt lọc, health & queues.
-- `stories.api.ts`: Kho truyện, chuyển thể kịch bản, duyệt truyện.
-- `comics.api.ts`: Danh sách Comic, chi tiết Comic, đổi ArtStyle, quản lý Version/Panel, workflow.
-- `images.api.ts`: Sinh ảnh, vẽ lại 1 panel, chọn ảnh lịch sử, Batch Prompt, Upload ảnh, Render PNG, Publish Package & Export ZIP.
-- `apps/web/src/lib/api.ts`: Re-export lại từ `./api/index` để giữ tương thích toàn bộ code cũ.
+### 4.1. API Client Theo Feature (`apps/web/src/`)
+HTTP transport dùng chung nằm tại `shared/api/client.ts`; endpoint APIs và response types nằm cùng feature:
+- `features/discovery/api/`: Nguồn tin, ứng viên và cài đặt collector.
+- `features/stories/api/`: Kho truyện và chuyển thể kịch bản.
+- `features/comics/api/`: Comic, workflow, sinh ảnh, upload, render và publish.
+- `features/art-styles/api/`: Quản lý ArtStyle.
+- `features/social/api/`: Tài khoản và publish lên mạng xã hội.
+- `features/settings/api/`: Health, maintenance queues và storage cleanup.
+- `features/*/types.ts`: DTO thuộc từng feature; các DTO dùng chung nằm tại `shared/types/`.
+- `apps/web/src/lib/api.ts`: Compatibility facade trong lúc các call site được chuyển sang API theo feature.
 
 ### 4.2. Sơ đồ các trang (App Router)
 File `apps/web/src/app/page.tsx` cũ (`2.234` dòng) đã được thay bằng redirect sang `/comics`. Thanh `TopNav` gọn chỉ còn 3 mục chính:
