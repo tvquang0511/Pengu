@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { CollectorRegistry } from "./engine/index.js";
 import {
@@ -10,6 +11,7 @@ import {
   UpdateDiscoverySourceSchema,
 } from "../../schemas/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
+import { ApifyDiscoveryService } from "./apify/apify-discovery.service.js";
 import { DiscoveryIngestService } from "./discovery-ingest.service.js";
 
 const DEFAULT_TAM_SU_SOURCES = [
@@ -67,6 +69,7 @@ export class DiscoverySourcesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ingestService: DiscoveryIngestService,
+    @Optional() private readonly apifyDiscovery?: ApifyDiscoveryService,
   ) {}
 
   async ensureDefaultSources() {
@@ -181,6 +184,24 @@ export class DiscoverySourcesService {
     });
     if (!source) {
       throw new NotFoundException(`DiscoverySource "${id}" not found`);
+    }
+
+    if (
+      source.type === "APIFY_FB_CONFESSION" ||
+      source.type === "APIFY_TREND_RADAR" ||
+      source.type === "APIFY_COMPETITOR"
+    ) {
+      if (!this.apifyDiscovery) {
+        throw new BadRequestException("ApifyDiscoveryService is not available");
+      }
+      const triggered = await this.apifyDiscovery.triggerSourceRun(source.id);
+      return {
+        ...triggered,
+        collectedCount: 0,
+        skippedDuplicates: 0,
+        filteredOutCount: 0,
+        items: [],
+      };
     }
 
     const registry = new CollectorRegistry();

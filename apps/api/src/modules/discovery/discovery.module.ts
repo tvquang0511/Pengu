@@ -1,6 +1,9 @@
 import { Module } from "@nestjs/common";
 import { QueueModule } from "../../queue/queue.module.js";
 import { AiModule } from "../ai/ai.module.js";
+import { ApifyClientService } from "./apify/apify.client.js";
+import { ApifyController } from "./apify/apify.controller.js";
+import { ApifyDiscoveryService } from "./apify/apify-discovery.service.js";
 import { CollectorSettingsService } from "./collector-settings.service.js";
 import { DiscoveryCandidatesService } from "./discovery-candidates.service.js";
 import { DiscoveryController } from "./discovery.controller.js";
@@ -11,11 +14,13 @@ import { DiscoverySourcesService } from "./discovery-sources.service.js";
 
 @Module({
   imports: [QueueModule, AiModule],
-  controllers: [DiscoveryController, DiscoverySourcesController],
+  controllers: [DiscoveryController, DiscoverySourcesController, ApifyController],
   providers: [
     CollectorSettingsService,
     DiscoveryIngestService,
     DiscoveryCandidatesService,
+    ApifyClientService,
+    ApifyDiscoveryService,
     DiscoverySourcesService,
     DiscoveryService,
   ],
@@ -25,6 +30,8 @@ import { DiscoverySourcesService } from "./discovery-sources.service.js";
     DiscoveryIngestService,
     DiscoveryCandidatesService,
     DiscoverySourcesService,
+    ApifyClientService,
+    ApifyDiscoveryService,
   ],
 })
 export class DiscoveryModule {}
