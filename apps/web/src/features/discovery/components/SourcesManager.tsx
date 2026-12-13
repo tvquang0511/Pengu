@@ -10,13 +10,18 @@ import type { DiscoverySourceResponseDto } from "@/features/discovery/types";
 
 interface SourcesManagerProps {
   onCollected?: () => void | Promise<void>;
+  onTrendsUpdated?: () => void;
 }
 
-export function SourcesManager({ onCollected }: SourcesManagerProps) {
+export function SourcesManager({
+  onCollected,
+  onTrendsUpdated,
+}: SourcesManagerProps) {
   const toast = useToast();
   const [sources, setSources] = useState<DiscoverySourceResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
   const [runningAll, setRunningAll] = useState(false);
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
   const [sourceSearch, setSourceSearch] = useState("");
@@ -31,11 +36,18 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
 
-  const [newType, setNewType] = useState<"RSS" | "REDDIT">("RSS");
+  const [newType, setNewType] = useState<
+    "RSS" | "REDDIT" | "APIFY_FB_CONFESSION" | "APIFY_TREND_RADAR"
+  >("RSS");
   const [newName, setNewName] = useState("");
   const [newFeedUrl, setNewFeedUrl] = useState("");
   const [newSubreddit, setNewSubreddit] = useState("");
   const [newMinUpvotes, setNewMinUpvotes] = useState(100);
+  const [newApifyPlatform, setNewApifyPlatform] = useState<
+    "TIKTOK" | "INSTAGRAM"
+  >("TIKTOK");
+  const [newApifyTargets, setNewApifyTargets] = useState("");
+  const [newApifyMinMetric, setNewApifyMinMetric] = useState(10000);
   const [newCategory, setNewCategory] = useState("tinh-yeu");
   const [creating, setCreating] = useState(false);
 
@@ -126,15 +138,23 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
     penguReact("COLLECT_RUNNING");
     try {
       const res = await apiClient.runDiscoverySource(source.id);
-      const desc = `Bỏ qua ${res.skippedDuplicates} trùng · Lọc ${res.filteredOutCount} bài rác`;
-      if (res.collectedCount > 0) {
-        toast.success(
-          `Quét "${source.name}": +${res.collectedCount} bài mới`,
-          desc,
+      if (res.async) {
+        toast.info(
+          `Đã kích hoạt Apify cho "${source.name}" (Run ${res.runId?.slice(0, 8)}...)`,
+          res.message ||
+            "Đang cào ngầm trên Apify. Đợi ~45 giây rồi bấm Đồng bộ kết quả.",
         );
-        penguReact("COLLECT_DONE", { count: res.collectedCount });
       } else {
-        toast.info(`Quét "${source.name}": không có bài mới`, desc);
+        const desc = `Bỏ qua ${res.skippedDuplicates} trùng · Lọc ${res.filteredOutCount} bài rác`;
+        if (res.collectedCount > 0) {
+          toast.success(
+            `Quét "${source.name}": +${res.collectedCount} bài mới`,
+            desc,
+          );
+          penguReact("COLLECT_DONE", { count: res.collectedCount });
+        } else {
+          toast.info(`Quét "${source.name}": không có bài mới`, desc);
+        }
       }
       await loadSources();
       await onCollected?.();
@@ -142,6 +162,42 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
       toast.fromError(err, `Quét nguồn "${source.name}" thất bại`);
     } finally {
       setRunningId(null);
+    }
+  };
+
+  const handleSyncApifySource = async (source: DiscoverySourceResponseDto) => {
+    setSyncingId(source.id);
+    try {
+      const res = await apiClient.syncApifySource(source.id);
+      if (res.status === "RUNNING" || res.status === "READY") {
+        toast.info(
+          `Apify vẫn đang chạy cho "${source.name}"`,
+          res.message || "Chờ thêm 15–30 giây rồi bấm Đồng bộ lại.",
+        );
+      } else if (res.trendsCreated > 0) {
+        toast.success(
+          `Đã tổng hợp +${res.trendsCreated} Viral Trend Briefs từ "${source.name}".`,
+          "Xem ngay ở mục Trend & Hook Radar phía dưới.",
+        );
+        penguReact("COLLECT_DONE", { count: res.trendsCreated });
+        onTrendsUpdated?.();
+      } else if (res.collectedCount > 0) {
+        toast.success(
+          `Đã đồng bộ +${res.collectedCount} bài từ "${source.name}" vào Inbox.`,
+          `Bỏ qua ${res.skippedDuplicates ?? 0} bài trùng.`,
+        );
+        penguReact("COLLECT_DONE", { count: res.collectedCount });
+        await onCollected?.();
+      } else {
+        toast.info(
+          `Đồng bộ "${source.name}": ${res.message || "chưa có dữ liệu mới"}`,
+        );
+      }
+      await loadSources();
+    } catch (err) {
+      toast.fromError(err, `Đồng bộ Apify "${source.name}" thất bại`);
+    } finally {
+      setSyncingId(null);
     }
   };
 
@@ -187,6 +243,12 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
     if (!newName.trim()) return;
     if (newType === "RSS" && !newFeedUrl.trim()) return;
     if (newType === "REDDIT" && !newSubreddit.trim()) return;
+    if (
+      (newType === "APIFY_FB_CONFESSION" || newType === "APIFY_TREND_RADAR") &&
+      !newApifyTargets.trim()
+    ) {
+      return;
+    }
     setCreating(true);
     try {
       const name = newName.trim();
@@ -209,6 +271,52 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
           },
         });
         setNewSubreddit("");
+      } else if (newType === "APIFY_FB_CONFESSION") {
+        const pageUrls = newApifyTargets
+          .split(/[\n,;]+/)
+          .map((v) => v.trim())
+          .filter(Boolean);
+        await apiClient.createDiscoverySource({
+          name,
+          type: "APIFY_FB_CONFESSION",
+          category: newCategory,
+          language: "vi",
+          fetchFullArticle: false,
+          autoScore: true,
+          config: {
+            platform: "FACEBOOK",
+            pageUrls,
+            limit: 15,
+            minLength: 200,
+            minEngagementScore: Math.max(0, Number(newApifyMinMetric) || 100),
+          },
+        });
+        setNewApifyTargets("");
+      } else if (newType === "APIFY_TREND_RADAR") {
+        const tokens = newApifyTargets
+          .split(/[\n,;]+/)
+          .map((v) => v.trim())
+          .filter(Boolean);
+        const isUrlList = tokens.every((t) => /^https?:\/\//i.test(t));
+        await apiClient.createDiscoverySource({
+          name,
+          type: "APIFY_TREND_RADAR",
+          category: newCategory,
+          language: "vi",
+          fetchFullArticle: false,
+          autoScore: true,
+          config: {
+            platform: newApifyPlatform,
+            ...(isUrlList
+              ? { urls: tokens }
+              : { hashtags: tokens.map((t) => t.replace(/^#/, "")) }),
+            limit: 20,
+            ...(newApifyPlatform === "TIKTOK"
+              ? { minViews: Math.max(0, Number(newApifyMinMetric) || 10000) }
+              : { minLikes: Math.max(0, Number(newApifyMinMetric) || 200) }),
+          },
+        });
+        setNewApifyTargets("");
       } else {
         await apiClient.createDiscoverySource({
           name,
@@ -225,6 +333,11 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
       }
       setNewName("");
       toast.success(`Đã thêm nguồn "${name}".`);
+      setTypeFilter(newType);
+      setSourceSearch("");
+      setEnabledFilter("ALL");
+      setCategoryFilter("ALL");
+      setRunTimeFilter("ALL");
       setPage(1);
       await loadSources();
     } catch (err) {
@@ -257,11 +370,17 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
       .filter((t) => !baseTypes.includes(t))
       .sort();
 
+    const tabLabels: Record<string, string> = {
+      APIFY_FB_CONFESSION: "APIFY FB",
+      APIFY_TREND_RADAR: "APIFY RADAR",
+      APIFY_COMPETITOR: "APIFY COMPETITOR",
+    };
+
     return [
       { id: "ALL", label: "ALL", count: sources.length },
       ...[...baseTypes, ...extraTypes].map((t) => ({
         id: t,
-        label: t,
+        label: tabLabels[t] ?? t,
         count: counts.get(t) ?? 0,
       })),
     ];
@@ -305,6 +424,12 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
           source.category,
           source.config?.feedUrl,
           source.config?.subreddit,
+          ...(Array.isArray(source.config?.hashtags)
+            ? (source.config.hashtags as string[])
+            : []),
+          ...(Array.isArray(source.config?.pageUrls)
+            ? (source.config.pageUrls as string[])
+            : []),
         ]
           .filter((value) => typeof value === "string")
           .join(" ")
@@ -575,7 +700,7 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
                         type="button"
                         aria-pressed={source.isEnabled}
                         onClick={() => void handleToggleEnabled(source)}
-                        className="inline-flex min-h-11 items-center rounded-full border border-hairline px-3.5 font-semibold transition hover:bg-canvas"
+                        className="inline-flex min-h-11 items-center border border-hairline px-3.5 font-semibold transition hover:bg-canvas"
                       >
                         <span
                           className={
@@ -604,12 +729,34 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
                           ? " · Tự Việt hóa"
                           : ""}
                       </p>
+                    ) : source.type === "APIFY_FB_CONFESSION" ||
+                      source.type === "APIFY_TREND_RADAR" ? (
+                      <p className="break-all font-mono text-xs text-ink-secondary">
+                        {String(source.config?.platform ?? "SOCIAL")} ·{" "}
+                        {Array.isArray(source.config?.hashtags)
+                          ? (source.config.hashtags as string[])
+                              .map((h) => `#${h}`)
+                              .join(", ")
+                          : Array.isArray(source.config?.pageUrls)
+                            ? (source.config.pageUrls as string[]).join(", ")
+                            : Array.isArray(source.config?.urls)
+                              ? (source.config.urls as string[]).join(", ")
+                              : "Apify Actor"}
+                        {typeof source.config?.apifyRunStatus === "string"
+                          ? ` · ${source.config.apifyRunStatus}`
+                          : ""}
+                      </p>
                     ) : null}
 
                     <div className="text-xs text-ink-secondary">
-                      Đã thu: {source.totalCollected} bài ·{" "}
-                      {source.fetchFullArticle ? "Full bài" : "Tóm tắt"} ·{" "}
-                      {source.autoScore ? "Auto AI" : "No AI"}
+                      Đã thu: {source.totalCollected}{" "}
+                      {source.type === "APIFY_TREND_RADAR" ? "trend" : "bài"} ·{" "}
+                      {source.type.startsWith("APIFY_")
+                        ? "Apify Async"
+                        : source.fetchFullArticle
+                          ? "Full bài"
+                          : "Tóm tắt"}{" "}
+                      · {source.autoScore ? "Auto AI" : "No AI"}
                     </div>
 
                     {source.lastError && (
@@ -630,8 +777,23 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
                         disabled={runningId === source.id || runningAll}
                         onClick={() => void handleRunSource(source)}
                       >
-                        {runningId === source.id ? "Quét..." : "Quét"}
+                        {runningId === source.id
+                          ? "Đang chạy..."
+                          : source.type.startsWith("APIFY_")
+                            ? "Chạy Apify"
+                            : "Quét"}
                       </StudioButton>
+                      {source.type.startsWith("APIFY_") && (
+                        <StudioButton
+                          variant="secondary"
+                          disabled={syncingId === source.id}
+                          onClick={() => void handleSyncApifySource(source)}
+                        >
+                          {syncingId === source.id
+                            ? "Đang đồng bộ..."
+                            : "Đồng bộ kết quả"}
+                        </StudioButton>
+                      )}
                       <StudioButton
                         variant="secondary"
                         onClick={() => void handleDeleteSource(source)}
@@ -665,25 +827,42 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
         </div>
       )}
 
-      {/* Inline Add RSS / Reddit Form */}
+      {/* Inline Add RSS / Reddit / Apify Form */}
       <form
         onSubmit={(e) => void handleCreateSource(e)}
         className="sc-panel mt-3 flex flex-wrap gap-2 p-3"
       >
         <select
           value={newType}
-          onChange={(e) => setNewType(e.target.value as "RSS" | "REDDIT")}
+          onChange={(e) => {
+            const val = e.target.value as
+              | "RSS"
+              | "REDDIT"
+              | "APIFY_FB_CONFESSION"
+              | "APIFY_TREND_RADAR";
+            setNewType(val);
+            if (val === "APIFY_FB_CONFESSION") setNewApifyMinMetric(100);
+            if (val === "APIFY_TREND_RADAR") setNewApifyMinMetric(10000);
+          }}
           className="font-mono"
         >
           <option value="RSS">RSS</option>
           <option value="REDDIT">REDDIT</option>
+          <option value="APIFY_FB_CONFESSION">APIFY · FB Confession</option>
+          <option value="APIFY_TREND_RADAR">APIFY · TikTok / IG Radar</option>
         </select>
         <input
           type="text"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder={
-            newType === "REDDIT" ? "Tên nguồn (VD: Reddit - Unsent)" : "Tên nguồn"
+            newType === "REDDIT"
+              ? "Tên nguồn (VD: Reddit - Unsent)"
+              : newType === "APIFY_FB_CONFESSION"
+                ? "Tên nguồn (VD: NEU Confessions)"
+                : newType === "APIFY_TREND_RADAR"
+                  ? "Tên nguồn (VD: TikTok #tamsu)"
+                  : "Tên nguồn"
           }
           className="w-full sm:w-48"
         />
@@ -695,7 +874,7 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
             placeholder="Địa chỉ RSS (https://...)"
             className="min-w-0 flex-1 basis-48 font-mono"
           />
-        ) : (
+        ) : newType === "REDDIT" ? (
           <>
             <input
               type="text"
@@ -711,6 +890,66 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
               onChange={(e) => setNewMinUpvotes(Number(e.target.value))}
               placeholder="Min upvotes"
               title="Số upvote tối thiểu"
+              className="w-28 font-mono"
+            />
+          </>
+        ) : newType === "APIFY_FB_CONFESSION" ? (
+          <>
+            <input
+              type="text"
+              value={newApifyTargets}
+              onChange={(e) => setNewApifyTargets(e.target.value)}
+              placeholder="URL Page Facebook (cách nhau bằng dấu phẩy)"
+              className="min-w-0 flex-1 basis-52 font-mono"
+            />
+            <input
+              type="number"
+              min={0}
+              value={newApifyMinMetric}
+              onChange={(e) => setNewApifyMinMetric(Number(e.target.value))}
+              placeholder="Min tương tác"
+              title="Điểm tương tác tối thiểu (likes + comments*2 + shares*4)"
+              className="w-32 font-mono"
+            />
+          </>
+        ) : (
+          <>
+            <select
+              value={newApifyPlatform}
+              onChange={(e) => {
+                const p = e.target.value as "TIKTOK" | "INSTAGRAM";
+                setNewApifyPlatform(p);
+                setNewApifyMinMetric(p === "TIKTOK" ? 10000 : 200);
+              }}
+              className="font-mono"
+            >
+              <option value="TIKTOK">TikTok</option>
+              <option value="INSTAGRAM">Instagram</option>
+            </select>
+            <input
+              type="text"
+              value={newApifyTargets}
+              onChange={(e) => setNewApifyTargets(e.target.value)}
+              placeholder={
+                newApifyPlatform === "TIKTOK"
+                  ? "Hashtag (VD: tamsu, chuyentinhbuon, truyentranh)"
+                  : "Hashtag hoặc URL Instagram (VD: truyentranh, healing)"
+              }
+              className="min-w-0 flex-1 basis-48 font-mono"
+            />
+            <input
+              type="number"
+              min={0}
+              value={newApifyMinMetric}
+              onChange={(e) => setNewApifyMinMetric(Number(e.target.value))}
+              placeholder={
+                newApifyPlatform === "TIKTOK" ? "Min views" : "Min likes"
+              }
+              title={
+                newApifyPlatform === "TIKTOK"
+                  ? "Số lượt xem tối thiểu"
+                  : "Số lượt thích tối thiểu"
+              }
               className="w-28 font-mono"
             />
           </>
@@ -730,14 +969,22 @@ export function SourcesManager({ onCollected }: SourcesManagerProps) {
           disabled={
             creating ||
             !newName.trim() ||
-            (newType === "RSS" ? !newFeedUrl.trim() : !newSubreddit.trim())
+            (newType === "RSS"
+              ? !newFeedUrl.trim()
+              : newType === "REDDIT"
+                ? !newSubreddit.trim()
+                : !newApifyTargets.trim())
           }
         >
           {creating
             ? "Đang lưu..."
             : newType === "REDDIT"
               ? "+ Thêm Reddit"
-              : "+ Thêm RSS"}
+              : newType === "APIFY_FB_CONFESSION"
+                ? "+ Thêm FB Apify"
+                : newType === "APIFY_TREND_RADAR"
+                  ? "+ Thêm Radar"
+                  : "+ Thêm RSS"}
         </StudioButton>
       </form>
     </section>

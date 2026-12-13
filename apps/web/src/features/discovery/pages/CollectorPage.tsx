@@ -6,6 +6,7 @@ import { CollectorSettingsPanel } from "@/features/discovery/components/Collecto
 import { QuickCollectBar } from "@/features/discovery/components/QuickCollectBar";
 import { SeedStudioPanel } from "@/features/discovery/components/SeedStudioPanel";
 import { SourcesManager } from "@/features/discovery/components/SourcesManager";
+import { ViralTrendRadarPanel } from "@/features/discovery/components/ViralTrendRadarPanel";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { EditorialHeader } from "@/shared/ui/primitives";
@@ -16,6 +17,7 @@ export default function CollectorPage() {
   const [candidates, setCandidates] = useState<StoryResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
+  const [trendsRefreshSignal, setTrendsRefreshSignal] = useState(0);
 
   const loadCandidates = useCallback(async () => {
     try {
@@ -141,7 +143,15 @@ export default function CollectorPage() {
 
       {showFilters && <CollectorSettingsPanel defaultOpen />}
 
-      <SourcesManager onCollected={handleCollected} />
+      <SourcesManager
+        onCollected={handleCollected}
+        onTrendsUpdated={() => setTrendsRefreshSignal((v) => v + 1)}
+      />
+
+      <ViralTrendRadarPanel
+        refreshSignal={trendsRefreshSignal}
+        onStoryGenerated={handleCollected}
+      />
 
       <SeedStudioPanel onGenerated={handleCollected} />
 

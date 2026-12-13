@@ -1,6 +1,8 @@
 import type {
+  ApifyStatusDto,
   CollectorSettingsDto,
   DiscoverySourceResponseDto,
+  ViralTrendBriefDto,
 } from "@/features/discovery/types";
 import type { StoryResponseDto } from "@/shared/types/story";
 import { request } from "@/shared/api/client";
@@ -11,7 +13,13 @@ export const discoveryApi = {
 
   createDiscoverySource: (payload: {
     name: string;
-    type: "RSS" | "URLS" | "REDDIT";
+    type:
+      | "RSS"
+      | "URLS"
+      | "REDDIT"
+      | "APIFY_FB_CONFESSION"
+      | "APIFY_TREND_RADAR"
+      | "APIFY_COMPETITOR";
     config: Record<string, unknown>;
     category?: string;
     language?: string;
@@ -52,6 +60,11 @@ export const discoveryApi = {
       collectedCount: number;
       skippedDuplicates: number;
       filteredOutCount: number;
+      async?: boolean;
+      runId?: string;
+      datasetId?: string;
+      status?: string;
+      message?: string;
     }>(`/discovery/sources/${id}/run`, {
       method: "POST",
     }),
@@ -268,5 +281,67 @@ export const discoveryApi = {
     request<CollectorSettingsDto>("/discovery/settings", {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+
+  getApifyStatus: () => request<ApifyStatusDto>("/discovery/apify/status"),
+
+  syncApifySource: (
+    id: string,
+    payload?: { datasetId?: string; runId?: string },
+  ) =>
+    request<{
+      sourceId: string;
+      runId: string;
+      status: string;
+      mode?: string;
+      collectedCount: number;
+      trendsCreated: number;
+      skippedDuplicates?: number;
+      message?: string;
+    }>(`/discovery/sources/${id}/sync-apify`, {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    }),
+
+  getViralTrends: (params?: { platform?: string; status?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.platform) query.set("platform", params.platform);
+    if (params?.status) query.set("status", params.status);
+    const qs = query.toString();
+    return request<ViralTrendBriefDto[]>(
+      `/discovery/trends${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  updateViralTrendStatus: (
+    id: string,
+    status: "NEW" | "USED" | "ARCHIVED",
+  ) =>
+    request<ViralTrendBriefDto>(`/discovery/trends/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+
+  buildTrendRemixPrompt: (id: string, customNote?: string) =>
+    request<{ trendId: string; topicTitle: string; prompt: string }>(
+      `/discovery/trends/${id}/remix-prompt`,
+      {
+        method: "POST",
+        body: JSON.stringify({ customNote }),
+      },
+    ),
+
+  generateStoryFromTrend: (
+    id: string,
+    payload?: { customNote?: string; autoScore?: boolean },
+  ) =>
+    request<{
+      trendId: string;
+      collectedCount: number;
+      story: StoryResponseDto | null;
+      suggestedHook: string;
+    }>(`/discovery/trends/${id}/generate-story`, {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
     }),
 };

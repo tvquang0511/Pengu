@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ApifyStatusDto } from "@/features/discovery/types";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
@@ -16,15 +17,20 @@ export function CollectorSettingsPanel({
   const [blacklistText, setBlacklistText] = useState("");
   const [includeText, setIncludeText] = useState("");
   const [saving, setSaving] = useState(false);
+  const [apifyStatus, setApifyStatus] = useState<ApifyStatusDto | null>(null);
 
   useEffect(() => {
     if (!open) return;
     void (async () => {
       try {
-        const data = await apiClient.getCollectorSettings();
+        const [data, apify] = await Promise.all([
+          apiClient.getCollectorSettings(),
+          apiClient.getApifyStatus().catch(() => null),
+        ]);
         setMinLength(data.minContentLength);
         setBlacklistText(data.blacklistKeywords.join(", "));
         setIncludeText(data.includeKeywords.join(", "));
+        setApifyStatus(apify);
       } catch (err) {
         toast.fromError(err, "Không thể tải cài đặt bộ lọc");
       }
@@ -123,6 +129,54 @@ export function CollectorSettingsPanel({
           >
             {saving ? "Đang lưu..." : "Lưu cài đặt bộ lọc"}
           </StudioButton>
+
+          {apifyStatus && (
+            <div className="mt-2 grid gap-2 border-t border-hairline pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink">
+                  APIFY VIRAL COLLECTOR
+                </span>
+                <span
+                  className={`border border-hairline px-2.5 py-0.5 font-mono text-xs ${
+                    apifyStatus.configured
+                      ? "text-[var(--status-ok)]"
+                      : "text-ink-secondary"
+                  }`}
+                >
+                  {apifyStatus.configured ? "APIFY_API_TOKEN: Ready" : "Missing APIFY_API_TOKEN"}
+                </span>
+              </div>
+              <p className="text-xs text-ink-secondary">
+                {apifyStatus.webhookUrl ? (
+                  <>
+                    Webhook URL (dùng khi hẹn giờ Apify Schedule):{" "}
+                    <code className="break-all font-mono text-ink">
+                      {apifyStatus.webhookUrl}
+                    </code>
+                  </>
+                ) : (
+                  "Đang chạy Localhost: bấm 'Chạy Apify' rồi sau ~45s bấm 'Đồng bộ kết quả' ngay trên thẻ nguồn. Khi deploy Render có PUBLIC_API_URL, Webhook sẽ tự gắn."
+                )}
+              </p>
+              {apifyStatus.webhookUrl && (
+                <div>
+                  <StudioButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(
+                        apifyStatus.webhookUrl ?? "",
+                      );
+                      toast.success("Đã copy Apify Webhook URL.");
+                    }}
+                  >
+                    Copy Webhook URL
+                  </StudioButton>
+                </div>
+              )}
+            </div>
+          )}
         </form>
       )}
     </section>
