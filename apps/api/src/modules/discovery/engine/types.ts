@@ -5,6 +5,9 @@ export type CollectorSourceType =
   | "YOUTUBE_COMMENTS"
   | "YOUTUBE_TRANSCRIPT"
   | "SEED_MATRIX"
+  | "APIFY_FB_CONFESSION"
+  | "APIFY_TREND_RADAR"
+  | "APIFY_COMPETITOR"
   | "INGEST";
 
 export interface CollectedItem {

@@ -7,6 +7,9 @@ export const DiscoverySourceTypeSchema = z.enum([
   "YOUTUBE_COMMENTS",
   "YOUTUBE_TRANSCRIPT",
   "SEED_MATRIX",
+  "APIFY_FB_CONFESSION",
+  "APIFY_TREND_RADAR",
+  "APIFY_COMPETITOR",
 ]);
 
 export type DiscoverySourceTypeDto = z.infer<typeof DiscoverySourceTypeSchema>;
@@ -112,6 +115,9 @@ export interface StoryDiscoveryMetadataDto {
     | "YOUTUBE_COMMENTS"
     | "YOUTUBE_TRANSCRIPT"
     | "SEED_MATRIX"
+    | "APIFY_FB_CONFESSION"
+    | "APIFY_TREND_RADAR"
+    | "APIFY_COMPETITOR"
     | "INGEST";
   sourceName: string;
   category?: string;
