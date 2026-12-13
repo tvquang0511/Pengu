@@ -12,9 +12,19 @@ import type {
   StorySeedGenerationResultDto,
   StorySeedPromptInput,
 } from "./prompts/story-seed.prompt.js";
+import type {
+  TrendStoryRemixPromptInput,
+  TrendStoryRemixResultDto,
+} from "./prompts/trend-story-remix.prompt.js";
+import type {
+  ViralTrendSynthesisPromptInput,
+  ViralTrendSynthesisResultDto,
+} from "./prompts/viral-trend-synthesis.prompt.js";
 
 export type { StoryLocalizationPromptInput, StoryLocalizationResultDto };
 export type { StorySeedPromptInput, StorySeedGenerationResultDto };
+export type { ViralTrendSynthesisPromptInput, ViralTrendSynthesisResultDto };
+export type { TrendStoryRemixPromptInput, TrendStoryRemixResultDto };
 
 export type LlmProviderName = "gemini" | "openai" | "fallback";
 
@@ -25,6 +35,16 @@ export interface LlmLocalizationOutput {
 
 export interface LlmSeedGenerationOutput {
   result: StorySeedGenerationResultDto;
+  telemetry: LlmTelemetryDto;
+}
+
+export interface LlmViralTrendSynthesisOutput {
+  result: ViralTrendSynthesisResultDto;
+  telemetry: LlmTelemetryDto;
+}
+
+export interface LlmTrendStoryRemixOutput {
+  result: TrendStoryRemixResultDto;
   telemetry: LlmTelemetryDto;
 }
 
@@ -86,4 +106,10 @@ export interface LlmProvider {
   generateStoryFromSeed(
     input: StorySeedPromptInput,
   ): Promise<LlmSeedGenerationOutput>;
+  synthesizeViralTrends(
+    input: ViralTrendSynthesisPromptInput,
+  ): Promise<LlmViralTrendSynthesisOutput>;
+  remixTrendIntoStory(
+    input: TrendStoryRemixPromptInput,
+  ): Promise<LlmTrendStoryRemixOutput>;
 }

@@ -11,11 +11,15 @@ import type {
   LlmScoringOutput,
   LlmSeedGenerationOutput,
   LlmStoryboardOutput,
+  LlmTrendStoryRemixOutput,
+  LlmViralTrendSynthesisOutput,
   StoryAdaptationPromptInput,
   StoryLocalizationPromptInput,
   StoryScoringPromptInput,
   StorySeedPromptInput,
   StoryboardPromptInput,
+  TrendStoryRemixPromptInput,
+  ViralTrendSynthesisPromptInput,
 } from "../llm-provider.interface.js";
 import { STORY_ADAPTATION_PROMPT_VERSION } from "../prompts/story-adaptation.prompt.js";
 import {
@@ -28,6 +32,14 @@ import {
   StorySeedGenerationResultSchema,
 } from "../prompts/story-seed.prompt.js";
 import { STORYBOARD_PROMPT_VERSION } from "../prompts/storyboard.prompt.js";
+import {
+  TREND_STORY_REMIX_PROMPT_VERSION,
+  TrendStoryRemixResultSchema,
+} from "../prompts/trend-story-remix.prompt.js";
+import {
+  VIRAL_TREND_SYNTHESIS_PROMPT_VERSION,
+  ViralTrendSynthesisResultSchema,
+} from "../prompts/viral-trend-synthesis.prompt.js";
 
 @Injectable()
 export class FallbackLlmProvider implements LlmProvider {
@@ -311,6 +323,100 @@ export class FallbackLlmProvider implements LlmProvider {
         model: "deterministic-seed-v1",
         promptVersion: STORY_SEED_PROMPT_VERSION,
         inputTokens: 120,
+        outputTokens: Math.ceil(storyText.length / 4),
+        latencyMs: Date.now() - startedAt,
+      },
+    };
+  }
+
+  async synthesizeViralTrends(
+    input: ViralTrendSynthesisPromptInput,
+  ): Promise<LlmViralTrendSynthesisOutput> {
+    const startedAt = Date.now();
+    const topPosts = input.posts.slice(0, Math.min(input.maxTrends ?? 3, 3));
+    const trends = topPosts.map((post, idx) => {
+      const firstLine =
+        post.text.split(/[\n.!?]/)[0]?.trim().slice(0, 120) ||
+        `Xu hướng tâm sự nổi bật #${idx + 1}`;
+      return {
+        topicTitle: firstLine,
+        emotionalCore: `Chủ đề đang nhận được ${post.views.toLocaleString("vi-VN")} lượt xem và ${post.shares.toLocaleString("vi-VN")} lượt chia sẻ trên ${input.platform}.`,
+        hookTemplates: [
+          firstLine.slice(0, 88),
+          `Có những điều chỉ đến khi mất đi rồi người ta mới dám nói ra...`,
+        ],
+        visualMotifs: [
+          "Ánh đèn đường đêm mưa",
+          "Tin nhắn đã soạn nhưng không gửi",
+        ],
+        recommendedVisualMode: "CHARACTER_COMIC" as const,
+        hashtags:
+          post.hashtags.length > 0
+            ? post.hashtags.slice(0, 5)
+            : ["tamsu", "chuyentinhbuon", "pengu"],
+      };
+    });
+
+    const result = ViralTrendSynthesisResultSchema.parse({
+      trends:
+        trends.length > 0
+          ? trends
+          : [
+              {
+                topicTitle: `Xu hướng nổi bật từ ${input.sourceName}`,
+                emotionalCore:
+                  "Tổng hợp từ các bài đăng có lượt tương tác cao gần đây.",
+                hookTemplates: ["Có những lời hứa tưởng sẽ đi cùng nhau cả đời..."],
+                visualMotifs: ["Chiếc khăn quàng cũ", "Cơn mưa chiều"],
+                recommendedVisualMode: "CHARACTER_COMIC",
+                hashtags: ["tamsu", "chuyentinhbuon"],
+              },
+            ],
+    });
+
+    return {
+      result,
+      telemetry: {
+        provider: this.name,
+        model: "deterministic-trend-analyzer-v1",
+        promptVersion: VIRAL_TREND_SYNTHESIS_PROMPT_VERSION,
+        inputTokens: 200,
+        outputTokens: 220,
+        latencyMs: Date.now() - startedAt,
+      },
+    };
+  }
+
+  async remixTrendIntoStory(
+    input: TrendStoryRemixPromptInput,
+  ): Promise<LlmTrendStoryRemixOutput> {
+    const startedAt = Date.now();
+    const hook =
+      input.hookTemplates[0] ??
+      `Tôi từng nghĩ chuyện "${input.topicTitle}" sẽ không bao giờ xảy ra với mình.`;
+    const motif = input.visualMotifs[0] ?? "món kỷ vật cũ trong ngăn kéo";
+    const storyText = [
+      `${hook} Hồi đó hai đứa chẳng có gì ngoài vài lời hứa vu vơ dưới ánh đèn vàng cuối con hẻm nhỏ.`,
+      `${input.emotionalCore} Những ngày cuối cùng ở cạnh nhau, tôi vẫn giữ lại ${motif.toLowerCase()} như một cách tự nhủ rằng mọi thứ rồi sẽ ổn.`,
+      `Nhưng có những người chỉ đi cùng ta một đoạn đường để dạy ta cách trưởng thành. Đêm hôm ấy, khi tin nhắn cuối cùng hiện chữ "Đã xem", tôi mới thật sự hiểu có những cuộc chia tay chẳng cần tiếng cãi vã nào cả.`,
+      input.customNote?.trim()
+        ? input.customNote.trim()
+        : `Giờ đây mỗi lần đi ngang qua góc phố quen, nhìn thấy ${motif.toLowerCase()}, lòng tôi không còn đau nữa — chỉ còn một khoảng lặng rất khẽ.`,
+    ].join("\n\n");
+
+    const result = TrendStoryRemixResultSchema.parse({
+      title: input.topicTitle.slice(0, 240),
+      storyText,
+      suggestedHook: hook.slice(0, 240),
+    });
+
+    return {
+      result,
+      telemetry: {
+        provider: this.name,
+        model: "deterministic-trend-remix-v1",
+        promptVersion: TREND_STORY_REMIX_PROMPT_VERSION,
+        inputTokens: 180,
         outputTokens: Math.ceil(storyText.length / 4),
         latencyMs: Date.now() - startedAt,
       },

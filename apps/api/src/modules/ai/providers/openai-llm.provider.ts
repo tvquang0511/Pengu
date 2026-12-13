@@ -11,11 +11,15 @@ import type {
   LlmScoringOutput,
   LlmSeedGenerationOutput,
   LlmStoryboardOutput,
+  LlmTrendStoryRemixOutput,
+  LlmViralTrendSynthesisOutput,
   StoryAdaptationPromptInput,
   StoryLocalizationPromptInput,
   StoryScoringPromptInput,
   StorySeedPromptInput,
   StoryboardPromptInput,
+  TrendStoryRemixPromptInput,
+  ViralTrendSynthesisPromptInput,
 } from "../llm-provider.interface.js";
 import {
   STORY_ADAPTATION_PROMPT_VERSION,
@@ -39,6 +43,16 @@ import {
   STORYBOARD_PROMPT_VERSION,
   buildStoryboardPrompt,
 } from "../prompts/storyboard.prompt.js";
+import {
+  TREND_STORY_REMIX_PROMPT_VERSION,
+  TrendStoryRemixResultSchema,
+  buildTrendStoryRemixPrompt,
+} from "../prompts/trend-story-remix.prompt.js";
+import {
+  VIRAL_TREND_SYNTHESIS_PROMPT_VERSION,
+  ViralTrendSynthesisResultSchema,
+  buildViralTrendSynthesisPrompt,
+} from "../prompts/viral-trend-synthesis.prompt.js";
 
 function extractJsonObject(rawText: string): unknown {
   const withoutThink = rawText
@@ -278,6 +292,49 @@ export class OpenAiLlmProvider implements LlmProvider {
         provider: this.name,
         model: res.model,
         promptVersion: STORY_SEED_PROMPT_VERSION,
+        inputTokens: res.inputTokens,
+        outputTokens: res.outputTokens,
+        latencyMs: res.latencyMs,
+      },
+    };
+  }
+
+  async synthesizeViralTrends(
+    input: ViralTrendSynthesisPromptInput,
+  ): Promise<LlmViralTrendSynthesisOutput> {
+    const { systemInstruction, userPrompt } =
+      buildViralTrendSynthesisPrompt(input);
+    const res = await this.callOpenAi(systemInstruction, userPrompt, 0.5);
+    const parsedJson = extractJsonObject(res.rawText);
+    const validated = ViralTrendSynthesisResultSchema.parse(parsedJson);
+
+    return {
+      result: validated,
+      telemetry: {
+        provider: this.name,
+        model: res.model,
+        promptVersion: VIRAL_TREND_SYNTHESIS_PROMPT_VERSION,
+        inputTokens: res.inputTokens,
+        outputTokens: res.outputTokens,
+        latencyMs: res.latencyMs,
+      },
+    };
+  }
+
+  async remixTrendIntoStory(
+    input: TrendStoryRemixPromptInput,
+  ): Promise<LlmTrendStoryRemixOutput> {
+    const { systemInstruction, userPrompt } = buildTrendStoryRemixPrompt(input);
+    const res = await this.callOpenAi(systemInstruction, userPrompt, 0.75);
+    const parsedJson = extractJsonObject(res.rawText);
+    const validated = TrendStoryRemixResultSchema.parse(parsedJson);
+
+    return {
+      result: validated,
+      telemetry: {
+        provider: this.name,
+        model: res.model,
+        promptVersion: TREND_STORY_REMIX_PROMPT_VERSION,
         inputTokens: res.inputTokens,
         outputTokens: res.outputTokens,
         latencyMs: res.latencyMs,

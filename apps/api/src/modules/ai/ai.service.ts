@@ -6,15 +6,20 @@ import type {
   LlmScoringOutput,
   LlmSeedGenerationOutput,
   LlmStoryboardOutput,
+  LlmTrendStoryRemixOutput,
+  LlmViralTrendSynthesisOutput,
   StoryAdaptationPromptInput,
   StoryLocalizationPromptInput,
   StoryScoringPromptInput,
   StorySeedPromptInput,
   StoryboardPromptInput,
+  TrendStoryRemixPromptInput,
+  ViralTrendSynthesisPromptInput,
 } from "./llm-provider.interface.js";
 import { buildStoryAdaptationPrompt } from "./prompts/story-adaptation.prompt.js";
 import { buildStorySeedPrompt } from "./prompts/story-seed.prompt.js";
 import { buildStoryboardPrompt } from "./prompts/storyboard.prompt.js";
+import { buildTrendStoryRemixPrompt } from "./prompts/trend-story-remix.prompt.js";
 import { FallbackLlmProvider } from "./providers/fallback-llm.provider.js";
 import { GeminiLlmProvider } from "./providers/gemini-llm.provider.js";
 import { OpenAiLlmProvider } from "./providers/openai-llm.provider.js";
@@ -103,6 +108,11 @@ export class AiService {
 
   buildManualSeedPrompt(input: StorySeedPromptInput): string {
     const { systemInstruction, userPrompt } = buildStorySeedPrompt(input);
+    return `${systemInstruction}\n\n---\n\n${userPrompt}`;
+  }
+
+  buildManualTrendRemixPrompt(input: TrendStoryRemixPromptInput): string {
+    const { systemInstruction, userPrompt } = buildTrendStoryRemixPrompt(input);
     return `${systemInstruction}\n\n---\n\n${userPrompt}`;
   }
 
@@ -207,6 +217,28 @@ export class AiService {
       requestedProvider,
       `Generating story from seed (${input.visualAnchor})`,
       (provider) => provider.generateStoryFromSeed(input),
+    );
+  }
+
+  async synthesizeViralTrends(
+    input: ViralTrendSynthesisPromptInput,
+    requestedProvider: RequestedLlmProvider = "auto",
+  ): Promise<LlmViralTrendSynthesisOutput> {
+    return this.runWithFallback(
+      requestedProvider,
+      `Synthesizing viral trends from ${input.platform} (${input.posts.length} posts)`,
+      (provider) => provider.synthesizeViralTrends(input),
+    );
+  }
+
+  async remixTrendIntoStory(
+    input: TrendStoryRemixPromptInput,
+    requestedProvider: RequestedLlmProvider = "auto",
+  ): Promise<LlmTrendStoryRemixOutput> {
+    return this.runWithFallback(
+      requestedProvider,
+      `Remixing viral trend "${input.topicTitle}" into original story`,
+      (provider) => provider.remixTrendIntoStory(input),
     );
   }
 }
