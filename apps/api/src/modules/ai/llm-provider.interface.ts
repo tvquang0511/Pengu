@@ -71,6 +71,8 @@ export interface StoryboardPromptInput {
   language?: string;
   targetPanelCount: number;
   artStyleName?: string;
+  visualMode?: "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT";
+  accentColorName?: string;
   characters: Array<{
     id: string;
     name: string;

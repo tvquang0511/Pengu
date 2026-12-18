@@ -145,10 +145,14 @@ export class ComicsController {
     @Param("id", new ParseUUIDPipe()) id: string,
     @Query("targetPanelCount", new ParseIntPipe({ optional: true }))
     targetPanelCount?: number,
+    @Query("visualMode") visualMode?: string,
   ) {
     return this.comicVersionsService.getStoryboardPrompt(
       id,
       targetPanelCount ?? 12,
+      visualMode === "SYMBOLIC_ABSTRACT" || visualMode === "CHARACTER_COMIC"
+        ? visualMode
+        : undefined,
     );
   }
 

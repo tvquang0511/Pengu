@@ -93,7 +93,11 @@ export class ComicVersionsService {
     };
   }
 
-  async getStoryboardPrompt(comicId: string, targetPanelCount = 12) {
+  async getStoryboardPrompt(
+    comicId: string,
+    targetPanelCount = 12,
+    visualModeOverride?: "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT",
+  ) {
     const comic = await this.prisma.comic.findUnique({
       where: { id: comicId },
       include: {
@@ -111,6 +115,17 @@ export class ComicVersionsService {
     const storyMeta =
       (comic.story.metadata as Record<string, any> | null) ?? {};
     const adaptation = storyMeta.adaptation ?? {};
+    const artVisualRules =
+      (comic.artStyle.visualRules as Record<string, any> | null) ?? {};
+    const resolvedVisualMode: "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT" =
+      visualModeOverride ??
+      (artVisualRules.visualMode === "SYMBOLIC_ABSTRACT"
+        ? "SYMBOLIC_ABSTRACT"
+        : "CHARACTER_COMIC");
+    const accentColorName =
+      typeof artVisualRules.accentColorName === "string"
+        ? artVisualRules.accentColorName
+        : undefined;
 
     const prompt = this.aiService.buildManualStoryboardPrompt({
       title: comic.story.title,
@@ -122,6 +137,8 @@ export class ComicVersionsService {
       language: comic.story.language,
       targetPanelCount,
       artStyleName: comic.artStyle.name,
+      visualMode: resolvedVisualMode,
+      accentColorName,
       characters: comic.story.characters.map((c) => ({
         id: c.id,
         name: c.name,
@@ -131,8 +148,19 @@ export class ComicVersionsService {
 
     return {
       comicId,
+      visualMode: resolvedVisualMode,
       prompt,
     };
+  }
+
+  private resolvePanelCameraAngle(panelDraft: {
+    cameraAngle?: string;
+    textPlacement?: "top" | "center" | "bottom";
+  }): string {
+    if (panelDraft.textPlacement === "center") return "TEXT_CENTER";
+    if (panelDraft.textPlacement === "bottom") return "TEXT_BOTTOM";
+    if (panelDraft.textPlacement === "top") return "TEXT_TOP";
+    return panelDraft.cameraAngle ?? "MEDIUM_SHOT";
   }
 
   async importStoryboardVersion(comicId: string, rawBody: unknown) {
@@ -197,7 +225,7 @@ export class ComicVersionsService {
             sceneDescription: panelDraft.sceneDescription,
             actionDescription: panelDraft.actionDescription ?? "",
             expressionDescription: panelDraft.expressionDescription ?? "",
-            cameraAngle: panelDraft.cameraAngle ?? "MEDIUM_SHOT",
+            cameraAngle: this.resolvePanelCameraAngle(panelDraft),
             background: panelDraft.background ?? "",
             narration: panelDraft.narration ?? null,
             dialogue: panelDraft.dialogue as any,
@@ -302,7 +330,7 @@ export class ComicVersionsService {
             sceneDescription: panelDraft.sceneDescription,
             actionDescription: panelDraft.actionDescription ?? "",
             expressionDescription: panelDraft.expressionDescription ?? "",
-            cameraAngle: panelDraft.cameraAngle ?? "MEDIUM_SHOT",
+            cameraAngle: this.resolvePanelCameraAngle(panelDraft),
             background: panelDraft.background ?? "",
             narration: panelDraft.narration ?? null,
             dialogue: panelDraft.dialogue as any,

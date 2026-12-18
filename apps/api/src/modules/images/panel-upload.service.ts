@@ -107,10 +107,16 @@ export class PanelUploadService {
     }
 
     const artStyle = version.comic.artStyle;
+    const visualRules =
+      (artStyle.visualRules as Record<string, unknown> | null) ?? {};
+    const isSymbolic = visualRules.visualMode === "SYMBOLIC_ABSTRACT";
     const characters = version.comic.story.characters;
 
-    const characterSheetLines =
-      characters.length > 0
+    const characterSheetLines = isSymbolic
+      ? [
+          "1. **Symbolic Minimalist Style**: Do NOT draw detailed recurring characters. Whenever a human appears, draw ONLY a simple round-headed stick/doodle figure with two tiny black dot eyes, thin limbs, and rough black marker lines. Many panels contain ONLY a symbolic object on pure white.",
+        ]
+      : characters.length > 0
         ? characters.map((c, idx) => {
             const app = (c.appearance as Record<string, string> | null) ?? {};
             const cloth = (c.clothing as Record<string, string> | null) ?? {};
@@ -127,40 +133,78 @@ export class PanelUploadService {
                   `${pc.character.name} (${pc.action ?? "standing"}, ${pc.expression ?? "natural"})`,
               )
               .join(", ")
-          : "Main character";
+          : isSymbolic
+            ? "None (symbolic object only)"
+            : "Main character";
+
+      const symbolicPlacement =
+        p.cameraAngle === "TEXT_BOTTOM"
+          ? includeTextInImage
+            ? "Draw the doodle in the upper 60% and hand-letter the Vietnamese caption cleanly below it on the white background (no box)."
+            : "Draw the doodle in the upper 60%, leaving generous pure white space at the bottom."
+          : p.cameraAngle === "TEXT_CENTER"
+            ? includeTextInImage
+              ? "Hand-letter the Vietnamese caption in the open white center, with tiny minimal doodle accents near the bottom/edges."
+              : "Draw tiny minimal doodle accents near the bottom 35%, leaving open pure white space in the center."
+            : includeTextInImage
+              ? "Hand-letter the Vietnamese caption cleanly in the open white top third (no box) and draw the doodle below it."
+              : "Draw the doodle in the lower 65%, leaving generous pure white space at the top.";
+
       return [
-        `### Panel ${p.panelNumber} (${p.cameraAngle ?? "MEDIUM_SHOT"})`,
+        `### Panel ${p.panelNumber} (${p.cameraAngle ?? (isSymbolic ? "TEXT_TOP" : "MEDIUM_SHOT")})`,
         includeTextInImage && p.narration?.trim()
-          ? `- Vietnamese Caption Text (RENDER VERBATIM in top white header bar, accurate Vietnamese diacritics): "${p.narration.trim()}"`
+          ? isSymbolic
+            ? `- Vietnamese Handwritten Text (RENDER VERBATIM directly on white background, NO box, accurate Vietnamese diacritics): "${p.narration.trim()}"`
+            : `- Vietnamese Caption Text (RENDER VERBATIM in top white header bar, accurate Vietnamese diacritics): "${p.narration.trim()}"`
           : "",
         `- Scene: ${p.sceneDescription ?? ""}`,
         p.actionDescription ? `- Action: ${p.actionDescription}` : "",
-        p.expressionDescription
+        !isSymbolic && p.expressionDescription
           ? `- Expression: ${p.expressionDescription}`
           : "",
-        p.background ? `- Background: ${p.background}` : "- Background: Pure white minimal background",
-        `- Characters: ${charList}`,
+        isSymbolic
+          ? `- Layout: ${symbolicPlacement}`
+          : p.background
+            ? `- Background: ${p.background}`
+            : "- Background: Pure white minimal background",
+        !isSymbolic ? `- Characters: ${charList}` : "",
       ]
         .filter(Boolean)
         .join("\n");
     });
 
-    const strictRules = includeTextInImage
-      ? [
-          "- Aspect ratio: Vertical 4:5 (portrait, 1080x1350).",
-          "- Reserve a clean pure-white caption header strip at the top (~18% height) above the framed comic illustration.",
-          "- Render the exact Vietnamese Caption Text provided for each panel centered inside that top white header strip using clean, legible dark-ink sans-serif / hand-lettered comic typography with 100% accurate Vietnamese diacritics (dấu tiếng Việt chuẩn xác, không sai chính tả).",
-          "- Do NOT draw speech bubbles, watermarks, or any other text inside the illustration area.",
-          "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
-          "- Wholesome, safe-for-work emotional storytelling illustration.",
-        ]
-      : [
-          "- Aspect ratio: Vertical 4:5 (portrait).",
-          "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions will be placed separately outside the artwork).",
-          "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS anywhere inside the image.",
-          "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
-          "- Wholesome, safe-for-work emotional storytelling illustration.",
-        ];
+    const strictRules = isSymbolic
+      ? includeTextInImage
+        ? [
+            "- Aspect ratio: Vertical 4:5 (portrait, 1080x1350) on a PURE SOLID WHITE (#FFFFFF) canvas.",
+            "- Leave generous negative white space (60-70% pure white). NO panel borders, NO rectangular frames, NO background room/street scenery.",
+            "- Use rough hand-drawn black ink/marker lines + STRICTLY ONE bold marker scribble accent color consistent across all panels.",
+            "- Render the exact Vietnamese Handwritten Text directly on the pure white space (NO box border, NO speech bubble) using neat, organic dark-ink handwritten marker typography with 100% accurate Vietnamese diacritics.",
+            "- Wholesome, poetic emotional storytelling illustration.",
+          ]
+        : [
+            "- Aspect ratio: Vertical 4:5 (portrait, 1080x1350) on a PURE SOLID WHITE (#FFFFFF) canvas.",
+            "- Leave generous negative white space (60-70% pure white). Draw ONLY the single minimalist symbolic doodle described — NO panel borders, NO frames, NO background scenery.",
+            "- Use rough hand-drawn black ink/marker lines + STRICTLY ONE bold marker scribble accent color consistent across all panels.",
+            "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS anywhere inside the image.",
+            "- Wholesome, poetic emotional storytelling illustration.",
+          ]
+      : includeTextInImage
+        ? [
+            "- Aspect ratio: Vertical 4:5 (portrait, 1080x1350).",
+            "- Reserve a clean pure-white caption header strip at the top (~18% height) above the framed comic illustration.",
+            "- Render the exact Vietnamese Caption Text provided for each panel centered inside that top white header strip using clean, legible dark-ink sans-serif / hand-lettered comic typography with 100% accurate Vietnamese diacritics (dấu tiếng Việt chuẩn xác, không sai chính tả).",
+            "- Do NOT draw speech bubbles, watermarks, or any other text inside the illustration area.",
+            "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
+            "- Wholesome, safe-for-work emotional storytelling illustration.",
+          ]
+        : [
+            "- Aspect ratio: Vertical 4:5 (portrait).",
+            "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions will be placed separately outside the artwork).",
+            "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS anywhere inside the image.",
+            "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across every single panel.",
+            "- Wholesome, safe-for-work emotional storytelling illustration.",
+          ];
 
     const masterPrompt = [
       `You are an expert 2D webcomic illustrator. We will generate a consistent ${version.panels.length}-panel comic series for "${version.comic.title}".`,
@@ -230,10 +274,14 @@ export class PanelUploadService {
     const visualRules =
       (artStyle.visualRules as Record<string, unknown> | null) ?? {};
     const hasStyleRef = Boolean(visualRules.styleReferenceStorageKey);
+    const isSymbolic = visualRules.visualMode === "SYMBOLIC_ABSTRACT";
 
     const characters = version.comic.story.characters;
-    const characterLines =
-      characters.length > 0
+    const characterLines = isSymbolic
+      ? [
+          "1. Symbolic Minimalist Mode: NO detailed recurring character sheets. If humans appear, draw ultra-minimalist round-headed doodle figures with two tiny black dot eyes and thin limbs; otherwise draw ONLY the single symbolic object on pure solid white.",
+        ]
+      : characters.length > 0
         ? characters.map((c, idx) => {
             const app = (c.appearance as Record<string, string> | null) ?? {};
             const cloth = (c.clothing as Record<string, string> | null) ?? {};
@@ -250,40 +298,79 @@ export class PanelUploadService {
                   `${pc.character.name} (${pc.action ?? "standing"}, ${pc.expression ?? "natural"})`,
               )
               .join(", ")
-          : "Main character";
+          : isSymbolic
+            ? "None (symbolic object only)"
+            : "Main character";
 
       const captionText = p.narration?.trim() ?? "";
+      const symbolicLayoutHint =
+        p.cameraAngle === "TEXT_BOTTOM"
+          ? includeTextInImage
+            ? "Place the minimalist doodle in the upper 60% and write the Vietnamese text in clean black handwritten marker below it (no box)."
+            : "Place the minimalist doodle in the upper 60%, leaving generous pure white space at the bottom."
+          : p.cameraAngle === "TEXT_CENTER"
+            ? includeTextInImage
+              ? "Write the Vietnamese text in clean black handwritten marker in the open white center, with tiny minimal doodle details near the bottom."
+              : "Place tiny minimal doodle details near the bottom 35%, leaving open pure white space in the center."
+            : includeTextInImage
+              ? "Write the Vietnamese text in clean black handwritten marker in the open white top third (no box) and draw the doodle below it."
+              : "Place the minimalist doodle in the lower 65%, leaving generous pure white space at the top.";
+
       const sceneBlock = [
         includeTextInImage && captionText
-          ? `- Vietnamese Caption Text (MUST render verbatim in clean top white header bar, accurate Vietnamese diacritics): "${captionText}"`
+          ? isSymbolic
+            ? `- Vietnamese Handwritten Text (MUST render verbatim directly on white space, NO box, accurate Vietnamese diacritics): "${captionText}"`
+            : `- Vietnamese Caption Text (MUST render verbatim in clean top white header bar, accurate Vietnamese diacritics): "${captionText}"`
           : "",
-        `- Camera: ${p.cameraAngle ?? "MEDIUM_SHOT"}`,
+        !isSymbolic ? `- Camera: ${p.cameraAngle ?? "MEDIUM_SHOT"}` : "",
         `- Scene: ${p.sceneDescription ?? ""}`,
         p.actionDescription ? `- Action: ${p.actionDescription}` : "",
-        p.expressionDescription ? `- Expression: ${p.expressionDescription}` : "",
-        `- Background: ${p.background || "Pure white minimal background"}`,
-        `- Characters: ${charList}`,
+        !isSymbolic && p.expressionDescription
+          ? `- Expression: ${p.expressionDescription}`
+          : "",
+        isSymbolic
+          ? `- Layout: ${symbolicLayoutHint}`
+          : `- Background: ${p.background || "Pure white minimal background"}`,
+        !isSymbolic ? `- Characters: ${charList}` : "",
       ]
         .filter(Boolean)
         .join("\n");
 
-      const firstTurnRules = includeTextInImage
-        ? [
-            "- Aspect ratio: Vertical 4:5 portrait.",
-            "- Reserve a clean pure-white header strip at the top (~18% height) and render the exact Vietnamese Caption Text cleanly in dark ink with 100% accurate Vietnamese diacritics.",
-            "- No speech bubbles, no watermarks, no extra text inside the illustration.",
-            "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
-          ]
-        : [
-            "- Aspect ratio: Vertical 4:5 portrait.",
-            "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions are added separately).",
-            "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS.",
-            "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
-          ];
+      const firstTurnRules = isSymbolic
+        ? includeTextInImage
+          ? [
+              "- Aspect ratio: Vertical 4:5 portrait on a PURE SOLID WHITE (#FFFFFF) canvas.",
+              "- Leave 60-70% empty pure white negative space. NO borders, NO frames, NO background scenery.",
+              "- Rough hand-drawn black ink/marker lines + STRICTLY ONE marker scribble accent color consistent across all panels.",
+              "- Render the exact Vietnamese Handwritten Text directly on the white space (NO box, NO speech bubble) with 100% accurate Vietnamese diacritics.",
+            ]
+          : [
+              "- Aspect ratio: Vertical 4:5 portrait on a PURE SOLID WHITE (#FFFFFF) canvas.",
+              "- Leave 60-70% empty pure white negative space. Draw ONLY the single minimalist symbolic doodle — NO borders, NO frames, NO background scenery.",
+              "- Rough hand-drawn black ink/marker lines + STRICTLY ONE marker scribble accent color consistent across all panels.",
+              "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS.",
+            ]
+        : includeTextInImage
+          ? [
+              "- Aspect ratio: Vertical 4:5 portrait.",
+              "- Reserve a clean pure-white header strip at the top (~18% height) and render the exact Vietnamese Caption Text cleanly in dark ink with 100% accurate Vietnamese diacritics.",
+              "- No speech bubbles, no watermarks, no extra text inside the illustration.",
+              "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
+            ]
+          : [
+              "- Aspect ratio: Vertical 4:5 portrait.",
+              "- Fill the entire frame edge-to-edge with the scene illustration (do NOT add extra blank white borders or empty top margin — captions are added separately).",
+              "- STRICTLY NO TEXT, NO LETTERS, NO SPEECH BUBBLES, NO CAPTIONS, NO WATERMARKS.",
+              "- Keep character faces, hairstyles, proportions, and outfits 100% consistent across all panels.",
+            ];
 
-      const followUpRule = includeTextInImage
-        ? "- Rules: Vertical 4:5 portrait, keep the exact same top white header bar layout & font style as Panel #1, render the Vietnamese Caption Text verbatim with accurate diacritics, no speech bubbles or watermarks."
-        : "- Rules: Vertical 4:5 portrait, full-bleed edge-to-edge illustration (no extra blank white top margin or outer border), STRICTLY NO TEXT, NO SPEECH BUBBLES.";
+      const followUpRule = isSymbolic
+        ? includeTextInImage
+          ? "- Rules: Vertical 4:5 portrait, pure solid white (#FFFFFF) canvas with 60-70% whitespace, same rough black marker + single accent color as Panel #1, NO borders/frames, render Vietnamese handwritten text verbatim with accurate diacritics directly on white."
+          : "- Rules: Vertical 4:5 portrait, pure solid white (#FFFFFF) canvas with 60-70% whitespace, same rough black marker + single accent color as Panel #1, NO borders/frames, STRICTLY NO TEXT, NO SPEECH BUBBLES."
+        : includeTextInImage
+          ? "- Rules: Vertical 4:5 portrait, keep the exact same top white header bar layout & font style as Panel #1, render the Vietnamese Caption Text verbatim with accurate diacritics, no speech bubbles or watermarks."
+          : "- Rules: Vertical 4:5 portrait, full-bleed edge-to-edge illustration (no extra blank white top margin or outer border), STRICTLY NO TEXT, NO SPEECH BUBBLES.";
 
       const turnPrompt =
         idx === 0
@@ -293,14 +380,14 @@ export class PanelUploadService {
               "STRICT RULES FOR ALL PANELS:",
               ...firstTurnRules,
               "",
-              "LOCKED CHARACTERS:",
+              isSymbolic ? "VISUAL CHARACTER RULE:" : "LOCKED CHARACTERS:",
               ...characterLines,
               "",
               `NOW GENERATE ONLY PANEL #${p.panelNumber}:`,
               sceneBlock,
             ].join("\n")
           : [
-              `Now generate ONLY Panel #${p.panelNumber} in the exact same art style and character design as Panel #1:`,
+              `Now generate ONLY Panel #${p.panelNumber} in the exact same ${isSymbolic ? "minimalist doodle line & single accent color" : "art style and character design"} as Panel #1:`,
               sceneBlock,
               followUpRule,
             ].join("\n");

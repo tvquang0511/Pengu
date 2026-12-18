@@ -71,6 +71,16 @@ export class ComicGenerationProcessor extends WorkerHost {
       const storyMeta =
         (comic.story.metadata as Record<string, any> | null) ?? {};
       const adaptation = storyMeta.adaptation ?? {};
+      const artVisualRules =
+        (comic.artStyle.visualRules as Record<string, any> | null) ?? {};
+      const visualMode =
+        artVisualRules.visualMode === "SYMBOLIC_ABSTRACT"
+          ? ("SYMBOLIC_ABSTRACT" as const)
+          : ("CHARACTER_COMIC" as const);
+      const accentColorName =
+        typeof artVisualRules.accentColorName === "string"
+          ? artVisualRules.accentColorName
+          : undefined;
 
       const { result: storyboard, telemetry } =
         await this.aiService.generateStoryboard(
@@ -84,6 +94,8 @@ export class ComicGenerationProcessor extends WorkerHost {
             language: comic.story.language,
             targetPanelCount,
             artStyleName: comic.artStyle.name,
+            visualMode,
+            accentColorName,
             characters: comic.story.characters.map((c) => ({
               id: c.id,
               name: c.name,

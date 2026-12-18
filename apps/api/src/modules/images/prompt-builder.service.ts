@@ -41,6 +41,7 @@ export class PromptBuilderService {
     artStyle: {
       basePrompt: string;
       negativePrompt?: string | null;
+      visualRules?: unknown;
     };
     panel: {
       panelNumber: number;
@@ -58,6 +59,37 @@ export class PromptBuilderService {
       expression?: string | null;
     }>;
   }): { prompt: string; negativePrompt: string } {
+    const visualRules =
+      (params.artStyle.visualRules as Record<string, unknown> | null) ?? {};
+    const isSymbolic = visualRules.visualMode === "SYMBOLIC_ABSTRACT";
+
+    if (isSymbolic) {
+      const placementHint =
+        params.panel.cameraAngle === "TEXT_BOTTOM"
+          ? "Place the minimalist doodle in the upper 60% of the pure white canvas, leaving empty white space at the bottom."
+          : params.panel.cameraAngle === "TEXT_CENTER"
+            ? "Place only tiny minimalist symbolic details near the bottom 35% of the pure white canvas, leaving generous open white space in the center."
+            : "Place the minimalist doodle in the lower 65% of the pure white canvas, leaving generous empty white space at the top.";
+
+      const prompt = [
+        params.artStyle.basePrompt,
+        `Symbolic illustration for Panel #${params.panel.panelNumber}: ${params.panel.sceneDescription ?? "Minimalist emotional symbol"}.`,
+        params.panel.actionDescription
+          ? `Visual detail: ${params.panel.actionDescription}.`
+          : "",
+        placementHint,
+        "Pure solid white (#FFFFFF) background with 60-70% negative space. NO panel borders, NO frames, NO room or street scenery. IMPORTANT: Strictly NO text, NO speech bubbles, NO captions, NO letters, NO watermark.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      const negativePrompt =
+        params.artStyle.negativePrompt ??
+        "multiple colors, colorful background, complex scenery, border, frame, text, speech bubble, caption, letters, watermark, photorealistic, 3d";
+
+      return { prompt, negativePrompt };
+    }
+
     const charDescriptions =
       params.characters.length > 0
         ? params.characters

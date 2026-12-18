@@ -146,6 +146,7 @@ export class FallbackLlmProvider implements LlmProvider {
       .filter((s) => s.length > 0);
 
     const primaryChar = input.characters[0]?.name ?? "Nhân vật chính";
+    const isSymbolic = input.visualMode === "SYMBOLIC_ABSTRACT";
     const angles = [
       "WIDE_SHOT",
       "MEDIUM_SHOT",
@@ -173,25 +174,39 @@ export class FallbackLlmProvider implements LlmProvider {
           ? (input.ending ?? sentence)
           : sentence;
 
+      const symbolicAngle = isLast
+        ? "TEXT_BOTTOM"
+        : panelNumber === 2
+          ? "TEXT_CENTER"
+          : "TEXT_TOP";
+
       return {
         panelNumber,
-        sceneDescription: isFirst
-          ? `Khung mở đầu giới thiệu bối cảnh câu chuyện "${input.title}", nét vẽ tay tối giản trên nền trắng.`
+        sceneDescription: isSymbolic
+          ? `Biểu tượng tối giản trên nền trắng tinh #FFFFFF minh họa cho: "${sentence.slice(0, 100)}", nét bút lông đen thô kèm 1 màu điểm nhấn duy nhất.`
+          : isFirst
+            ? `Khung mở đầu giới thiệu bối cảnh câu chuyện "${input.title}", nét vẽ tay tối giản trên nền trắng.`
+            : isLast
+              ? `Khung kết thúc thể hiện kết quả câu chuyện: ${input.ending ?? sentence}`
+              : `Khung ${panelNumber}: Diễn biến tình huống "${sentence.slice(0, 120)}"`,
+        actionDescription: isSymbolic
+          ? "Bố cục biểu tượng tối giản"
+          : isFirst
+            ? `${primaryChar} xuất hiện trong tư thế tự nhiên`
+            : isLast
+              ? `${primaryChar} thực hiện hành động chốt lại câu chuyện`
+              : `${primaryChar} phản ứng trước tình huống`,
+        expressionDescription: isSymbolic
+          ? ""
           : isLast
-            ? `Khung kết thúc thể hiện kết quả câu chuyện: ${input.ending ?? sentence}`
-            : `Khung ${panelNumber}: Diễn biến tình huống "${sentence.slice(0, 120)}"`,
-        actionDescription: isFirst
-          ? `${primaryChar} xuất hiện trong tư thế tự nhiên`
-          : isLast
-            ? `${primaryChar} thực hiện hành động chốt lại câu chuyện`
-            : `${primaryChar} phản ứng trước tình huống`,
-        expressionDescription: isLast
-          ? "bất ngờ hoặc mỉm cười nhẹ"
-          : "tập trung, biểu cảm đời thường",
-        cameraAngle: angles[idx % angles.length],
-        background: isFirst
-          ? "Bối cảnh đời thường đơn giản, ít chi tiết"
-          : "Nền tối giản tập trung vào biểu cảm nhân vật",
+            ? "bất ngờ hoặc mỉm cười nhẹ"
+            : "tập trung, biểu cảm đời thường",
+        cameraAngle: isSymbolic ? symbolicAngle : angles[idx % angles.length],
+        background: isSymbolic
+          ? "Pure solid white (#FFFFFF) empty background"
+          : isFirst
+            ? "Bối cảnh đời thường đơn giản, ít chi tiết"
+            : "Nền tối giản tập trung vào biểu cảm nhân vật",
         narration: narrationText.trim().slice(0, 140),
         dialogue: [],
         characters: input.characters.slice(0, 2).map((c) => ({
