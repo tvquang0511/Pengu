@@ -6,20 +6,30 @@ export interface DialogueBubble {
   position?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
 }
 
+export type VisualMode = "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT";
+
 export interface ResolvedRenderStyle {
+  visualMode: VisualMode;
   canvasBg: string;
   borderColor: string;
   boxFill: string;
   boxStroke: string;
   textColor: string;
   borderStyle: "sketchy-ink" | "clean-solid" | "none";
-  boxStyle: "sketchy-rect" | "clean-double" | "rounded-card" | "subtitle-bar";
+  boxStyle:
+    | "sketchy-rect"
+    | "clean-double"
+    | "rounded-card"
+    | "subtitle-bar"
+    | "none";
   narrationPosition: "top-center" | "top-left" | "bottom-center";
   showFooter: boolean;
   fontSize: number;
   fontFamily: string;
   artworkFit: "contain" | "cover";
   topReserveRatio: number;
+  preserveWhitespace: boolean;
+  accentColorName: string;
 }
 
 export function hexToRgba(hex: string): {
@@ -48,8 +58,13 @@ export function resolveStyleFromArtStyle(
 ): ResolvedRenderStyle {
   const palette = (artStyle?.colorPalette as Record<string, any> | null) ?? {};
   const rules = (artStyle?.visualRules as Record<string, any> | null) ?? {};
+  const visualMode: VisualMode =
+    rules.visualMode === "SYMBOLIC_ABSTRACT"
+      ? "SYMBOLIC_ABSTRACT"
+      : "CHARACTER_COMIC";
 
   return {
+    visualMode,
     canvasBg: palette.canvasBg ?? palette.background ?? "#FFFFFF",
     borderColor: palette.borderColor ?? palette.outline ?? "#111111",
     boxFill: palette.boxFill ?? "#FFFFFF",
@@ -69,5 +84,12 @@ export function resolveStyleFromArtStyle(
     artworkFit: rules.artworkFit === "cover" ? "cover" : "contain",
     topReserveRatio:
       typeof rules.topReserveRatio === "number" ? rules.topReserveRatio : 0.22,
+    preserveWhitespace:
+      rules.preserveWhitespace === true || visualMode === "SYMBOLIC_ABSTRACT",
+    accentColorName:
+      typeof rules.accentColorName === "string" &&
+      rules.accentColorName.trim().length > 0
+        ? rules.accentColorName.trim()
+        : "crimson red marker",
   };
 }

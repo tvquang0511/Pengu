@@ -127,6 +127,41 @@ export class PrismaService
         isDefault: false,
         isActive: true,
       },
+      {
+        name: "Doodle Tối Giản · 1 Màu Điểm Nhấn",
+        slug: "symbolic-doodle-single-accent",
+        description:
+          "Kể chuyện bằng hình ảnh ẩn dụ tối giản trên nền trắng tinh, nét bút lông đen nguệch ngoạc + duy nhất 1 màu điểm nhấn cảm xúc, chữ viết tay không khung viền.",
+        basePrompt:
+          "Minimalist hand-drawn black ink marker doodle illustration on a pure solid white (#FFFFFF) background. Rough, expressive imperfect black pen lines with raw childlike charm. Minimalist round-headed stick figures with simple dot eyes when humans appear, or a single poetic symbolic object floating in generous negative white space (60-70% empty white background). STRICTLY ONE bold marker scribble accent color reserved ONLY for the key emotional motif object, everything else purely black ink on white. No panel borders, no frames, no background scenery, no gradients, no photorealism.",
+        negativePrompt:
+          "multiple colors, colorful background, complex scenery, detailed room, panel border, frame line, speech bubble, watermark, photorealistic, 3d render, anime shading, gradient",
+        colorPalette: {
+          canvasBg: "#FFFFFF",
+          borderColor: "none",
+          boxFill: "none",
+          boxStroke: "none",
+          textColor: "#111111",
+          accentColor: "#D92D20",
+        },
+        visualRules: {
+          visualMode: "SYMBOLIC_ABSTRACT",
+          borderStyle: "none",
+          boxStyle: "none",
+          narrationPosition: "top-center",
+          showFooter: false,
+          fontSize: 44,
+          fontFamily:
+            "Patrick Hand, Mali, Segoe Print, Comic Sans MS, Noto Sans, sans-serif",
+          artworkFit: "contain",
+          topReserveRatio: 0.24,
+          preserveWhitespace: true,
+          accentColorName: "crimson red marker",
+          noTextInArtwork: true,
+        },
+        isDefault: false,
+        isActive: true,
+      },
     ];
 
     try {

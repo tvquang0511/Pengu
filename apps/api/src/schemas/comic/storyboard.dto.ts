@@ -6,6 +6,9 @@ export const CameraAngleEnum = z.enum([
   "CLOSE_UP",
   "OVER_SHOULDER",
   "TOP_DOWN",
+  "TEXT_TOP",
+  "TEXT_CENTER",
+  "TEXT_BOTTOM",
 ]);
 
 export const DialogueLineSchema = z.object({
@@ -34,6 +37,7 @@ export const StoryboardPanelDraftSchema = z.object({
   actionDescription: z.string().optional().default(""),
   expressionDescription: z.string().optional().default(""),
   cameraAngle: z.string().max(100).optional().default("MEDIUM_SHOT"),
+  textPlacement: z.enum(["top", "center", "bottom"]).optional(),
   background: z.string().optional().default(""),
   narration: z.string().max(260).optional().nullable(),
   dialogue: z.array(DialogueLineSchema).max(4).optional().default([]),
