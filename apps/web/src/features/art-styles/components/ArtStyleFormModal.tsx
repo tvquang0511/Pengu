@@ -40,6 +40,16 @@ export function ArtStyleFormModal({
   const [negativePrompt, setNegativePrompt] = useState(
     artStyle?.negativePrompt ?? "",
   );
+  const [visualMode, setVisualMode] = useState<
+    "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT"
+  >(
+    artStyle?.visualRules?.visualMode === "SYMBOLIC_ABSTRACT"
+      ? "SYMBOLIC_ABSTRACT"
+      : "CHARACTER_COMIC",
+  );
+  const [accentColorName, setAccentColorName] = useState(
+    String(artStyle?.visualRules?.accentColorName ?? "crimson red marker"),
+  );
   const [borderStyle, setBorderStyle] = useState(
     String(artStyle?.visualRules?.borderStyle ?? "sketchy-ink"),
   );
@@ -54,6 +64,21 @@ export function ArtStyleFormModal({
   );
   const [isDefault, setIsDefault] = useState(Boolean(artStyle?.isDefault));
   const [saving, setSaving] = useState(false);
+
+  function handleVisualModeChange(
+    nextMode: "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT",
+  ) {
+    setVisualMode(nextMode);
+    if (nextMode === "SYMBOLIC_ABSTRACT") {
+      setBorderStyle("none");
+      setBoxStyle("none");
+      setFontSize(44);
+    } else if (boxStyle === "none") {
+      setBorderStyle("sketchy-ink");
+      setBoxStyle("sketchy-rect");
+      setFontSize(32);
+    }
+  }
 
   function handleNameChange(value: string) {
     setName(value);
@@ -74,10 +99,21 @@ export function ArtStyleFormModal({
 
     const nextVisualRules: Record<string, unknown> = {
       ...(artStyle?.visualRules ?? {}),
+      visualMode,
       borderStyle,
       boxStyle,
       narrationPosition,
       fontSize: Number.isFinite(fontSize) ? fontSize : 32,
+      preserveWhitespace:
+        visualMode === "SYMBOLIC_ABSTRACT"
+          ? true
+          : Boolean(artStyle?.visualRules?.preserveWhitespace ?? false),
+      ...(visualMode === "SYMBOLIC_ABSTRACT"
+        ? {
+            accentColorName:
+              accentColorName.trim() || "crimson red marker",
+          }
+        : {}),
     };
 
     setSaving(true);
@@ -190,6 +226,40 @@ export function ArtStyleFormModal({
             />
           </label>
 
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-2">
+              <span>Chế độ kể chuyện</span>
+              <select
+                value={visualMode}
+                onChange={(e) =>
+                  handleVisualModeChange(
+                    e.target.value as "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT",
+                  )
+                }
+              >
+                <option value="CHARACTER_COMIC">
+                  Truyện khóa nhân vật (Character Comic)
+                </option>
+                <option value="SYMBOLIC_ABSTRACT">
+                  Doodle biểu tượng / Trừu tượng (Symbolic Abstract)
+                </option>
+              </select>
+            </label>
+
+            {visualMode === "SYMBOLIC_ABSTRACT" && (
+              <label className="grid gap-2">
+                <span>Màu điểm nhấn mặc định</span>
+                <input
+                  type="text"
+                  value={accentColorName}
+                  onChange={(e) => setAccentColorName(e.target.value)}
+                  placeholder="crimson red marker"
+                  className="w-full font-mono"
+                />
+              </label>
+            )}
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-4">
             <label className="grid gap-2">
               <span>Viền khung</span>
@@ -213,6 +283,7 @@ export function ArtStyleFormModal({
                 <option value="clean-double">clean-double</option>
                 <option value="rounded-card">rounded-card</option>
                 <option value="subtitle-bar">subtitle-bar</option>
+                <option value="none">none (không khung)</option>
               </select>
             </label>
 

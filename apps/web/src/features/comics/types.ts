@@ -73,6 +73,7 @@ export interface ComicResponseDto {
     id: string;
     name: string;
     slug: string;
+    visualRules?: Record<string, unknown> | null;
   };
   workflows?: Array<{
     id: string;

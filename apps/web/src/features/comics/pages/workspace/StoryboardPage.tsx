@@ -21,9 +21,13 @@ interface EditablePanel {
 
 const NARRATION_RECOMMENDED_LIMIT = 90;
 const NARRATION_WARN_LIMIT = 95;
+const SYMBOLIC_PLACEMENTS = new Set(["TEXT_TOP", "TEXT_CENTER", "TEXT_BOTTOM"]);
 
 export default function ComicStoryboardPage() {
   const { comicId, comic, activeVersion, refreshComic } = useComicWorkspace();
+  const isSymbolicMode =
+    (comic?.artStyle?.visualRules as Record<string, unknown> | undefined)
+      ?.visualMode === "SYMBOLIC_ABSTRACT";
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
@@ -61,11 +65,15 @@ export default function ComicStoryboardPage() {
         sceneDescription: p.sceneDescription ?? "",
         actionDescription: p.actionDescription ?? "",
         expressionDescription: p.expressionDescription ?? "",
-        cameraAngle: p.cameraAngle ?? "MEDIUM_SHOT",
+        cameraAngle: isSymbolicMode
+          ? SYMBOLIC_PLACEMENTS.has(p.cameraAngle ?? "")
+            ? (p.cameraAngle as string)
+            : "TEXT_TOP"
+          : (p.cameraAngle ?? "MEDIUM_SHOT"),
         background: p.background ?? "",
       })),
     );
-  }, [activeVersion]);
+  }, [activeVersion, isSymbolicMode]);
 
   const hasGeneratedImages = Boolean(
     activeVersion?.panels.some((p) =>
@@ -321,7 +329,20 @@ export default function ComicStoryboardPage() {
     return (
       <div className="grid gap-5">
         <div className="sc-panel p-6 sm:p-8">
-          <EyebrowLabel index="01">CHỌN CÁCH TẠO STORYBOARD</EyebrowLabel>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <EyebrowLabel index="01">CHỌN CÁCH TẠO STORYBOARD</EyebrowLabel>
+            <span
+              className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.1em] ${
+                isSymbolicMode
+                  ? "border-vermilion/50 text-vermilion"
+                  : "border-hairline text-ink-secondary"
+              }`}
+            >
+              {isSymbolicMode
+                ? "CHẾ ĐỘ: DOODLE BIỂU TƯỢNG"
+                : "CHẾ ĐỘ: KHÓA NHÂN VẬT"}
+            </span>
+          </div>
           <h2 className="mt-2">
             {isGenerating
               ? "AI đang chia Storyboard thành từng khung tranh..."
@@ -387,7 +408,20 @@ export default function ComicStoryboardPage() {
     <div>
       {/* Toolbar matching prototype Comics.tsx line 89 */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h2 className="mr-4 grow">Kịch bản khung</h2>
+        <div className="mr-4 flex grow flex-wrap items-center gap-3">
+          <h2>Kịch bản khung</h2>
+          <span
+            className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.1em] ${
+              isSymbolicMode
+                ? "border-vermilion/50 text-vermilion"
+                : "border-hairline text-ink-secondary"
+            }`}
+          >
+            {isSymbolicMode
+              ? "CHẾ ĐỘ: DOODLE BIỂU TƯỢNG"
+              : "CHẾ ĐỘ: KHÓA NHÂN VẬT"}
+          </span>
+        </div>
         <StudioButton
           variant="secondary"
           onClick={() => void handleCopyStoryboardPrompt()}
@@ -446,17 +480,49 @@ export default function ComicStoryboardPage() {
                   #{String(panel.panelNumber).padStart(2, "0")}
                 </strong>
                 <select
-                  aria-label={`Góc máy khung ${panel.panelNumber}`}
-                  value={panel.cameraAngle}
+                  aria-label={
+                    isSymbolicMode
+                      ? `Bố cục chữ khung ${panel.panelNumber}`
+                      : `Góc máy khung ${panel.panelNumber}`
+                  }
+                  value={
+                    isSymbolicMode
+                      ? SYMBOLIC_PLACEMENTS.has(panel.cameraAngle)
+                        ? panel.cameraAngle
+                        : "TEXT_TOP"
+                      : panel.cameraAngle
+                  }
                   onChange={(e) =>
                     updateDraft(idx, "cameraAngle", e.target.value)
                   }
                 >
-                  <option value="WIDE_SHOT">WIDE_SHOT (Toàn cảnh)</option>
-                  <option value="MEDIUM_SHOT">MEDIUM_SHOT (Trung cảnh)</option>
-                  <option value="CLOSE_UP">CLOSE_UP (Cận mặt)</option>
-                  <option value="OVER_SHOULDER">OVER_SHOULDER (Qua vai)</option>
-                  <option value="TOP_DOWN">TOP_DOWN (Từ trên xuống)</option>
+                  {isSymbolicMode ? (
+                    <>
+                      <option value="TEXT_TOP">
+                        TEXT_TOP (Chữ ở trên · Hình bên dưới)
+                      </option>
+                      <option value="TEXT_CENTER">
+                        TEXT_CENTER (Chữ chính giữa · Hình tối giản ở đáy)
+                      </option>
+                      <option value="TEXT_BOTTOM">
+                        TEXT_BOTTOM (Hình ở trên · Chữ chốt bên dưới)
+                      </option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="WIDE_SHOT">WIDE_SHOT (Toàn cảnh)</option>
+                      <option value="MEDIUM_SHOT">
+                        MEDIUM_SHOT (Trung cảnh)
+                      </option>
+                      <option value="CLOSE_UP">CLOSE_UP (Cận mặt)</option>
+                      <option value="OVER_SHOULDER">
+                        OVER_SHOULDER (Qua vai)
+                      </option>
+                      <option value="TOP_DOWN">
+                        TOP_DOWN (Từ trên xuống)
+                      </option>
+                    </>
+                  )}
                 </select>
               </div>
 

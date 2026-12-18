@@ -229,6 +229,11 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
     }
   }
 
+  const selectedArtStyle = artStyles.find((s) => s.id === selectedArtStyleId);
+  const isSymbolicArtStyle =
+    (selectedArtStyle?.visualRules as Record<string, unknown> | undefined)
+      ?.visualMode === "SYMBOLIC_ABSTRACT";
+
   if (loading) {
     return (
       <div className="mt-8 sc-panel p-12 text-center font-mono text-xs uppercase tracking-[0.12em] text-ink-secondary">
@@ -621,6 +626,17 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
                   </select>
                 </label>
               </div>
+
+              {isSymbolicArtStyle && (
+                <div className="border border-vermilion/40 bg-canvas px-3.5 py-2.5 text-xs leading-relaxed text-ink-secondary">
+                  <span className="mr-2 font-mono font-semibold uppercase tracking-[0.1em] text-vermilion">
+                    CHẾ ĐỘ DOODLE BIỂU TƯỢNG
+                  </span>
+                  Không khóa nhân vật chi tiết — mỗi khung vẽ ẩn dụ thị giác tối
+                  giản trên nền trắng thuần khiết với 1 màu điểm nhấn và chữ viết
+                  tay không khung.
+                </div>
+              )}
 
               <StudioButton
                 type="submit"
