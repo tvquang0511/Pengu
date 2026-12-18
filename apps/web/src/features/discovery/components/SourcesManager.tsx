@@ -34,7 +34,7 @@ export function SourcesManager({
   >("ALL");
   const [runTimeReferenceTime, setRunTimeReferenceTime] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(6);
+  const [pageSize, setPageSize] = useState(12);
 
   const [newType, setNewType] = useState<
     "RSS" | "REDDIT" | "APIFY_FB_CONFESSION" | "APIFY_TREND_RADAR"
@@ -50,6 +50,7 @@ export function SourcesManager({
   const [newApifyMinMetric, setNewApifyMinMetric] = useState(10000);
   const [newCategory, setNewCategory] = useState("tinh-yeu");
   const [creating, setCreating] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -338,6 +339,7 @@ export function SourcesManager({
       setEnabledFilter("ALL");
       setCategoryFilter("ALL");
       setRunTimeFilter("ALL");
+      setShowAddForm(false);
       setPage(1);
       await loadSources();
     } catch (err) {
@@ -465,13 +467,182 @@ export function SourcesManager({
           <EyebrowLabel index="FEEDS">KHO NGUỒN</EyebrowLabel>
           <h2 className="mt-1">Nguồn đã lưu</h2>
         </div>
-        <StudioButton
-          onClick={() => void handleRunAll()}
-          disabled={runningAll || sources.length === 0}
-        >
-          {runningAll ? "Đang quét tất cả..." : "Quét tất cả nguồn"}
-        </StudioButton>
+        <div className="flex flex-wrap gap-2">
+          <StudioButton
+            variant="secondary"
+            onClick={() => setShowAddForm((v) => !v)}
+          >
+            {showAddForm ? "Đóng form thêm" : "+ Thêm nguồn mới"}
+          </StudioButton>
+          <StudioButton
+            onClick={() => void handleRunAll()}
+            disabled={runningAll || sources.length === 0}
+          >
+            {runningAll ? "Đang quét tất cả..." : "Quét tất cả nguồn"}
+          </StudioButton>
+        </div>
       </div>
+
+      {showAddForm && (
+        <form
+          onSubmit={(e) => void handleCreateSource(e)}
+          className="sc-panel mb-4 flex flex-wrap gap-2 p-3"
+        >
+          <select
+            value={newType}
+            onChange={(e) => {
+              const val = e.target.value as
+                | "RSS"
+                | "REDDIT"
+                | "APIFY_FB_CONFESSION"
+                | "APIFY_TREND_RADAR";
+              setNewType(val);
+              if (val === "APIFY_FB_CONFESSION") setNewApifyMinMetric(100);
+              if (val === "APIFY_TREND_RADAR") setNewApifyMinMetric(10000);
+            }}
+            className="font-mono"
+          >
+            <option value="RSS">RSS</option>
+            <option value="REDDIT">REDDIT</option>
+            <option value="APIFY_FB_CONFESSION">APIFY · FB Confession</option>
+            <option value="APIFY_TREND_RADAR">APIFY · TikTok / IG Radar</option>
+          </select>
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder={
+              newType === "REDDIT"
+                ? "Tên nguồn (VD: Reddit - Unsent)"
+                : newType === "APIFY_FB_CONFESSION"
+                  ? "Tên nguồn (VD: NEU Confessions)"
+                  : newType === "APIFY_TREND_RADAR"
+                    ? "Tên nguồn (VD: TikTok #tamsu)"
+                    : "Tên nguồn"
+            }
+            className="w-full sm:w-48"
+          />
+          {newType === "RSS" ? (
+            <input
+              type="url"
+              value={newFeedUrl}
+              onChange={(e) => setNewFeedUrl(e.target.value)}
+              placeholder="Địa chỉ RSS (https://...)"
+              className="min-w-0 flex-1 basis-48 font-mono"
+            />
+          ) : newType === "REDDIT" ? (
+            <>
+              <input
+                type="text"
+                value={newSubreddit}
+                onChange={(e) => setNewSubreddit(e.target.value)}
+                placeholder="Subreddit (VD: unsentletters, BreakUps)"
+                className="min-w-0 flex-1 basis-44 font-mono"
+              />
+              <input
+                type="number"
+                min={0}
+                value={newMinUpvotes}
+                onChange={(e) => setNewMinUpvotes(Number(e.target.value))}
+                placeholder="Min upvotes"
+                title="Số upvote tối thiểu"
+                className="w-28 font-mono"
+              />
+            </>
+          ) : newType === "APIFY_FB_CONFESSION" ? (
+            <>
+              <input
+                type="text"
+                value={newApifyTargets}
+                onChange={(e) => setNewApifyTargets(e.target.value)}
+                placeholder="URL Page Facebook (cách nhau bằng dấu phẩy)"
+                className="min-w-0 flex-1 basis-52 font-mono"
+              />
+              <input
+                type="number"
+                min={0}
+                value={newApifyMinMetric}
+                onChange={(e) => setNewApifyMinMetric(Number(e.target.value))}
+                placeholder="Min tương tác"
+                title="Điểm tương tác tối thiểu (likes + comments*2 + shares*4)"
+                className="w-32 font-mono"
+              />
+            </>
+          ) : (
+            <>
+              <select
+                value={newApifyPlatform}
+                onChange={(e) => {
+                  const p = e.target.value as "TIKTOK" | "INSTAGRAM";
+                  setNewApifyPlatform(p);
+                  setNewApifyMinMetric(p === "TIKTOK" ? 10000 : 200);
+                }}
+                className="font-mono"
+              >
+                <option value="TIKTOK">TikTok</option>
+                <option value="INSTAGRAM">Instagram</option>
+              </select>
+              <input
+                type="text"
+                value={newApifyTargets}
+                onChange={(e) => setNewApifyTargets(e.target.value)}
+                placeholder={
+                  newApifyPlatform === "TIKTOK"
+                    ? "Từ khóa / Hashtag (VD: chuyện gia đình, tamsu)"
+                    : "Hashtag hoặc URL Instagram (VD: truyentranh, healing)"
+                }
+                className="min-w-0 flex-1 basis-48 font-mono"
+              />
+              <input
+                type="number"
+                min={0}
+                value={newApifyMinMetric}
+                onChange={(e) => setNewApifyMinMetric(Number(e.target.value))}
+                placeholder={
+                  newApifyPlatform === "TIKTOK" ? "Min views" : "Min likes"
+                }
+                title={
+                  newApifyPlatform === "TIKTOK"
+                    ? "Số lượt xem tối thiểu"
+                    : "Số lượt thích tối thiểu"
+                }
+                className="w-28 font-mono"
+              />
+            </>
+          )}
+          <select
+            value={newCategory}
+            onChange={(e) => setNewCategory(e.target.value)}
+          >
+            <option value="tinh-yeu">Tình yêu</option>
+            <option value="gia-dinh">Gia đình</option>
+            <option value="doi-thuong">Đời thường</option>
+            <option value="cong-so">Công sở</option>
+          </select>
+          <StudioButton
+            type="submit"
+            disabled={
+              creating ||
+              !newName.trim() ||
+              (newType === "RSS"
+                ? !newFeedUrl.trim()
+                : newType === "REDDIT"
+                  ? !newSubreddit.trim()
+                  : !newApifyTargets.trim())
+            }
+          >
+            {creating
+              ? "Đang lưu..."
+              : newType === "REDDIT"
+                ? "+ Thêm Reddit"
+                : newType === "APIFY_FB_CONFESSION"
+                  ? "+ Thêm FB Apify"
+                  : newType === "APIFY_TREND_RADAR"
+                    ? "+ Thêm Radar"
+                    : "+ Thêm RSS"}
+          </StudioButton>
+        </form>
+      )}
 
       {/* Filter tabs: ALL / RSS / REDDIT / ... */}
       {!loading && (
@@ -817,7 +988,7 @@ export function SourcesManager({
             totalItems={filteredSources.length}
             totalPages={totalPages}
             ariaLabel="Phân trang nguồn đã lưu"
-            pageSizeOptions={[6, 12, 24]}
+            pageSizeOptions={[12, 24, 48]}
             onPageChange={setPage}
             onPageSizeChange={(nextPageSize) => {
               setPageSize(nextPageSize);
@@ -826,167 +997,6 @@ export function SourcesManager({
           />
         </div>
       )}
-
-      {/* Inline Add RSS / Reddit / Apify Form */}
-      <form
-        onSubmit={(e) => void handleCreateSource(e)}
-        className="sc-panel mt-3 flex flex-wrap gap-2 p-3"
-      >
-        <select
-          value={newType}
-          onChange={(e) => {
-            const val = e.target.value as
-              | "RSS"
-              | "REDDIT"
-              | "APIFY_FB_CONFESSION"
-              | "APIFY_TREND_RADAR";
-            setNewType(val);
-            if (val === "APIFY_FB_CONFESSION") setNewApifyMinMetric(100);
-            if (val === "APIFY_TREND_RADAR") setNewApifyMinMetric(10000);
-          }}
-          className="font-mono"
-        >
-          <option value="RSS">RSS</option>
-          <option value="REDDIT">REDDIT</option>
-          <option value="APIFY_FB_CONFESSION">APIFY · FB Confession</option>
-          <option value="APIFY_TREND_RADAR">APIFY · TikTok / IG Radar</option>
-        </select>
-        <input
-          type="text"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder={
-            newType === "REDDIT"
-              ? "Tên nguồn (VD: Reddit - Unsent)"
-              : newType === "APIFY_FB_CONFESSION"
-                ? "Tên nguồn (VD: NEU Confessions)"
-                : newType === "APIFY_TREND_RADAR"
-                  ? "Tên nguồn (VD: TikTok #tamsu)"
-                  : "Tên nguồn"
-          }
-          className="w-full sm:w-48"
-        />
-        {newType === "RSS" ? (
-          <input
-            type="url"
-            value={newFeedUrl}
-            onChange={(e) => setNewFeedUrl(e.target.value)}
-            placeholder="Địa chỉ RSS (https://...)"
-            className="min-w-0 flex-1 basis-48 font-mono"
-          />
-        ) : newType === "REDDIT" ? (
-          <>
-            <input
-              type="text"
-              value={newSubreddit}
-              onChange={(e) => setNewSubreddit(e.target.value)}
-              placeholder="Subreddit (VD: unsentletters, BreakUps)"
-              className="min-w-0 flex-1 basis-44 font-mono"
-            />
-            <input
-              type="number"
-              min={0}
-              value={newMinUpvotes}
-              onChange={(e) => setNewMinUpvotes(Number(e.target.value))}
-              placeholder="Min upvotes"
-              title="Số upvote tối thiểu"
-              className="w-28 font-mono"
-            />
-          </>
-        ) : newType === "APIFY_FB_CONFESSION" ? (
-          <>
-            <input
-              type="text"
-              value={newApifyTargets}
-              onChange={(e) => setNewApifyTargets(e.target.value)}
-              placeholder="URL Page Facebook (cách nhau bằng dấu phẩy)"
-              className="min-w-0 flex-1 basis-52 font-mono"
-            />
-            <input
-              type="number"
-              min={0}
-              value={newApifyMinMetric}
-              onChange={(e) => setNewApifyMinMetric(Number(e.target.value))}
-              placeholder="Min tương tác"
-              title="Điểm tương tác tối thiểu (likes + comments*2 + shares*4)"
-              className="w-32 font-mono"
-            />
-          </>
-        ) : (
-          <>
-            <select
-              value={newApifyPlatform}
-              onChange={(e) => {
-                const p = e.target.value as "TIKTOK" | "INSTAGRAM";
-                setNewApifyPlatform(p);
-                setNewApifyMinMetric(p === "TIKTOK" ? 10000 : 200);
-              }}
-              className="font-mono"
-            >
-              <option value="TIKTOK">TikTok</option>
-              <option value="INSTAGRAM">Instagram</option>
-            </select>
-            <input
-              type="text"
-              value={newApifyTargets}
-              onChange={(e) => setNewApifyTargets(e.target.value)}
-              placeholder={
-                newApifyPlatform === "TIKTOK"
-                  ? "Hashtag (VD: tamsu, chuyentinhbuon, truyentranh)"
-                  : "Hashtag hoặc URL Instagram (VD: truyentranh, healing)"
-              }
-              className="min-w-0 flex-1 basis-48 font-mono"
-            />
-            <input
-              type="number"
-              min={0}
-              value={newApifyMinMetric}
-              onChange={(e) => setNewApifyMinMetric(Number(e.target.value))}
-              placeholder={
-                newApifyPlatform === "TIKTOK" ? "Min views" : "Min likes"
-              }
-              title={
-                newApifyPlatform === "TIKTOK"
-                  ? "Số lượt xem tối thiểu"
-                  : "Số lượt thích tối thiểu"
-              }
-              className="w-28 font-mono"
-            />
-          </>
-        )}
-        <select
-          value={newCategory}
-          onChange={(e) => setNewCategory(e.target.value)}
-        >
-          <option value="tinh-yeu">Tình yêu</option>
-          <option value="gia-dinh">Gia đình</option>
-          <option value="doi-thuong">Đời thường</option>
-          <option value="cong-so">Công sở</option>
-        </select>
-        <StudioButton
-          type="submit"
-          variant="secondary"
-          disabled={
-            creating ||
-            !newName.trim() ||
-            (newType === "RSS"
-              ? !newFeedUrl.trim()
-              : newType === "REDDIT"
-                ? !newSubreddit.trim()
-                : !newApifyTargets.trim())
-          }
-        >
-          {creating
-            ? "Đang lưu..."
-            : newType === "REDDIT"
-              ? "+ Thêm Reddit"
-              : newType === "APIFY_FB_CONFESSION"
-                ? "+ Thêm FB Apify"
-                : newType === "APIFY_TREND_RADAR"
-                  ? "+ Thêm Radar"
-                  : "+ Thêm RSS"}
-        </StudioButton>
-      </form>
     </section>
   );
 }

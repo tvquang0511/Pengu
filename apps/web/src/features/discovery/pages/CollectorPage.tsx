@@ -7,17 +7,45 @@ import { QuickCollectBar } from "@/features/discovery/components/QuickCollectBar
 import { SeedStudioPanel } from "@/features/discovery/components/SeedStudioPanel";
 import { SourcesManager } from "@/features/discovery/components/SourcesManager";
 import { ViralTrendRadarPanel } from "@/features/discovery/components/ViralTrendRadarPanel";
-import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
-import { EditorialHeader } from "@/shared/ui/primitives";
+import { useToast } from "@/providers/ToastProvider";
 import type { StoryResponseDto } from "@/shared/types/story";
+import { EditorialHeader } from "@/shared/ui/primitives";
+
+type CollectorTab = "inbox" | "sources" | "trends" | "studio";
+
+const VALID_TABS: CollectorTab[] = ["inbox", "sources", "trends", "studio"];
 
 export default function CollectorPage() {
   const toast = useToast();
+  const [activeTab, setActiveTab] = useState<CollectorTab>("inbox");
   const [candidates, setCandidates] = useState<StoryResponseDto[]>([]);
+  const [sourcesCount, setSourcesCount] = useState<number>(0);
+  const [newTrendsCount, setNewTrendsCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
   const [trendsRefreshSignal, setTrendsRefreshSignal] = useState(0);
+
+  // Sync tab from URL query on first mount
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get(
+      "tab",
+    ) as CollectorTab | null;
+    if (param && VALID_TABS.includes(param)) {
+      setActiveTab(param);
+    }
+  }, []);
+
+  const switchTab = useCallback((tab: CollectorTab) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (tab === "inbox") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }
+  }, []);
 
   const loadCandidates = useCallback(async () => {
     try {
@@ -33,9 +61,19 @@ export default function CollectorPage() {
     }
   }, [toast]);
 
+  const loadTabBadges = useCallback(async () => {
+    const [sources, trends] = await Promise.all([
+      apiClient.getDiscoverySources().catch(() => []),
+      apiClient.getViralTrends({ platform: "ALL" }).catch(() => []),
+    ]);
+    setSourcesCount(sources.length);
+    setNewTrendsCount(trends.filter((t) => t.status === "NEW").length);
+  }, []);
+
   useEffect(() => {
     void loadCandidates();
-  }, [loadCandidates]);
+    void loadTabBadges();
+  }, [loadCandidates, loadTabBadges]);
 
   const hasScoringInProgress = useMemo(
     () =>
@@ -58,27 +96,46 @@ export default function CollectorPage() {
   const stats = useMemo(() => {
     let pending = 0;
     let approved = 0;
-    let fullTextCount = 0;
     for (const c of candidates) {
       const disc = (c.metadata as Record<string, any> | undefined)?.discovery;
       if (disc?.decision === "APPROVED") approved++;
       else if (!disc?.decision || disc.decision === "PENDING") pending++;
-      if ((c.originalText?.length ?? 0) >= 400) fullTextCount++;
     }
     return {
       total: candidates.length,
       pending,
       approved,
-      fullTextCount,
     };
   }, [candidates]);
 
   const handleCollected = async () => {
-    await loadCandidates();
+    await Promise.all([loadCandidates(), loadTabBadges()]);
   };
 
+  const handleTrendsUpdated = () => {
+    setTrendsRefreshSignal((v) => v + 1);
+    void loadTabBadges();
+  };
+
+  const tabs: Array<{
+    id: CollectorTab;
+    code: string;
+    label: string;
+    badge?: number;
+  }> = [
+    { id: "inbox", code: "01", label: "Hộp duyệt", badge: stats.pending },
+    { id: "sources", code: "02", label: "Kho nguồn", badge: sourcesCount },
+    {
+      id: "trends",
+      code: "03",
+      label: "Trend Radar",
+      badge: newTrendsCount > 0 ? newTrendsCount : undefined,
+    },
+    { id: "studio", code: "04", label: "Sáng tạo & Nhập nhanh" },
+  ];
+
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       <EditorialHeader
         eyebrow="CONTENT COLLECTOR"
         eyebrowIndex="02"
@@ -106,11 +163,6 @@ export default function CollectorPage() {
         {[
           { label: "TỔNG BÀI", value: stats.total, color: "text-ink" },
           {
-            label: "FULL BÀI",
-            value: stats.fullTextCount,
-            color: "text-ink",
-          },
-          {
             label: "CHỜ DUYỆT",
             value: stats.pending,
             color: "text-[var(--status-warn)]",
@@ -119,6 +171,11 @@ export default function CollectorPage() {
             label: "ĐÃ DUYỆT",
             value: stats.approved,
             color: "text-[var(--status-ok)]",
+          },
+          {
+            label: "TREND MỚI",
+            value: newTrendsCount,
+            color: newTrendsCount > 0 ? "text-vermilion" : "text-ink",
           },
         ].map((item, i) => (
           <div
@@ -143,26 +200,81 @@ export default function CollectorPage() {
 
       {showFilters && <CollectorSettingsPanel defaultOpen />}
 
-      <SourcesManager
-        onCollected={handleCollected}
-        onTrendsUpdated={() => setTrendsRefreshSignal((v) => v + 1)}
-      />
+      {/* 4-Tab Editorial Underline Navigation */}
+      <nav
+        aria-label="Phân khu Săn truyện"
+        className="flex flex-wrap gap-x-6 border-b border-hairline"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => switchTab(tab.id)}
+              className={`-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 text-sm transition ${
+                isActive
+                  ? "border-vermilion font-semibold text-ink"
+                  : "border-transparent text-ink-secondary hover:text-ink"
+              }`}
+            >
+              <span
+                className={`font-mono text-xs ${
+                  isActive ? "text-vermilion" : "text-ink-secondary"
+                }`}
+              >
+                {tab.code}
+              </span>
+              <span>{tab.label}</span>
+              {tab.badge !== undefined && (
+                <span
+                  className={`font-mono text-xs ${
+                    isActive ? "text-vermilion" : "text-ink-muted"
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
-      <ViralTrendRadarPanel
-        refreshSignal={trendsRefreshSignal}
-        onStoryGenerated={handleCollected}
-      />
+      {/* TAB 01: INBOX */}
+      {activeTab === "inbox" && (
+        <CollectorInbox
+          candidates={candidates}
+          loading={loading}
+          onRefresh={loadCandidates}
+          onActionDone={handleCollected}
+        />
+      )}
 
-      <SeedStudioPanel onGenerated={handleCollected} />
+      {/* TAB 02: SOURCES */}
+      {activeTab === "sources" && (
+        <SourcesManager
+          onCollected={handleCollected}
+          onTrendsUpdated={handleTrendsUpdated}
+        />
+      )}
 
-      <QuickCollectBar onCollected={handleCollected} />
+      {/* TAB 03: TREND RADAR */}
+      {activeTab === "trends" && (
+        <ViralTrendRadarPanel
+          refreshSignal={trendsRefreshSignal}
+          onStoryGenerated={handleCollected}
+        />
+      )}
 
-      <CollectorInbox
-        candidates={candidates}
-        loading={loading}
-        onRefresh={loadCandidates}
-        onActionDone={handleCollected}
-      />
+      {/* TAB 04: STUDIO & QUICK COLLECT */}
+      {activeTab === "studio" && (
+        <div className="space-y-6">
+          <SeedStudioPanel defaultOpen onGenerated={handleCollected} />
+          <QuickCollectBar onCollected={handleCollected} />
+        </div>
+      )}
     </div>
   );
 }

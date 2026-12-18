@@ -13,12 +13,16 @@ interface MotifItem {
 }
 
 interface SeedStudioPanelProps {
+  defaultOpen?: boolean;
   onGenerated?: () => void | Promise<void>;
 }
 
-export function SeedStudioPanel({ onGenerated }: SeedStudioPanelProps) {
+export function SeedStudioPanel({
+  defaultOpen = false,
+  onGenerated,
+}: SeedStudioPanelProps) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [catalog, setCatalog] = useState<{
     characterPairs: MotifItem[];
     adversities: MotifItem[];
