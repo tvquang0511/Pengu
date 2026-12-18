@@ -10,6 +10,7 @@ import {
 import {
   buildPanelOverlaySvg,
   resolveEffectiveNarration,
+  type SymbolicTextPlacement,
 } from "./sketchy-svg.builder.js";
 import {
   hexToRgba,
@@ -37,6 +38,7 @@ export class ComicRendererService {
     skipTextOverlay?: boolean;
     panel: {
       panelNumber: number;
+      cameraAngle?: string | null;
       narration?: string | null;
       dialogue: unknown;
       assets: Array<{ storageKey: string; isSelected: boolean }>;
@@ -61,23 +63,56 @@ export class ComicRendererService {
       ? ""
       : resolveEffectiveNarration(panel.narration, dialogue);
 
+    const symbolicPlacement: SymbolicTextPlacement | undefined =
+      panel.cameraAngle === "TEXT_TOP" ||
+      panel.cameraAngle === "TEXT_CENTER" ||
+      panel.cameraAngle === "TEXT_BOTTOM"
+        ? panel.cameraAngle
+        : style.visualMode === "SYMBOLIC_ABSTRACT"
+          ? "TEXT_TOP"
+          : undefined;
+
+    const isSymbolicContain =
+      !skipTextOverlay &&
+      isSingleSlide &&
+      effectiveNarration.length > 0 &&
+      style.preserveWhitespace;
+
     const reserveTopPx =
       !skipTextOverlay &&
       isSingleSlide &&
       effectiveNarration.length > 0 &&
-      style.narrationPosition === "top-center" &&
-      style.artworkFit === "contain"
+      style.artworkFit === "contain" &&
+      (isSymbolicContain
+        ? symbolicPlacement === "TEXT_TOP"
+        : style.narrationPosition === "top-center")
         ? Math.round(slotHeight * style.topReserveRatio)
         : 0;
 
-    const artTargetW = skipTextOverlay
-      ? slotWidth
-      : slotWidth - (style.artworkFit === "contain" ? 28 : 0);
+    const reserveBottomPx =
+      isSymbolicContain && symbolicPlacement === "TEXT_BOTTOM"
+        ? Math.round(slotHeight * style.topReserveRatio)
+        : 0;
+
+    const sideMargin = skipTextOverlay
+      ? 0
+      : isSymbolicContain && symbolicPlacement !== "TEXT_CENTER"
+        ? 96
+        : style.artworkFit === "contain"
+          ? 28
+          : 0;
+    const verticalPad = skipTextOverlay
+      ? 0
+      : isSymbolicContain && symbolicPlacement !== "TEXT_CENTER"
+        ? 56
+        : style.artworkFit === "contain"
+          ? 28
+          : 0;
+
+    const artTargetW = Math.max(200, slotWidth - sideMargin);
     const artTargetH = Math.max(
       200,
-      skipTextOverlay
-        ? slotHeight
-        : slotHeight - reserveTopPx - (style.artworkFit === "contain" ? 28 : 0),
+      slotHeight - reserveTopPx - reserveBottomPx - verticalPad,
     );
 
     let baseCanvas: Buffer;
@@ -96,7 +131,7 @@ export class ComicRendererService {
         }
         const cleanedArt = await postProcessArtworkForStyle(raw, style);
         const croppedArt =
-          style.artworkFit === "contain"
+          style.artworkFit === "contain" && !style.preserveWhitespace
             ? await trimOuterCanvasMargin(cleanedArt, style.canvasBg)
             : cleanedArt;
         const resizedArt = await sharp(croppedArt)
@@ -109,7 +144,11 @@ export class ComicRendererService {
 
         const leftOffset = Math.round((slotWidth - artTargetW) / 2);
         const topOffset =
-          reserveTopPx + (style.artworkFit === "contain" ? 10 : 0);
+          symbolicPlacement === "TEXT_BOTTOM" && isSymbolicContain
+            ? 40
+            : symbolicPlacement === "TEXT_CENTER" && isSymbolicContain
+              ? 0
+              : reserveTopPx + (style.artworkFit === "contain" ? 10 : 0);
 
         baseCanvas = await sharp({
           create: {
@@ -155,6 +194,7 @@ export class ComicRendererService {
       dialogue: [],
       style,
       isSingleSlide,
+      placementOverride: symbolicPlacement,
     });
 
     return sharp(baseCanvas)

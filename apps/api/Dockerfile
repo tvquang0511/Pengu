@@ -45,6 +45,8 @@ COPY --from=builder /prod/api/node_modules ./node_modules
 COPY --from=builder /prod/api/package.json ./package.json
 COPY --from=builder /app/apps/api/dist ./dist
 COPY --from=builder /app/apps/api/prisma ./prisma
+COPY --from=builder /app/apps/api/assets/fonts /usr/local/share/fonts/pengu
+RUN fc-cache -f
 
 EXPOSE 4000
 CMD ["node", "dist/main.js"]

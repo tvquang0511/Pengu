@@ -101,6 +101,8 @@ export function resolveEffectiveNarration(
   return spoken.join(" — ");
 }
 
+export type SymbolicTextPlacement = "TEXT_TOP" | "TEXT_CENTER" | "TEXT_BOTTOM";
+
 export function buildPanelOverlaySvg(params: {
   slotWidth: number;
   slotHeight: number;
@@ -109,6 +111,7 @@ export function buildPanelOverlaySvg(params: {
   dialogue: DialogueBubble[];
   style: ResolvedRenderStyle;
   isSingleSlide: boolean;
+  placementOverride?: SymbolicTextPlacement;
 }): Buffer {
   const {
     slotWidth,
@@ -118,6 +121,7 @@ export function buildPanelOverlaySvg(params: {
     dialogue,
     style,
     isSingleSlide,
+    placementOverride,
   } = params;
   const parts: string[] = [];
 
@@ -142,29 +146,33 @@ export function buildPanelOverlaySvg(params: {
     );
   }
 
-  // 2. Single Rectangular Narration Box (100% consistent top box; no round speech bubbles)
+  // 2. Single Narration Caption (Boxed for CHARACTER_COMIC or Borderless Handwritten for SYMBOLIC_ABSTRACT)
   const effectiveNarration = resolveEffectiveNarration(narration, dialogue);
   if (effectiveNarration.length > 0) {
+    const isBorderlessText = style.boxStyle === "none";
     const fontSize = isSingleSlide
       ? style.fontSize
       : Math.max(18, Math.round(style.fontSize * 0.65));
-    const lineHeight = Math.round(fontSize * 1.42);
-    const charWidthApprox = fontSize * 0.56;
+    const lineHeight = Math.round(fontSize * (isBorderlessText ? 1.45 : 1.42));
+    const charWidthApprox = fontSize * (isBorderlessText ? 0.52 : 0.56);
 
-    const isTopLeft = style.narrationPosition === "top-left" && isSingleSlide;
+    const isTopLeft =
+      !isBorderlessText &&
+      style.narrationPosition === "top-left" &&
+      isSingleSlide;
     const maxBoxW = isTopLeft
       ? Math.round(slotWidth * 0.44)
-      : slotWidth - (isSingleSlide ? 120 : 48);
+      : slotWidth - (isSingleSlide ? (isBorderlessText ? 140 : 120) : 48);
     const maxChars = Math.max(
       18,
-      Math.floor((maxBoxW - 64) / charWidthApprox),
+      Math.floor((maxBoxW - (isBorderlessText ? 24 : 64)) / charWidthApprox),
     );
     const lines = wrapVietnameseText(effectiveNarration, maxChars).slice(0, 5);
     const longestLine = Math.max(...lines.map((l) => l.length));
 
     const boxWidth =
-      style.boxStyle === "subtitle-bar"
-        ? slotWidth - 64
+      style.boxStyle === "subtitle-bar" || isBorderlessText
+        ? maxBoxW
         : Math.min(
             maxBoxW,
             Math.max(
@@ -172,19 +180,30 @@ export function buildPanelOverlaySvg(params: {
               Math.round(longestLine * charWidthApprox + 72),
             ),
           );
-    const boxHeight = 38 + lines.length * lineHeight;
+    const boxHeight = (isBorderlessText ? 16 : 38) + lines.length * lineHeight;
 
     let boxX = Math.round((slotWidth - boxWidth) / 2);
-    let boxY = isSingleSlide ? 56 : 18;
+    let boxY = isSingleSlide ? (isBorderlessText ? Math.round(slotHeight * 0.08) : 56) : 18;
 
-    if (isTopLeft) {
+    if (placementOverride === "TEXT_CENTER" && isSingleSlide) {
+      boxY = Math.round(slotHeight * 0.34);
+    } else if (
+      (placementOverride === "TEXT_BOTTOM" ||
+        style.narrationPosition === "bottom-center") &&
+      placementOverride !== "TEXT_TOP"
+    ) {
+      boxY =
+        slotHeight -
+        boxHeight -
+        (isSingleSlide ? (isBorderlessText ? Math.round(slotHeight * 0.08) : 56) : 24);
+    } else if (isTopLeft) {
       boxX = 44;
       boxY = Math.round(slotHeight * 0.16);
-    } else if (style.narrationPosition === "bottom-center") {
-      boxY = slotHeight - boxHeight - (isSingleSlide ? 56 : 24);
     }
 
-    if (style.boxStyle === "sketchy-rect") {
+    if (style.boxStyle === "none") {
+      // Borderless handwritten typography directly on pure white background
+    } else if (style.boxStyle === "sketchy-rect") {
       parts.push(
         buildSketchyRectSvg({
           x: boxX,
@@ -214,10 +233,12 @@ export function buildPanelOverlaySvg(params: {
     }
 
     const textCenterX = boxX + Math.round(boxWidth / 2);
-    const firstLineY = boxY + 26 + Math.round(fontSize * 0.85);
+    const firstLineY =
+      boxY + (isBorderlessText ? 8 : 26) + Math.round(fontSize * 0.85);
+    const fontWeight = isBorderlessText ? "400" : "600";
     lines.forEach((line, idx) => {
       parts.push(
-        `<text x="${textCenterX}" y="${firstLineY + idx * lineHeight}" text-anchor="middle" font-family="${escapeXml(style.fontFamily)}" font-size="${fontSize}" font-weight="600" fill="${style.textColor}">${escapeXml(line)}</text>`,
+        `<text x="${textCenterX}" y="${firstLineY + idx * lineHeight}" text-anchor="middle" font-family="${escapeXml(style.fontFamily)}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${style.textColor}">${escapeXml(line)}</text>`,
       );
     });
   }
