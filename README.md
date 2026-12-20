@@ -1,1620 +1,349 @@
-# StoryCanvas AI --- Conversation Handoff & Technical Specification
+<div align="center">
 
-> Tài liệu bàn giao ngữ cảnh cho AI agents tham gia phát triển dự án
-> StoryCanvas AI.
->
-> **Phạm vi:** Tổng hợp các yêu cầu, quyết định và nội dung kỹ thuật có
-> thể khôi phục từ cuộc trò chuyện hiện tại. Những phản hồi assistant ở
-> các lượt trước không còn hiện đầy đủ trong ngữ cảnh hiện tại, vì vậy
-> phần mô tả SRS/kiến trúc ban đầu được ghi lại dưới dạng yêu cầu và
-> quyết định đã xác nhận, không giả định đó là bản transcript nguyên
-> văn.
+![Pengu — AI Comic & Visual Storytelling Studio](./docs/assets/pengu-readme-banner.jpg)
 
-------------------------------------------------------------------------
+# Pengu. — AI Comic & Visual Storytelling Studio
 
-## 1. Tổng quan dự án
+**Từ tín hiệu viral đa nền tảng đến bộ truyện tranh `1080×1350` sẵn sàng đăng tải trên Facebook, Instagram & TikTok.**
 
-**Tên dự án:** StoryCanvas AI\
-**Định hướng sản phẩm:** Một hệ thống AI tự động hóa việc thu thập câu
-chuyện/nội dung từ Internet, chọn lọc và chuyển thể thành những câu
-chuyện được kể bằng tranh comic, phù hợp đăng tải trên mạng xã hội.
+[![Live Demo](https://img.shields.io/badge/Live-pengu.io.vn-D9381E?style=flat-square)](https://pengu.io.vn)
+[![Next.js 16](https://img.shields.io/badge/Frontend-Next.js_16_%2B_React_19-111111?style=flat-square&logo=next.js)](https://nextjs.org)
+[![NestJS 12](https://img.shields.io/badge/Backend-NestJS_12_%2B_TypeScript-111111?style=flat-square&logo=nestjs)](https://nestjs.com)
+[![Prisma 7](https://img.shields.io/badge/Database-PostgreSQL_17_%2B_Prisma_7-111111?style=flat-square&logo=prisma)](https://www.prisma.io)
+[![BullMQ](https://img.shields.io/badge/Queue-BullMQ_%2B_Redis-111111?style=flat-square&logo=redis)](https://bullmq.io)
+[![Status](https://img.shields.io/badge/Stage-Production_Core_Ready_(95%25)-2E7D32?style=flat-square)](#8-roadmap--b%C6%B0%E1%BB%9Bc-ti%E1%BA%BFp-theo-agent-harness--tool_call)
 
-### 1.1. Ý tưởng ban đầu
+[Tổng quan](#-1-tổng-quan--giá-trị-cốt-lõi) •
+[Pipeline E2E](#-2-end-to-end-production-pipeline) •
+[Tính năng nổi bật](#-3-các-tính-năng-nổi-bật) •
+[Kiến trúc & Tech Stack](#-4-kiến-trúc-hệ-thống--tech-stack) •
+[Cài đặt nhanh](#-6-cài-đặt--chạy-local) •
+[Roadmap](#-8-roadmap--bước-tiếp-theo-agent-harness--tool_call)
 
-Người dùng muốn xây dựng một dự án tự động hóa AI với quy trình tổng
-quát:
+</div>
 
-1.  Thu thập nội dung/câu chuyện từ các nguồn trên Internet.
-2.  Phân tích, đánh giá và chọn lọc những câu chuyện có tiềm năng.
-3.  Chuyển thể câu chuyện thành kịch bản ngắn phù hợp với hình thức
-    comic.
-4.  Lập storyboard, chia câu chuyện thành các panel/cảnh.
-5.  Tạo hình ảnh minh họa bằng AI.
-6.  Giữ phong cách hình ảnh và đặc điểm nhân vật nhất quán giữa các
-    panel.
-7.  Ghép hình ảnh, lời thoại và bố cục thành sản phẩm comic hoàn chỉnh.
-8.  Cho phép người dùng kiểm duyệt/chỉnh sửa trước khi xuất bản lên mạng
-    xã hội.
+---
 
-Hình thức đầu ra tham chiếu là comic kể chuyện đời thường bằng tranh vẽ
-đơn giản, nét tay, nhân vật tối giản, có khung truyện, lời dẫn và bong
-bóng thoại. Người dùng đã cung cấp các ảnh comic tiếng Việt làm ví dụ
-phong cách trình bày và cách kể chuyện.
+## 🎯 1. Tổng quan & Giá trị cốt lõi
 
-### 1.2. Định hướng đã chốt
+**Pengu** (*StoryCanvas*) là một nền tảng sản xuất **truyện tranh ngắn & visual carousel** ứng dụng AI theo kiến trúc **Human-in-the-Loop (Hybrid Automation)**.
 
-  -----------------------------------------------------------------------
-  Hạng mục                            Quyết định
-  ----------------------------------- -----------------------------------
-  Product purpose                     Social
+Thay vì phải làm thủ công qua 6–7 công cụ rời rạc (tìm ý tưởng → dịch & biên tập → chia khung kịch bản → viết prompt vẽ từng khung → ghép chữ tiếng Việt → xuất file & đăng bài), Pengu gom toàn bộ dây chuyền sản xuất nội dung vào **một phòng làm việc đồng nhất** theo phong cách thiết kế **Warm Archival Print / Editorial Darkroom**:
 
-  Automation mode                     Hybrid --- kết hợp tự động hóa và
-                                      bước kiểm duyệt/chỉnh sửa của con
-                                      người
+- **Cho nhà sáng tạo nội dung & đội ngũ media:** Rút ngắn thời gian làm một bộ truyện 6–12 slide từ hàng giờ xuống còn vài phút, hỗ trợ cả luồng **API tự động** lẫn luồng **$0 Web AI (Chrome Extension + Prompt Bridge)** không tốn chi phí sinh ảnh.
+- **Cho đội ngũ kỹ thuật & nhà tuyển dụng:** Minh họa trọn vẹn kiến trúc **Modular Monolith (NestJS)** kết hợp **Event-Driven Queue (BullMQ/Redis)**, **Plugin Registry Pattern** (tách biệt hướng kể chuyện và phong cách vẽ), **Multi-Provider AI Fallback Cascade**, **Server-side Sharp + SVG Rendering** chuẩn dấu tiếng Việt, và **Meta Graph API Auto-Publishing** với token mã hóa **AES-256-GCM**.
 
-  Visual style                        Consistent --- duy trì phong cách
-                                      hình ảnh và tính nhất quán nhân vật
+> **Trạng thái dự án:** Toàn bộ 6 chặng sản xuất cốt lõi từ **Săn truyện → Chấm điểm & Dịch song ngữ → Chuyển thể 6 hướng kể chuyện → Sinh ảnh Hybrid → Render 1080×1350 → Tự động đăng Facebook/Instagram** đã hoàn thiện và chạy thực tế. Chặng cuối duy nhất đang nằm trên roadmap là lớp **Autonomous Agent Harness & `tool_call`** để tự động hóa hoàn toàn không cần chạm tay.
 
-  Story sources                       Internet
+<!-- 📸 SCREENSHOT 01: Toàn cảnh Dashboard (01 Tổng quan) -->
+> **📸 [CHỖ CHÈN ẢNH 01 — Dashboard Tổng quan]**
+> Chụp toàn màn hình trang **01 Tổng quan** (nền Paper sáng hoặc Dark Ink, có linh vật Pengu nổi ở góc và các thẻ thống kê pipeline) → lưu tại `docs/assets/01-dashboard-overview.png` rồi thay dòng dưới thành:
+> `![Pengu Dashboard Overview](./docs/assets/01-dashboard-overview.png)`
 
-  Repository                          Monorepo
+---
 
-  First module                        Engine
+## 🔄 2. End-to-End Production Pipeline
 
-  Image generation                    API
-  -----------------------------------------------------------------------
+Mỗi bộ truyện trong Pengu đi qua **6 chặng sản xuất có kiểm soát**, kết hợp xử lý bất đồng bộ qua **BullMQ** và các điểm duyệt biên tập linh hoạt:
 
-### 1.3. Ý nghĩa các lựa chọn
+```mermaid
+flowchart LR
+    A["01. Săn truyện đa kênh<br/>RSS · Reddit · YouTube<br/>Apify · Telegram · Webhook"] --> B["02. Chấm điểm & Dịch<br/>Hook / Visual / Emotion<br/>Đề xuất Direction + Số khung"]
+    B --> C["03. Chuyển thể 6 Hướng<br/>6 Story Directions<br/>× ArtStyle Registry"]
+    C --> D["04. Storyboard & Vẽ tranh<br/>Multi-Provider Image API<br/>hoặc Chrome Ext ($0 Web AI)"]
+    D --> E["05. Render 1080×1350<br/>Sharp + SVG + Patrick Hand<br/>Borderless / Speech Bubble"]
+    E --> F["06. Xuất bản đa kênh<br/>ZIP Export<br/>Meta FB/IG Auto-Publish"]
 
--   **Social:** Đầu ra ưu tiên nội dung comic có thể đăng trên các nền
-    tảng mạng xã hội.
--   **Hybrid:** Không tự động xuất bản hoàn toàn ngay từ đầu. Hệ thống
-    tự động thu thập, phân tích, chuyển thể và tạo bản nháp; con người
-    có thể duyệt/chỉnh sửa.
--   **Consistent:** Cần thiết kế cơ chế giữ character identity, art
-    direction, palette, style và reference images xuyên suốt các panel.
--   **Internet:** Hệ thống cần có khả năng thu thập câu chuyện từ nguồn
-    trực tuyến, đồng thời lưu nguồn gốc và metadata.
--   **Monorepo:** Frontend, backend và shared packages nằm trong một
-    repository.
--   **Engine first:** Ưu tiên xây dựng nền tảng xử lý comic/workflow
-    trước các tính năng discovery/content intelligence đầy đủ.
--   **Image generation API:** Tạo ảnh qua API của nhà cung cấp, không
-    đặt mục tiêu tự host model trong MVP ban đầu.
-
-------------------------------------------------------------------------
-
-## 2. Các yêu cầu người dùng đã nêu trong cuộc trò chuyện
-
-### Yêu cầu 1 --- Ý tưởng dự án
-
-Người dùng mô tả mong muốn:
-
-> Xây dựng một dự án tự động hóa AI, thu thập nội dung/câu chuyện từ
-> nhiều nguồn, chọn lọc nội dung tốt, lên kế hoạch tạo các ảnh nội dung
-> và tạo ra sản phẩm là những câu chuyện được miêu tả bằng tranh.
-
-Người dùng muốn được tư vấn: - Các công việc cần thực hiện. - Những
-khoản đầu tư cần thiết. - Công nghệ nên sử dụng. - Pipeline tổng thể của
-hệ thống.
-
-### Yêu cầu 2 --- Định hướng sản phẩm
-
-Người dùng chọn: 1. Mục đích: social. 2. Tự động hóa: hybrid. 3. Phong
-cách hình ảnh: consistent. 4. Nguồn câu chuyện: Internet.
-
-Người dùng yêu cầu xây dựng: - Software Requirements Specification
-(SRS). - Kiến trúc kỹ thuật chi tiết. - Database schema. - Module
-breakdown. - Kế hoạch triển khai MVP.
-
-### Yêu cầu 3 --- Quyết định triển khai
-
-Người dùng chốt: - Repository: monorepo. - Module đầu tiên: engine. -
-Image generation: API.
-
-Người dùng yêu cầu viết Technical Specification và implementation plan
-cho Sprint 1, bao gồm: - Cấu trúc repository. - Package dependencies. -
-Docker Compose. - Prisma schema. - Các task theo thứ tự dependency. -
-Hướng dẫn triển khai từng bước.
-
-------------------------------------------------------------------------
-
-## 3. Product pipeline mục tiêu
-
-Pipeline tổng thể được định hướng như sau:
-
-``` text
-Internet Sources
-      |
-      v
-Content Collection
-      |
-      v
-Source Normalization & Deduplication
-      |
-      v
-Story Candidate Database
-      |
-      v
-Story Evaluation / Scoring
-      |
-      v
-Human Review & Selection
-      |
-      v
-Story Adaptation Engine
-      |
-      v
-Comic Script
-      |
-      v
-Storyboard Engine
-      |
-      v
-Character & Art Direction Setup
-      |
-      v
-Prompt Construction
-      |
-      v
-Image Generation API
-      |
-      v
-Image Review / Regeneration
-      |
-      v
-Comic Rendering Engine
-      |
-      v
-Human Review & Editing
-      |
-      v
-Social-ready Export
-      |
-      v
-Manual / Assisted Publishing
+    style A fill:#FAF7F2,stroke:#111111,stroke-width:1.5px,color:#111111
+    style B fill:#FAF7F2,stroke:#111111,stroke-width:1.5px,color:#111111
+    style C fill:#FAF7F2,stroke:#D9381E,stroke-width:2px,color:#111111
+    style D fill:#FAF7F2,stroke:#111111,stroke-width:1.5px,color:#111111
+    style E fill:#FAF7F2,stroke:#111111,stroke-width:1.5px,color:#111111
+    style F fill:#111111,stroke:#111111,stroke-width:1.5px,color:#FAF7F2
 ```
 
-### 3.1. Hybrid automation
+| Chặng | Đầu vào | Xử lý cốt lõi | Đầu ra |
+| :--- | :--- | :--- | :--- |
+| **01. Săn truyện** | RSS, Reddit, YouTube, Apify, Telegram, Webhook | Thu thập bất đồng bộ, lọc trùng 3 lớp (URL sạch + SHA-256 + Jaccard) | Ứng viên trong Hộp duyệt (`PENDING`) |
+| **02. Đánh giá & Dịch** | Ứng viên thô (tiếng Anh / Việt) | AI chấm điểm `0–100`, gợi ý Top-2 hướng kể chuyện & số khung tối ưu, dịch song ngữ chia chunk | Truyện chuẩn hóa trong Kho truyện |
+| **03. Thiết lập sáng tạo** | Truyện gốc đã duyệt | Chọn **Hướng kể chuyện (Direction)** độc lập với **Phong cách vẽ (ArtStyle)** | Cấu hình chuyển thể chuẩn format |
+| **04. Kịch bản & Vẽ tranh** | Bản thảo + Direction + ArtStyle | Sinh Storyboard (API hoặc Copy Prompt + Nhập JSON), tạo ảnh qua API Cascade hoặc Chrome Extension | Bộ ảnh gốc cho từng khung tranh |
+| **05. Render chữ & Bố cục** | Ảnh từng khung + Lời thoại / Dẫn chuyện | Sharp + SVG ép chữ tiếng Việt không lỗi dấu (`Patrick Hand`), hỗ trợ chế độ Doodle không viền | Bộ slide `1080×1350` (4:5) sắc nét |
+| **06. Xuất bản** | Bộ slide hoàn chỉnh + Caption | Tải gói `.zip` hoặc đăng/lên lịch trực tiếp lên Facebook Page & Instagram Business | Bài đăng đã xuất bản + lịch sử audit |
 
-Hệ thống không nên tự động xuất bản nội dung chưa được kiểm duyệt. Những
-điểm kiểm soát của con người nên gồm:
+---
 
--   Chọn câu chuyện phù hợp.
--   Duyệt nội dung chuyển thể.
--   Duyệt storyboard.
--   Duyệt ảnh hoặc yêu cầu regenerate.
--   Duyệt comic hoàn chỉnh trước khi đăng.
+## ✨ 3. Các tính năng nổi bật
 
-### 3.2. Phân biệt Engine và Content Intelligence
+### 3.1. Săn truyện đa kênh & Trend Radar (`02 Săn truyện`)
+Hệ thống thu thập tín hiệu nội dung thông minh, tổ chức gọn gàng thành 3 không gian: **Hộp duyệt (Inbox)**, **Trend Radar** và **Kho nguồn (Sources)**:
+- **Đa dạng nguồn dữ liệu:**
+  - **RSS & Blog:** Tự động bóc tách bài viết sạch bằng Mozilla Readability / Jina Reader.
+  - **Reddit Collector:** Đọc JSON API kèm cơ chế tự động fallback sang **Arctic Shift** khi Reddit chặn IP/404.
+  - **YouTube Intelligence:** Săn top bình luận giàu cảm xúc dưới các MV nhạc buồn (*YouTube Data API v3*) và bóc tách lời kể từ video Radio/Podcast (*pure-fetch CC transcript*).
+  - **Apify Async Viral Discovery:** Chạy Actor bất đồng bộ (Webhook + Polling) cho 3 kịch bản: *Facebook Confession*, *TikTok/Instagram Trend & Hook Radar*, và *Competitor Outlier Radar* (phát hiện bài nổ view `>= 2.5×` mức trung vị).
+  - **Cổng Ingest mở rộng:** Webhook API-Key (`n8n`, iOS Shortcuts) và **Telegram Bot trực tiếp** (gửi link/tin nhắn vào chat để đẩy thẳng về Hộp duyệt).
+  - **Story Seed Matrix Studio:** Sinh ý tưởng gốc theo ma trận chủ đề × bối cảnh × cảm xúc.
+- **Lọc trùng 3 lớp (3-Layer Deduplication):** Chuẩn hóa URL → Hash nội dung SHA-256 → So khớp độ tương đồng tiêu đề Jaccard, đảm bảo Hộp duyệt không bao giờ bị rác.
 
-**Comic Generation Engine** chịu trách nhiệm chuyển một câu chuyện đã
-chọn thành comic.
+<!-- 📸 SCREENSHOT 02: Hộp duyệt Săn truyện & Trend Radar -->
+> **📸 [CHỖ CHÈN ẢNH 02 — Săn truyện: Hộp duyệt & Trend Radar]**
+> Chụp 1 ảnh tab **Hộp duyệt** (hiển thị danh sách ứng viên + điểm AI + đề xuất hướng kể chuyện) và 1 ảnh tab **Trend Radar** (giao diện 2 cột danh sách Run bên trái + thẻ phân tích View/Share/Hook bên phải) → lưu tại:
+> - `docs/assets/02-discovery-inbox.png`
+> - `docs/assets/03-trend-radar.png`
 
-**Content Intelligence** chịu trách nhiệm tìm kiếm/thu thập câu chuyện
-trên Internet, đánh giá và đề xuất câu chuyện.
+---
 
-Để giảm phạm vi MVP, nên làm Engine trước với input là câu chuyện do
-người dùng nhập hoặc đưa vào. Sau đó mới tích hợp pipeline thu thập và
-chọn lọc nội dung từ Internet.
+### 3.2. Chấm điểm AI, Đề xuất Hướng kể chuyện & Dịch song ngữ có kiểm soát
+- **AI Scoring hiệu chuẩn (`0–100`):** Đánh giá 3 trục *Hook (Độ cuốn mở đầu)*, *Visual (Tiềm năng hình ảnh)*, *Emotion (Chiều sâu cảm xúc)* kèm lý do ngắn gọn.
+- **Advisory Direction & Panel Recommendation:** Tự động chấm `fitScore` và đề xuất Top-2 hướng kể chuyện kèm số khung tranh lý tưởng (`recommendedPanels`), có cơ chế heuristic `0ms` dự phòng nếu chưa gọi LLM. Người dùng luôn là người ra quyết định cuối cùng.
+- **Bàn duyệt dịch song ngữ (Side-by-Side Bilingual Review):** Dịch các truyện tiếng Anh dài bằng kỹ thuật chia chunk giữ nguyên mạch cảm xúc; lưu bản dịch tách biệt hoàn toàn với bản gốc và yêu cầu xác nhận bản quyền trước khi đưa vào sản xuất.
 
-------------------------------------------------------------------------
+<!-- 📸 SCREENSHOT 03: Bàn duyệt dịch song ngữ & Đề xuất Direction -->
+> **📸 [CHỖ CHÈN ẢNH 03 — Bàn duyệt dịch song ngữ]**
+> Chụp màn hình chi tiết một ứng viên tiếng Anh đã dịch xong (hiển thị 2 cột Gốc ↔ Bản dịch tiếng Việt + badge gợi ý Direction & số khung) → lưu tại `docs/assets/04-bilingual-review.png`.
 
-## 4. Technical direction đã đề xuất cho Sprint 1
+---
 
-### 4.1. Kiến trúc monorepo
+### 3.3. Kiến trúc Sáng tạo 2 Lớp: `6 Story Directions × ArtStyles`
+Một điểm nhấn kiến trúc quan trọng của Pengu là **tách biệt hoàn toàn (decouple)** giữa **Cách kể chuyện (Direction)** và **Phong cách mỹ thuật (ArtStyle)** thông qua `DirectionRegistry` dạng plugin:
 
-Đề xuất cấu trúc repository:
+| Story Direction | Đặc trưng kể chuyện | Phong cách vẽ tiêu biểu |
+| :--- | :--- | :--- |
+| **1. `CHARACTER_COMIC`** | Giữ nhất quán ngoại hình nhân vật qua nhiều khung thoại | Nét vẽ tay đời thường, Màu nước loang, Anime/Slice-of-life |
+| **2. `SYMBOLIC_ABSTRACT`** | Mỗi khung là một ẩn dụ thị giác tối giản, không cần khóa nhân vật | **Doodle 1 Màu Điểm Nhấn** (nét mực đen + 1 màu nhấn đỏ/vàng trên nền trắng), Chì than giấy nhám |
+| **3. `POV_FIRST_PERSON`** | Góc nhìn thứ nhất nhập vai (đôi tay, màn hình điện thoại, khung cửa sổ) | Nét vẽ tay đời thường, Chì than, Màu nước |
+| **4. `SINGLE_OBJECT_TIMELINE`** | Kể chuyện qua sự thay đổi của một vật kỷ niệm theo thời gian | Màu nước loang, Doodle tối giản |
+| **5. `TEXT_MESSAGE_DIARY`** | Nhật ký tin nhắn / lá thư chưa gửi xen kẽ khung minh họa tâm trạng | Doodle tối giản, Chì than giấy nhám |
+| **6. `LISTICLE_HEALING`** | Chuỗi bài học / điều chữa lành theo nhịp liệt kê ngắn gọn | Doodle 1 Màu Điểm Nhấn, Màu nước loang |
 
-``` text
-StoryCanvas/
+Mỗi `ArtStyle` khai báo danh sách `supportedDirections` nên việc mở rộng hướng kể chuyện thứ 7, thứ 8 sau này chỉ cần đăng ký thêm một plugin mới mà không phải sửa lõi hệ thống.
+
+<!-- 📸 SCREENSHOT 04: Chọn Hướng kể chuyện & Phong cách trong Chi tiết Truyện -->
+> **📸 [CHỖ CHÈN ẢNH 04 — Bộ chọn 6 Hướng kể chuyện × Phong cách]**
+> Chụp màn hình tạo Comic từ Kho truyện (có thẻ 6 Direction, badge AI gợi ý `fitScore` + số khung đề xuất, và danh sách ArtStyle tự lọc theo Direction) → lưu tại `docs/assets/05-direction-style-picker.png`.
+
+---
+
+### 3.4. Điều phối AI Hybrid: API Cascade + `$0` Web AI Bridge (Chrome Extension)
+Pengu được thiết kế thực dụng để tối ưu chi phí vận hành mà vẫn linh hoạt tối đa:
+- **Multi-Provider LLM Router:** Hỗ trợ chuyển đổi mượt giữa **Google Gemini**, **OpenAI-compatible API** (như `FIT-AI Qwen-27B` nội bộ), và bộ Fallback nội sinh.
+- **Không ép gọi API tự động ở Storyboard:** Người dùng chọn giữa **Gọi API trực tiếp** hoặc **Copy Prompt → dán vào ChatGPT/Gemini Web → Nhập JSON Storyboard** (tích hợp bộ parse JSON chịu lỗi + Zod coercion chống hỏng format từ LLM).
+- **Multi-Provider Image API Cascade:** Tự động thử lần lượt Cloudflare Flux → HuggingFace → Together → Pollinations → Gemini / OpenAI khi một nhà cung cấp hết hạn mức.
+- **Chrome Extension Bridge (`tools/web-ai-assistant-extension`):** Tiện ích trình duyệt tự động kết nối giữa giao diện Pengu và tab Gemini/ChatGPT Web để nạp prompt, nhận ảnh AI sinh ra và **đẩy ngược thẳng về đúng khung tranh trên Pengu với chi phí $0**.
+- **2 chế độ xử lý chữ:** Cho phép chỉnh sửa lời thoại trực tiếp ở bước Vẽ tranh, hoặc bật tùy chọn nhúng chữ thẳng vào prompt để AI vẽ luôn chữ (bỏ qua bước render hậu kỳ).
+
+<!-- 📸 SCREENSHOT 05: Xưởng Comic (Storyboard / Vẽ tranh / Extension Bridge) -->
+> **📸 [CHỖ CHÈN ẢNH 05 — Xưởng Comic & Chrome Extension Bridge]**
+> Chụp giao diện **04 Xưởng Comic** hiển thị danh sách khung tranh, nút Sửa lời, nút Copy Prompt / Nhập JSON, và thanh điều khiển kết nối Chrome Extension → lưu tại `docs/assets/06-comic-workspace.png`.
+
+---
+
+### 3.5. Server-Side Comic Renderer (`Sharp + SVG`) & Chuẩn tiếng Việt
+- **Xuất ảnh chuẩn mạng xã hội:** Tự động dàn trang ở độ phân giải `1080×1350` (tỷ lệ 4:5 tối ưu hiển thị dọc trên Facebook, Instagram, TikTok Carousel), hỗ trợ thêm bố cục cuộn dọc (Vertical Strip) và lưới `2×2`.
+- **Chữ viết tay tiếng Việt chuẩn dấu:** Đóng gói sẵn font `PatrickHand-Regular.ttf` ngay trong Docker image (`fontconfig`), loại bỏ hoàn toàn lỗi vỡ dấu tiếng Việt trên Linux container.
+- **Chế độ Borderless Whitespace-Preserving (cho Symbolic Doodle):** Tự động đặt chữ vào vùng trắng (`TEXT_TOP` / `TEXT_CENTER` / `TEXT_BOTTOM`) không đóng khung cứng, không phóng nhỏ méo tranh.
+- **Quản lý phiên bản & dọn rác thông minh:** Tự đồng bộ ảnh bìa khi re-render phiên bản mới và dọn dẹp file mồ côi trên Object Storage (S3/MinIO/R2).
+
+<!-- 📸 SCREENSHOT 06: Thành phẩm thực tế 1080x1350 (Character Comic & Symbolic Doodle) -->
+> **📸 [CHỖ CHÈN ẢNH 06 — Bộ slide thành phẩm `1080×1350`]**
+> Ghép hoặc chèn 2–3 slide thành phẩm thực tế đẹp nhất của bạn (1 bộ **Character Comic** và 1 bộ **Symbolic Abstract Doodle** có chữ tiếng Việt viết tay) → lưu tại:
+> - `docs/assets/07-sample-output-character.png`
+> - `docs/assets/08-sample-output-doodle.png`
+
+---
+
+### 3.6. Xuất bản đa kênh (ZIP + Meta Graph API) & Linh vật Pengu tương tác
+- **Meta Auto-Publish & Native Scheduling:** Kết nối trực tiếp **Facebook Page** (đăng bài nhiều ảnh) và **Instagram Business** (Carousel tối đa 10 ảnh) qua Meta Graph API v21+, hỗ trợ đăng ngay hoặc hẹn giờ native, theo dõi trạng thái qua BullMQ và mã hóa toàn bộ Access Token bằng **AES-256-GCM**.
+- **Event-Driven Pengu Mascot:** Linh vật chim cánh cụt Pengu có thể kéo-thả tự do trên màn hình, tự động đổi biểu cảm và lời thoại theo từng sự kiện hoàn thành trong pipeline (săn truyện xong, dịch xong, render xong, đăng bài thành công...).
+
+<!-- 📸 SCREENSHOT 07: Bảng Xuất bản Meta FB/IG & Linh vật Pengu -->
+> **📸 [CHỖ CHÈN ẢNH 07 — Xuất bản Facebook/Instagram & Mascot Pengu]**
+> Chụp màn hình modal/panel **Xuất bản** (hiển thị tài khoản FB/IG đã kết nối, preview caption + lịch sử đăng) và góc màn hình có linh vật Pengu đang hiện lời thoại → lưu tại `docs/assets/09-publish-and-mascot.png`.
+
+---
+
+## 🏗️ 4. Kiến trúc hệ thống & Tech Stack
+
+### Sơ đồ triển khai (Production Topology)
+
+```mermaid
+flowchart TB
+    subgraph Client["Frontend & Browser"]
+        WEB["Next.js 16 + React 19 + Tailwind v4<br/>(Vercel — pengu.io.vn)"]
+        EXT["Chrome Extension Bridge<br/>(Gemini / ChatGPT Web $0 Art)"]
+    end
+
+    subgraph Core["Backend Modular Monolith (Render Docker)"]
+        API["NestJS 12 REST API + Swagger<br/>(Prisma 7 + Sharp/SVG Renderer)"]
+        WORKER["BullMQ Workers<br/>(Discovery · Adapt · Render · Publish)"]
+    end
+
+    subgraph Data["Data & External Services"]
+        PG[("PostgreSQL 17<br/>(Supabase)")]
+        REDIS[("Redis<br/>(Upstash)")]
+        S3[("Object Storage<br/>(Supabase S3 / R2 / MinIO)")]
+        AI["AI Providers<br/>(Gemini · FIT-AI Qwen · Flux/HF)"]
+        META["Meta Graph API<br/>(Facebook Page & Instagram)"]
+        APIFY["Apify Cloud Actors<br/>(TikTok · IG · FB Viral)"]
+    end
+
+    WEB <-->|REST / JSON| API
+    EXT <-->|Direct Upload / Sync| API
+    API <--> PG
+    API <--> REDIS
+    API <--> S3
+    WORKER <--> REDIS
+    WORKER <--> PG
+    WORKER <--> S3
+    WORKER --> AI
+    WORKER --> META
+    WORKER <-->|Async Run + Webhook| APIFY
+```
+
+### Tech Stack chi tiết
+
+| Lớp | Công nghệ | Vai trò |
+| :--- | :--- | :--- |
+| **Frontend** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 | Giao diện Editorial Darkroom/Paper, quản lý state & polling pipeline |
+| **Backend** | NestJS 12, TypeScript, Zod, Class-Validator, Swagger/OpenAPI | Modular Monolith API (`/api/v1/*`), validation, bảo mật & orchestration |
+| **Database** | PostgreSQL 17, Prisma 7 ORM | Lưu trữ nguồn săn, ứng viên, bản dịch, truyện, phiên bản comic, publish logs |
+| **Async Queue** | BullMQ + Redis (Upstash / Local Docker) | Xử lý tác vụ nặng không nghẽn request (crawl, dịch, vẽ, render, đăng bài) |
+| **Media & Render** | Sharp, SVG Compositing, `PatrickHand-Regular.ttf`, Archiver (ZIP) | Dàn trang `1080×1350`, nhúng chữ tiếng Việt, nén gói xuất bản |
+| **Storage** | Pluggable Storage Driver (`Local`, `MinIO`, `Supabase S3`, `Cloudflare R2`) | Lưu trữ ảnh gốc, ảnh render, style reference và file xuất |
+| **Automation Bridge** | Chrome Extension (Manifest V3) | Cầu nối tương tác với Gemini / ChatGPT Web cho luồng sinh ảnh `$0` |
+| **Testing & Quality** | Vitest (37 unit tests), Strict TypeScript (`tsc --noEmit`) | Kiểm thử collector, renderer, storage, social publisher & core ops |
+
+---
+
+## 📁 5. Cấu trúc Monorepo
+
+```text
+story-canvas/
 ├── apps/
-│   ├── web/                    # Next.js frontend
-│   └── api/                    # NestJS backend
-│       ├── prisma/
-│       │   ├── schema.prisma
-│       │   └── migrations/
+│   ├── web/                          # Next.js 16 Frontend (App Router, Editorial UI, Mascot System)
+│   └── api/                          # NestJS 12 Backend
+│       ├── prisma/                   # Prisma 7 schema & migrations
 │       └── src/
-│           ├── database/
-│           ├── modules/
-│           ├── queue/
-│           ├── workflows/
-│           └── generated/
-├── packages/
-│   └── contracts/              # Shared DTOs, schemas and types
-│       └── src/
-│           ├── story/
-│           ├── comic/
-│           └── generation/
-├── infrastructure/
-│   ├── docker/
-│   └── scripts/
-├── docs/
-│   └── ADR/
-├── docker-compose.yml
-├── pnpm-workspace.yaml
-├── package.json
-├── .npmrc
-├── .nvmrc
-├── .env.example
-├── .gitignore
-└── README.md
+│           ├── core/                 # Config, Logger, Prisma, Storage (Local/S3/R2), Crypto (AES-256-GCM)
+│           └── modules/
+│               ├── ai/               # Multi-provider LLM & Image Router + Prompt Engineering
+│               ├── discovery/        # RSS, Reddit, YouTube, Apify, Telegram, Webhook, Scoring, Translate
+│               ├── stories/          # Kho truyện & quản lý bản thảo
+│               ├── comics/           # 6-Direction Registry, Adaptation, Storyboard, Versioning
+│               ├── art-styles/       # Quản lý phong cách vẽ & mapping supportedDirections
+│               ├── renderer/         # Sharp + SVG 1080x1350 Renderer + Bundled Vietnamese Fonts
+│               ├── export/           # Đóng gói ZIP & tải xuống
+│               └── publish/          # Meta OAuth, Facebook Page & Instagram Carousel Auto-Publish
+├── tools/
+│   └── web-ai-assistant-extension/   # Chrome Extension (MV3) cầu nối Gemini / ChatGPT Web
+├── docs/                             # Tài liệu kiến trúc, pipeline, plans, issues & assets
+├── docker-compose.yml                # Hạ tầng local: PostgreSQL 17 + Redis + MinIO
+└── Dockerfile                        # Multi-stage Docker build (node:22-bookworm-slim + fontconfig)
 ```
 
-### 4.2. Công nghệ được đề xuất
+---
 
-  Layer               Technology                      Vai trò
-  ------------------- ------------------------------- ------------------------------------
-  Monorepo            pnpm workspaces                 Quản lý workspace
-  Frontend            Next.js + TypeScript            Dashboard/editor
-  Backend             NestJS + TypeScript             API và business logic
-  Database            PostgreSQL                      Dữ liệu nghiệp vụ
-  ORM                 Prisma 7                        Schema, migration, database access
-  Queue               BullMQ                          Background jobs
-  Queue backend       Redis                           Queue state/cache
-  Image processing    Sharp                           Resize/composite/export
-  Validation          Zod, class-validator            Input/schema validation
-  API documentation   Swagger                         API docs
-  Infrastructure      Docker Compose                  PostgreSQL và Redis local
-  Image generation    External image generation API   Sinh hình ảnh
-  Shared contracts    Internal workspace package      Chia sẻ types/schema
+## 🚀 6. Cài đặt & Chạy Local
 
-**Node.js:** đề xuất dùng Node.js 24.x.\
-**pnpm:** đề xuất pnpm 10.x.\
-**Docker:** Docker Desktop trên Windows 11.
+### Yêu cầu môi trường
+- **Node.js** `>= 22.12`
+- **pnpm** `10.x` (`corepack enable`)
+- **Docker Desktop** (để chạy PostgreSQL, Redis, MinIO ở local)
 
-> Dependency versions cần được kiểm tra lại tại thời điểm cài đặt. Không
-> được mặc định một version được nêu trong tài liệu này vẫn là version
-> mới nhất hoặc tương thích tuyệt đối. Commit lockfile sau khi cài đặt
-> và chạy build/test.
+### Các bước khởi chạy
 
-------------------------------------------------------------------------
-
-## 5. Docker Compose --- Sprint 1
-
-### 5.1. Phạm vi infrastructure
-
-Sprint 1 chỉ cần: - PostgreSQL 17. - Redis 7.4.
-
-Chưa cần: - RabbitMQ --- BullMQ đã sử dụng Redis. - Kubernetes. -
-Elasticsearch. - MinIO --- có thể bổ sung storage adapter sau khi có nhu
-cầu cụ thể.
-
-Frontend và backend chạy trực tiếp trên Windows trong development;
-Docker quản lý infrastructure.
-
-### 5.2. `docker-compose.yml`
-
-``` yaml
-services:
-  postgres:
-    image: postgres:17-alpine
-    container_name: storycanvas-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  redis:
-    image: redis:7.4-alpine
-    container_name: storycanvas-redis
-    restart: unless-stopped
-    command: redis-server --appendonly yes
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-volumes:
-  postgres_data:
-  redis_data:
-```
-
-### 5.3. `.env.example`
-
-``` env
-NODE_ENV=development
-API_PORT=4000
-WEB_PORT=3000
-
-POSTGRES_USER=storycanvas
-POSTGRES_PASSWORD=change_me
-POSTGRES_DB=storycanvas
-
-DATABASE_URL=postgresql://storycanvas:change_me@localhost:5432/storycanvas?schema=public
-
-REDIS_HOST=localhost
-REDIS_PORT=6379
-
-GEMINI_API_KEY=
-OPENAI_API_KEY=
-
-STORAGE_PROVIDER=local
-STORAGE_LOCAL_PATH=./storage
-```
-
-Tạo `.env` từ file mẫu:
-
-``` powershell
-Copy-Item .env.example .env
-```
-
-Không commit `.env` hoặc API keys lên Git.
-
-### 5.4. Khởi động và kiểm tra
-
-``` powershell
-docker compose up -d
-docker compose ps
-```
-
-Kiểm tra PostgreSQL:
-
-``` powershell
-docker exec -it storycanvas-postgres psql -U storycanvas -d storycanvas
-```
-
-Trong psql:
-
-``` sql
-SELECT version();
-\q
-```
-
-Kiểm tra Redis:
-
-``` powershell
-docker exec -it storycanvas-redis redis-cli ping
-```
-
-Kết quả mong đợi:
-
-``` text
-PONG
-```
-
-------------------------------------------------------------------------
-
-## 6. Database design --- Prisma schema
-
-### 6.1. Các nguyên tắc thiết kế
-
-1.  UUID làm primary key.
-2.  Timestamp lưu UTC.
-3.  Một lần tạo ảnh tương ứng một GenerationJob.
-4.  Chỉnh sửa storyboard có thể tạo ComicVersion mới.
-5.  Ảnh binary lưu trong object storage; PostgreSQL lưu metadata và
-    storage key.
-6.  Workflow nghiệp vụ được lưu trong database; Redis/BullMQ không phải
-    nguồn dữ liệu nghiệp vụ duy nhất.
-
-### 6.2. ERD
-
-``` mermaid
-erDiagram
-    STORIES ||--o{ COMICS : adapted_into
-    STORIES ||--o{ CHARACTERS : contains
-
-    ART_STYLES ||--o{ CHARACTERS : defines
-    ART_STYLES ||--o{ COMICS : applies
-
-    CHARACTERS ||--o{ CHARACTER_REFERENCES : has
-    CHARACTERS ||--o{ PANEL_CHARACTERS : appears_in
-
-    COMICS ||--o{ COMIC_VERSIONS : versions
-    COMIC_VERSIONS ||--o{ PANELS : contains
-
-    PANELS ||--o{ PANEL_CHARACTERS : assigns
-    PANELS ||--o{ ASSETS : generates
-    PANELS ||--o{ GENERATION_JOBS : processed_by
-
-    COMICS ||--o{ WORKFLOW_RUNS : tracks
-    WORKFLOW_RUNS ||--o{ GENERATION_JOBS : contains
-```
-
-### 6.3. Prisma schema --- bản khởi đầu
-
-Đường dẫn: `apps/api/prisma/schema.prisma`
-
-``` prisma
-generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
-}
-
-datasource db {
-  provider = "postgresql"
-}
-
-enum StoryStatus {
-  DRAFT
-  READY
-  ARCHIVED
-}
-
-enum ComicStatus {
-  DRAFT
-  QUEUED
-  GENERATING
-  NEEDS_REVIEW
-  APPROVED
-  FAILED
-}
-
-enum WorkflowStatus {
-  PENDING
-  RUNNING
-  COMPLETED
-  FAILED
-  CANCELLED
-}
-
-enum PanelStatus {
-  PENDING
-  GENERATING
-  GENERATED
-  APPROVED
-  FAILED
-}
-
-enum GenerationJobStatus {
-  PENDING
-  ACTIVE
-  COMPLETED
-  FAILED
-  CANCELLED
-}
-
-enum AssetType {
-  CHARACTER_REFERENCE
-  PANEL_IMAGE
-  COMIC_PAGE
-  COMIC_EXPORT
-}
-
-model Story {
-  id           String      @id @default(uuid()) @db.Uuid
-  title        String      @db.VarChar(500)
-  sourceUrl    String?     @db.Text
-  sourceTitle  String?     @db.Text
-  originalText String?     @db.Text
-  summary      String?     @db.Text
-  coreConflict String?     @db.Text
-  ending       String?     @db.Text
-  language     String      @default("vi") @db.VarChar(10)
-  status       StoryStatus @default(DRAFT)
-  metadata     Json        @default("{}")
-  characters   Character[]
-  comics       Comic[]
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-
-  @@index([status, createdAt])
-  @@map("stories")
-}
-
-model ArtStyle {
-  id             String   @id @default(uuid()) @db.Uuid
-  name           String   @db.VarChar(255)
-  slug           String   @unique @db.VarChar(100)
-  description    String?  @db.Text
-  basePrompt     String   @db.Text
-  negativePrompt String?  @db.Text
-  colorPalette   Json     @default("{}")
-  visualRules    Json     @default("{}")
-  isDefault      Boolean  @default(false)
-  isActive       Boolean  @default(true)
-  characters     Character[]
-  comics         Comic[]
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@map("art_styles")
-}
-
-model Character {
-  id          String   @id @default(uuid()) @db.Uuid
-  storyId     String?  @db.Uuid
-  artStyleId  String?  @db.Uuid
-  name        String   @db.VarChar(255)
-  description String?  @db.Text
-  appearance  Json
-  personality Json     @default("{}")
-  clothing    Json     @default("{}")
-
-  story Story? @relation(
-    fields: [storyId],
-    references: [id],
-    onDelete: SetNull
-  )
-
-  artStyle ArtStyle? @relation(
-    fields: [artStyleId],
-    references: [id],
-    onDelete: SetNull
-  )
-
-  references CharacterReference[]
-  panelLinks PanelCharacter[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([storyId])
-  @@map("characters")
-}
-
-model CharacterReference {
-  id            String   @id @default(uuid()) @db.Uuid
-  characterId   String   @db.Uuid
-  storageKey    String   @db.Text
-  referenceType String   @default("CHARACTER_SHEET")
-  isPrimary     Boolean  @default(false)
-  metadata      Json     @default("{}")
-
-  character Character @relation(
-    fields: [characterId],
-    references: [id],
-    onDelete: Cascade
-  )
-
-  createdAt DateTime @default(now())
-
-  @@index([characterId])
-  @@map("character_references")
-}
-
-model Comic {
-  id         String      @id @default(uuid()) @db.Uuid
-  storyId    String      @db.Uuid
-  artStyleId String      @db.Uuid
-  title      String      @db.VarChar(500)
-  status     ComicStatus @default(DRAFT)
-
-  story Story @relation(
-    fields: [storyId],
-    references: [id],
-    onDelete: Restrict
-  )
-
-  artStyle ArtStyle @relation(
-    fields: [artStyleId],
-    references: [id],
-    onDelete: Restrict
-  )
-
-  versions  ComicVersion[]
-  workflows WorkflowRun[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([status, createdAt])
-  @@map("comics")
-}
-
-model ComicVersion {
-  id            String   @id @default(uuid()) @db.Uuid
-  comicId       String   @db.Uuid
-  versionNumber Int
-  layoutType    String   @default("VERTICAL")
-  outputFormat  String   @default("PNG")
-  totalPanels   Int      @default(0)
-  canvasWidth   Int      @default(1080)
-  canvasHeight  Int      @default(1350)
-
-  comic Comic @relation(
-    fields: [comicId],
-    references: [id],
-    onDelete: Cascade
-  )
-
-  panels Panel[]
-
-  createdAt DateTime @default(now())
-
-  @@unique([comicId, versionNumber])
-  @@map("comic_versions")
-}
-
-model Panel {
-  id                     String      @id @default(uuid()) @db.Uuid
-  comicVersionId         String      @db.Uuid
-  panelNumber            Int
-  sceneDescription       String?     @db.Text
-  actionDescription      String?     @db.Text
-  expressionDescription  String?     @db.Text
-  cameraAngle            String?     @db.VarChar(100)
-  background             String?     @db.Text
-  narration              String?     @db.Text
-  dialogue               Json        @default("[]")
-  imagePrompt            String?     @db.Text
-  status                 PanelStatus @default(PENDING)
-
-  comicVersion ComicVersion @relation(
-    fields: [comicVersionId],
-    references: [id],
-    onDelete: Cascade
-  )
-
-  characters     PanelCharacter[]
-  assets         Asset[]
-  generationJobs GenerationJob[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([comicVersionId, panelNumber])
-  @@map("panels")
-}
-
-model PanelCharacter {
-  panelId     String @db.Uuid
-  characterId String @db.Uuid
-  action      String? @db.Text
-  expression  String? @db.Text
-
-  panel Panel @relation(
-    fields: [panelId],
-    references: [id],
-    onDelete: Cascade
-  )
-
-  character Character @relation(
-    fields: [characterId],
-    references: [id],
-    onDelete: Cascade
-  )
-
-  @@id([panelId, characterId])
-  @@map("panel_characters")
-}
-
-model Asset {
-  id         String    @id @default(uuid()) @db.Uuid
-  panelId    String?   @db.Uuid
-  type       AssetType
-  storageKey String    @unique @db.Text
-  mimeType   String?   @db.VarChar(100)
-  width      Int?
-  height     Int?
-  fileSize   BigInt?
-  checksum   String?   @db.VarChar(64)
-  isSelected Boolean   @default(false)
-  metadata   Json      @default("{}")
-
-  panel Panel? @relation(
-    fields: [panelId],
-    references: [id],
-    onDelete: SetNull
-  )
-
-  outputJobs GenerationJob[] @relation("JobOutput")
-
-  createdAt DateTime @default(now())
-
-  @@index([panelId, type])
-  @@map("assets")
-}
-
-model WorkflowRun {
-  id          String         @id @default(uuid()) @db.Uuid
-  comicId     String         @db.Uuid
-  status      WorkflowStatus @default(PENDING)
-  currentStep String?        @db.VarChar(100)
-  input       Json           @default("{}")
-  result      Json?
-  error       String?        @db.Text
-  startedAt   DateTime?
-  completedAt DateTime?
-
-  comic Comic @relation(
-    fields: [comicId],
-    references: [id],
-    onDelete: Cascade
-  )
-
-  jobs GenerationJob[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([status, createdAt])
-  @@map("workflow_runs")
-}
-
-model GenerationJob {
-  id                String              @id @default(uuid()) @db.Uuid
-  workflowRunId     String?             @db.Uuid
-  panelId           String              @db.Uuid
-  outputAssetId     String?             @db.Uuid
-  provider          String              @db.VarChar(100)
-  modelName         String              @db.VarChar(150)
-  prompt            String              @db.Text
-  input             Json                @default("{}")
-  status            GenerationJobStatus @default(PENDING)
-  attemptNumber     Int                 @default(0)
-  maxAttempts       Int                 @default(3)
-  estimatedCost     Decimal?            @db.Decimal(12, 6)
-  actualCost        Decimal?            @db.Decimal(12, 6)
-  providerRequestId String?             @db.VarChar(255)
-  errorMessage      String?             @db.Text
-
-  workflowRun WorkflowRun? @relation(
-    fields: [workflowRunId],
-    references: [id],
-    onDelete: SetNull
-  )
-
-  panel Panel @relation(
-    fields: [panelId],
-    references: [id],
-    onDelete: Cascade
-  )
-
-  outputAsset Asset? @relation(
-    "JobOutput",
-    fields: [outputAssetId],
-    references: [id],
-    onDelete: SetNull
-  )
-
-  createdAt   DateTime @default(now())
-  completedAt DateTime?
-
-  @@index([status, createdAt])
-  @@index([panelId])
-  @@map("generation_jobs")
-}
-```
-
-### 6.4. Giải thích các quyết định database
-
-**Story và Comic tách biệt:** Một câu chuyện có thể được chuyển thể
-thành nhiều comic, ví dụ bản 4 panels, 6 panels hoặc một bản dài hơn.
-
-**ComicVersion:** Khi chỉnh sửa storyboard, có thể tạo version mới thay
-vì ghi đè phiên bản cũ.
-
-**Character tái sử dụng:** `storyId` nullable cho phép nhân vật được tạo
-độc lập và dùng lại. Nếu sau này cần phạm vi tái sử dụng rõ ràng, bổ
-sung quan hệ Character--Comic.
-
-**GenerationJob:** Một panel có thể được generate nhiều lần. Mỗi lần cần
-lưu prompt, provider, model, chi phí, trạng thái và output riêng.
-
-**Asset:** Database chỉ lưu storage key và metadata, không chứa file ảnh
-binary.
-
-**Cần cải thiện trước production:** - Bổ sung cơ chế bảo đảm mỗi panel
-chỉ có một asset được chọn tại một thời điểm. - Bổ sung generation
-provider/model metadata đầy đủ. - Xem xét lưu prompt version và model
-parameters. - Cân nhắc soft-delete/audit log. - Xem xét tách asset
-selection thành bảng/quan hệ rõ ràng nếu cần lịch sử duyệt ảnh. - Bổ
-sung unique/index/constraint phù hợp với truy vấn thực tế. - Xác minh
-schema bằng Prisma validate, generate và migration trên database sạch.
-
-### 6.5. Prisma 7 configuration
-
-File `apps/api/prisma.config.ts`:
-
-``` typescript
-import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
-
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  migrations: {
-    path: "prisma/migrations"
-  },
-  datasource: {
-    url: env("DATABASE_URL")
-  }
-});
-```
-
-Prisma Service được đề xuất:
-
-`apps/api/src/database/prisma.service.ts`
-
-``` typescript
-import {
-  Injectable,
-  OnModuleDestroy,
-  OnModuleInit
-} from "@nestjs/common";
-
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client";
-
-@Injectable()
-export class PrismaService
-  extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
-{
-  constructor() {
-    const connectionString = process.env.DATABASE_URL;
-
-    if (!connectionString) {
-      throw new Error("DATABASE_URL is not configured");
-    }
-
-    const adapter = new PrismaPg({
-      connectionString
-    });
-
-    super({ adapter });
-  }
-
-  async onModuleInit() {
-    await this.$connect();
-  }
-
-  async onModuleDestroy() {
-    await this.$disconnect();
-  }
-}
-```
-
-`apps/api/src/database/prisma.module.ts`:
-
-``` typescript
-import { Global, Module } from "@nestjs/common";
-import { PrismaService } from "./prisma.service";
-
-@Global()
-@Module({
-  providers: [PrismaService],
-  exports: [PrismaService]
-})
-export class PrismaModule {}
-```
-
-Các lệnh:
-
-``` powershell
-pnpm --filter @storycanvas/api prisma migrate dev --name init
-pnpm --filter @storycanvas/api prisma generate
-pnpm --filter @storycanvas/api prisma studio
-```
-
-> Cần kiểm tra chính xác generated client import path và ESM
-> configuration theo phiên bản Prisma 7 được cài thực tế. Không nên sao
-> chép cấu hình một cách máy móc nếu generator output hoặc module
-> resolution khác.
-
-------------------------------------------------------------------------
-
-## 7. Queue & Workflow Foundation
-
-### 7.1. Vì sao dùng queue?
-
-Không gọi LLM/image API trực tiếp trong HTTP Controller. Những tác vụ
-generation có thể mất nhiều thời gian, lỗi mạng hoặc cần retry.
-
-Controller chỉ: 1. Nhận request. 2. Gọi service tạo dữ liệu nghiệp vụ.
-3. Tạo workflow. 4. Enqueue job. 5. Trả HTTP 202 cùng workflow ID.
-
-Worker xử lý tác vụ nền.
-
-### 7.2. Flow
-
-``` mermaid
-sequenceDiagram
-    participant FE as Next.js
-    participant API as NestJS
-    participant DB as PostgreSQL
-    participant R as Redis/BullMQ
-    participant W as Worker
-
-    FE->>API: POST /comics
-    API->>DB: Create Comic
-    API->>DB: Create WorkflowRun
-    API->>R: Add generation job
-    API-->>FE: 202 Accepted + workflowId
-
-    W->>R: Consume job
-    W->>DB: Update workflow status
-    W->>R: Complete job
-    FE->>API: GET /workflows/:id
-    API->>DB: Read status
-    API-->>FE: Workflow status
-```
-
-### 7.3. Cài package
-
-``` powershell
-pnpm --filter @storycanvas/api add @nestjs/bullmq bullmq
-```
-
-### 7.4. Queue module
-
-``` typescript
-import { Module } from "@nestjs/common";
-import { BullModule } from "@nestjs/bullmq";
-
-@Module({
-  imports: [
-    BullModule.forRoot({
-      connection: {
-        host: process.env.REDIS_HOST ?? "localhost",
-        port: Number(process.env.REDIS_PORT ?? 6379)
-      }
-    }),
-
-    BullModule.registerQueue({
-      name: "comic-generation"
-    })
-  ],
-  exports: [BullModule]
-})
-export class QueueModule {}
-```
-
-### 7.5. Queue service
-
-``` typescript
-import { Injectable } from "@nestjs/common";
-import { InjectQueue } from "@nestjs/bullmq";
-import { Queue } from "bullmq";
-
-@Injectable()
-export class ComicQueueService {
-  constructor(
-    @InjectQueue("comic-generation")
-    private readonly queue: Queue
-  ) {}
-
-  async enqueue(comicId: string, workflowId: string) {
-    return this.queue.add(
-      "create-comic",
-      {
-        comicId,
-        workflowId
-      },
-      {
-        jobId: `comic-${comicId}-${workflowId}`,
-        attempts: 3,
-        backoff: {
-          type: "exponential",
-          delay: 2000
-        },
-        removeOnComplete: {
-          age: 86400
-        },
-        removeOnFail: {
-          age: 604800
-        }
-      }
-    );
-  }
-}
-```
-
-### 7.6. Reliability requirement
-
-Trong production: - Worker phải idempotent. - Database là nguồn trạng
-thái nghiệp vụ chính. - Redis job state không thay thế WorkflowRun. -
-Cần xử lý tình huống database commit thành công nhưng enqueue Redis thất
-bại. - Có thể dùng transactional outbox khi hệ thống cần độ tin cậy cao
-hơn. - Không retry toàn bộ comic nếu chỉ một panel thất bại. - Retry
-phải có giới hạn và backoff. - Cần log workflow ID, job ID và provider
-request ID.
-
-------------------------------------------------------------------------
-
-## 8. Implementation guide --- Windows 11 / PowerShell
-
-### Phase 0 --- Kiểm tra môi trường
-
-Chạy:
-
-``` powershell
-node -v
-npm -v
-pnpm -v
-docker --version
-docker compose version
-git --version
-```
-
-Baseline đề xuất: - Node.js 24.x. - pnpm 10.x. - Docker Desktop đang
-chạy. - Git đã cài.
-
-Nếu chưa có pnpm:
-
-``` powershell
-npm install -g pnpm@10
-```
-
-### Phase 1 --- Khởi tạo repository
-
-Đường dẫn dự kiến:
-
-``` text
-D:\document\projects\start-up\StoryCanvas
-```
-
-PowerShell:
-
-``` powershell
-New-Item -ItemType Directory -Force "D:\document\projects\start-up\StoryCanvas"
-Set-Location "D:\document\projects\start-up\StoryCanvas"
-git init
-```
-
-Tạo thư mục:
-
-``` powershell
-$directories = @(
-    "apps",
-    "packages",
-    "infrastructure/docker",
-    "infrastructure/scripts",
-    "docs/ADR"
-)
-
-foreach ($directory in $directories) {
-    New-Item -ItemType Directory -Force $directory
-}
-```
-
-### Phase 1.2 --- Workspace configuration
-
-`pnpm-workspace.yaml`:
-
-``` yaml
-packages:
-  - "apps/*"
-  - "packages/*"
-```
-
-Root `package.json` ban đầu:
-
-``` json
-{
-  "name": "storycanvas",
-  "private": true,
-  "packageManager": "pnpm@10",
-  "engines": {
-    "node": ">=22.12"
-  },
-  "scripts": {
-    "dev:web": "pnpm --filter @storycanvas/web dev",
-    "dev:api": "pnpm --filter @storycanvas/api start:dev",
-    "build:web": "pnpm --filter @storycanvas/web build",
-    "build:api": "pnpm --filter @storycanvas/api build",
-    "db:generate": "pnpm --filter @storycanvas/api prisma generate",
-    "db:migrate": "pnpm --filter @storycanvas/api prisma migrate dev",
-    "db:studio": "pnpm --filter @storycanvas/api prisma studio",
-    "infra:up": "docker compose up -d",
-    "infra:down": "docker compose down",
-    "infra:logs": "docker compose logs -f"
-  }
-}
-```
-
-`.npmrc`:
-
-``` ini
-engine-strict=true
-```
-
-`.nvmrc`:
-
-``` text
-24
-```
-
-### Phase 1.3 --- Khởi tạo frontend
-
-``` powershell
-pnpm create next-app@latest apps/web --typescript --eslint --tailwind --app --src-dir --import-alias "@/*" --use-pnpm
-```
-
-Đổi package name trong `apps/web/package.json` thành:
-
-``` json
-"name": "@storycanvas/web"
-```
-
-### Phase 1.4 --- Khởi tạo backend
-
-``` powershell
-Set-Location apps
-pnpm dlx @nestjs/cli@12 new api --package-manager pnpm --skip-git
-Set-Location ..
-```
-
-Đổi package name trong `apps/api/package.json` thành:
-
-``` json
-"name": "@storycanvas/api"
-```
-
-Kiểm tra major versions của NestJS dependencies do CLI cài đặt. Đảm bảo
-chúng tương thích với nhau.
-
-### Phase 1.5 --- Shared contracts
-
-Tạo thư mục:
-
-``` powershell
-New-Item -ItemType Directory -Force "packages/contracts/src/story"
-New-Item -ItemType Directory -Force "packages/contracts/src/comic"
-New-Item -ItemType Directory -Force "packages/contracts/src/generation"
-```
-
-`packages/contracts/package.json`:
-
-``` json
-{
-  "name": "@storycanvas/contracts",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
-  "dependencies": {
-    "zod": "^4"
-  }
-}
-```
-
-`packages/contracts/src/index.ts`:
-
-``` typescript
-export * from "./comic/comic-status";
-export * from "./comic/create-comic.dto";
-```
-
-Cài vào workspace apps:
-
-``` powershell
-pnpm --filter @storycanvas/web add @storycanvas/contracts@workspace:*
-pnpm --filter @storycanvas/api add @storycanvas/contracts@workspace:*
-```
-
-Các file được export phải được tạo trước khi import/build.
-
-### Phase 1.6 --- Cài dependencies
-
-``` powershell
+```bash
+# 1. Cài đặt dependencies toàn monorepo
 pnpm install
+
+# 2. Khởi động hạ tầng local (PostgreSQL, Redis, MinIO)
+pnpm infra:up
+
+# 3. Cấu hình biến môi trường
+# Sao chép file mẫu và điền các key cần thiết (DATABASE_URL, REDIS_URL, AI keys...)
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+
+# 4. Generate Prisma Client và chạy database migrations
+pnpm db:generate
+pnpm db:migrate
+
+# 5. Chạy đồng thời Backend (cổng 4000) và Frontend (cổng 3000) trên 2 terminal
+pnpm dev:api
+pnpm dev:web
 ```
 
-Backend packages:
+- **Web Studio:** `http://localhost:3000`
+- **API & Swagger Docs:** `http://localhost:4000/api/docs`
 
-``` powershell
-pnpm --filter @storycanvas/api add @nestjs/config @nestjs/bullmq bullmq @nestjs/swagger class-validator class-transformer helmet zod
+### Kiểm thử & Typecheck
+
+```bash
+# Chạy unit tests backend (37 tests — Discovery, Renderer, Storage, Publish, Core)
+pnpm test:unit:api
+
+# Kiểm tra kiểu dữ liệu toàn dự án
+pnpm typecheck:api
+pnpm typecheck:web
 ```
 
-Prisma 7:
-
-``` powershell
-pnpm --filter @storycanvas/api add @prisma/client@7.10.0 @prisma/adapter-pg@7.10.0 pg dotenv
-pnpm --filter @storycanvas/api add -D prisma@7.10.0 @types/pg
-```
-
-Image processing:
-
-``` powershell
-pnpm --filter @storycanvas/api add sharp
-```
-
-Testing dependencies bổ sung:
-
-``` powershell
-pnpm --filter @storycanvas/api add -D @types/supertest supertest
-```
-
-> Version Prisma 7.10.0 ở trên là version đã được nêu trong bản hướng
-> dẫn trước, cần xác minh có tồn tại và tương thích khi cài. Nếu không,
-> chọn một version Prisma 7 ổn định tương thích và dùng cùng version cho
-> `prisma`, `@prisma/client`, `@prisma/adapter-pg`.
-
-Prisma 7 dùng ESM và driver adapter. Cần thống nhất module system và
-TypeScript config, tránh trộn CommonJS/ESM tùy tiện.
-
-### Phase 1.7 --- Kiểm tra apps
-
-Frontend:
-
-``` powershell
-pnpm --filter @storycanvas/web dev
-```
-
-Mặc định truy cập:
-
-``` text
-http://localhost:3000
-```
-
-Mở terminal khác, chạy backend:
-
-``` powershell
-pnpm --filter @storycanvas/api start:dev
-```
-
-Kiểm tra cổng mặc định của NestJS, sau đó cấu hình API sang port 4000.
-Không dùng nhầm cổng frontend 3000 cho API.
-
-------------------------------------------------------------------------
-
-## 9. Sprint 1 task breakdown và dependency order
-
-### 9.1. Dependency graph
-
-``` mermaid
-flowchart TD
-    A["T1: Environment Setup"]
-    B["T2: Monorepo"]
-    C["T3: Docker Infrastructure"]
-    D["T4: Prisma & Database"]
-    E["T5: Shared Contracts"]
-    F["T6: Backend Foundation"]
-    G["T7: Workflow & Queue"]
-    H["T8: Comic CRUD API"]
-    I["T9: Next.js Foundation"]
-    J["T10: API Integration"]
-    K["T11: Integration Testing"]
-    L["T12: Sprint Review"]
-
-    A --> B
-    B --> C
-    B --> E
-    C --> D
-    D --> F
-    E --> F
-    F --> G
-    F --> H
-    E --> I
-    H --> J
-    I --> J
-    G --> K
-    J --> K
-    K --> L
-```
-
-### 9.2. Task estimates
-
-  ID       Task                       Priority     Estimate
-  -------- -------------------------- ---------- ----------
-  SC-001   Environment setup          P0                 2h
-  SC-002   Monorepo initialization    P0                 3h
-  SC-003   Docker infrastructure      P0                 2h
-  SC-004   Prisma setup & migration   P0                 4h
-  SC-005   Shared contracts           P0                 2h
-  SC-006   NestJS foundation          P0                 3h
-  SC-007   Queue foundation           P1                 3h
-  SC-008   Story & Comic API          P0                 4h
-  SC-009   Next.js foundation         P0                 3h
-  SC-010   Frontend API integration   P1                 3h
-  SC-011   Integration testing        P0                 4h
-  SC-012   Documentation & review     P1                 2h
-
-Tổng ước tính khoảng **35 giờ công tập trung**, chưa tính thời gian học
-công nghệ mới hoặc xử lý lỗi môi trường.
-
-### 9.3. Acceptance criteria
-
-**SC-001 đến SC-003 --- Infrastructure** - \[ \] Node.js và pnpm đúng
-phiên bản. - \[ \] Monorepo install thành công. - \[ \] Web và API chạy
-độc lập. - \[ \] PostgreSQL healthy. - \[ \] Redis trả về PONG. - \[ \]
-Docker volumes giữ dữ liệu sau restart.
-
-**SC-004 đến SC-006 --- Database & Backend** - \[ \] Prisma generate
-thành công. - \[ \] Migration được lưu trong Git. - \[ \] Database
-connection thành công. - \[ \] API có global validation. - \[ \] API có
-health endpoint. - \[ \] Swagger hoạt động. - \[ \] Shared contracts
-import được từ hai app.
-
-**SC-007 đến SC-008 --- Engine foundation** - \[ \] Queue nhận được
-job. - \[ \] Worker xử lý được job test. - \[ \] Story có thể được tạo
-và đọc. - \[ \] Comic có thể được tạo. - \[ \] Workflow có trạng thái. -
-\[ \] Job lỗi có retry.
-
-**SC-009 đến SC-012 --- Frontend & Testing** - \[ \] Dashboard có giao
-diện ban đầu. - \[ \] Nhập được nội dung câu chuyện. - \[ \] Gọi được
-API. - \[ \] Hiển thị được danh sách comic. - \[ \] Hiển thị được trạng
-thái workflow. - \[ \] Có integration test cho luồng tạo comic.
-
-### 9.4. Sprint 1 API contract
-
-  Method   Endpoint                  Expected response
-  -------- ------------------------- -------------------
-  GET      `/api/v1/health`          Health status
-  POST     `/api/v1/stories`         Created story
-  GET      `/api/v1/stories`         Story list
-  GET      `/api/v1/stories/:id`     Story detail
-  POST     `/api/v1/comics`          202 + workflow ID
-  GET      `/api/v1/comics`          Comic list
-  GET      `/api/v1/comics/:id`      Comic detail
-  GET      `/api/v1/workflows/:id`   Workflow status
-
-Ví dụ request tạo comic:
-
-``` json
-{
-  "storyId": "uuid",
-  "artStyleId": "uuid",
-  "targetPanelCount": 6
-}
-```
-
-Ví dụ response:
-
-``` json
-{
-  "comicId": "uuid",
-  "workflowId": "uuid",
-  "status": "QUEUED"
-}
-```
-
-Luồng `POST /comics`: 1. Kiểm tra Story và ArtStyle. 2. Tạo Comic. 3.
-Tạo WorkflowRun. 4. Commit transaction. 5. Enqueue job. 6. Trả HTTP 202.
-
-Nếu enqueue thất bại, workflow phải được đánh dấu lỗi hoặc có cơ chế
-phục hồi. Khi cần reliability cao, triển khai transactional outbox để
-tránh tình huống DB commit thành công nhưng Redis không nhận job.
-
-------------------------------------------------------------------------
-
-## 10. Security, reliability và development standards
-
-  Area             Standard
-  ---------------- --------------------------------------------------------
-  Environment      Không hardcode API keys
-  Validation       Validate mọi API input
-  Database         Không sửa migration đã chạy trên môi trường dùng chung
-  AI               Lưu model, prompt version và request ID
-  Queue            Retry có giới hạn, có idempotency
-  Storage          Không lưu ảnh binary trong PostgreSQL
-  API              Version prefix `/api/v1`
-  Error handling   Structured error response
-  Logging          Có workflow ID và job ID
-  Git              Feature branches và pull-request-style reviews
-
-### 10.1. Git branching
-
-``` text
-main
-  |
-  └── develop
-       ├── feat/monorepo-setup
-       ├── feat/database-foundation
-       ├── feat/queue-foundation
-       ├── feat/comic-api
-       └── feat/dashboard
-```
-
-### 10.2. Commit convention
-
-``` text
-feat: add comic creation endpoint
-fix: resolve prisma connection issue
-refactor: extract comic workflow service
-test: add comic creation integration tests
-docs: update database specification
-chore: configure docker compose
-```
-
-### 10.3. Nguyên tắc kiến trúc
-
--   Không gọi LLM trực tiếp trong Controller.
--   Frontend không phụ thuộc vào image provider cụ thể.
--   Image Generation Service không phụ thuộc trực tiếp vào SDK của một
-    nhà cung cấp.
--   Không ghi đè hình ảnh đã được duyệt.
--   Không retry toàn bộ workflow khi chỉ một panel bị lỗi.
--   Không đưa API keys vào frontend bundle.
--   Provider integration cần nằm sau abstraction/interface để có thể
-    thay đổi nhà cung cấp.
--   Prompt, model parameters, cost và output phải truy vết được.
-
-------------------------------------------------------------------------
-
-## 11. Sprint 1 Definition of Done
-
-### Infrastructure
-
--   [ ] Docker PostgreSQL healthy.
--   [ ] Redis healthy.
--   [ ] Persistent volumes hoạt động.
-
-### Monorepo
-
--   [ ] Next.js chạy được.
--   [ ] NestJS chạy được.
--   [ ] Shared contracts import được.
-
-### Database
-
--   [ ] Prisma Client generate thành công.
--   [ ] Initial migration thành công.
--   [ ] Prisma Studio truy cập được.
-
-### Backend
-
--   [ ] Health endpoint hoạt động.
--   [ ] Story CRUD hoạt động.
--   [ ] Comic creation hoạt động.
--   [ ] Workflow status truy vấn được.
-
-### Queue
-
--   [ ] Job được enqueue.
--   [ ] Worker nhận job.
--   [ ] Retry hoạt động.
-
-### Frontend
-
--   [ ] Dashboard hiển thị được.
--   [ ] Tạo story được.
--   [ ] Tạo comic được.
--   [ ] Hiển thị workflow status.
-
-### Quality
-
--   [ ] Build không lỗi.
--   [ ] TypeScript không lỗi.
--   [ ] Integration tests pass.
--   [ ] README hướng dẫn setup.
-
-------------------------------------------------------------------------
-
-## 12. Roadmap sau Sprint 1
-
-### Sprint 2 --- Story Adaptation Engine
-
-Input story → LLM → structured comic script.
-
-Phạm vi: - Story analysis. - Story adaptation. - Opening hook. -
-Emotional structure. - Ending.
-
-### Sprint 3 --- Storyboard Engine
-
-Script → 4--6 panels.
-
-Phạm vi: - Scene segmentation. - Character assignment. - Camera angle. -
-Dialogue. - Panel descriptions.
-
-### Sprint 4 --- Character & Image Generation Engine
-
-Storyboard → images.
-
-Phạm vi: - Character sheet generation. - Character references. - Prompt
-builder. - Image provider abstraction. - Image regeneration.
-
-### Sprint 5 --- Comic Rendering Engine
-
-Images + dialogue → complete comic.
-
-Phạm vi: - Panel layout. - Speech bubbles. - Vietnamese typography. -
-Page composition. - PNG export.
-
-### Giai đoạn tiếp theo --- Content Intelligence
-
-Internet → story candidates → scoring → approval → Comic Generation
-Engine.
-
-------------------------------------------------------------------------
-
-## 13. Những yêu cầu chất lượng quan trọng của sản phẩm
-
-### 13.1. Character consistency
-
-Không giả định một prompt dài sẽ giữ được nhân vật giống nhau trong mọi
-panel.
-
-Cần: - Character profile có cấu trúc. - Character reference sheet. -
-Reference image support từ provider. - Prompt template có style lock. -
-Bộ benchmark cố định để so sánh model/provider. - Cơ chế regenerate
-riêng từng panel. - Human review trước khi duyệt asset.
-
-### 13.2. Text rendering
-
-Không nên yêu cầu image model tự viết lời thoại tiếng Việt vào ảnh vì
-lỗi chữ và khó sửa.
-
-Nên: 1. Generate artwork không có chữ. 2. Render speech bubbles,
-narration và text bằng SVG/Sharp. 3. Cho phép sửa lời thoại mà không
-phải generate lại artwork.
-
-### 13.3. AI cost tracking
-
-Mỗi generation cần ghi nhận: - Provider. - Model. - Prompt/version. -
-Input parameters. - Provider request ID. - Estimated cost. - Actual cost
-nếu provider cung cấp. - Retry count. - Output asset. - Thời gian xử lý.
-
-Phải phân biệt chi phí tạo ảnh lần đầu và chi phí regenerate.
-
-------------------------------------------------------------------------
-
-## 14. Tài liệu tham khảo kỹ thuật
-
--   NestJS: https://docs.nestjs.com/
--   Next.js: https://nextjs.org/docs
--   pnpm workspaces: https://pnpm.io/workspaces
--   Prisma 7: https://www.prisma.io/docs/orm/v7
--   BullMQ: https://docs.bullmq.io/
--   PostgreSQL: https://www.postgresql.org/docs/
--   Docker Compose: https://docs.docker.com/compose/
--   Sharp: https://sharp.pixelplumbing.com/
-
-Agents phải ưu tiên tài liệu chính thức tương ứng với phiên bản package
-thực tế trong lockfile, thay vì dựa vào version hoặc API có thể đã thay
-đổi.
-
-------------------------------------------------------------------------
-
-## 15. Các điểm cần agent xác minh trước khi code
-
-Bản thiết kế này là baseline để triển khai, không phải bằng chứng rằng
-mọi chi tiết đã được kiểm chứng bằng build thực tế. Trước khi code hoặc
-sửa kiến trúc, agent cần:
-
-1.  Kiểm tra Node.js, pnpm, Docker và Git thực tế trên máy.
-2.  Xác minh version NestJS CLI và các package NestJS tương thích.
-3.  Xác minh Prisma 7 version, ESM config, generator output và driver
-    adapter.
-4.  Chạy `prisma validate`, `prisma generate` và migration trên
-    PostgreSQL sạch.
-5.  Kiểm tra shared package có thể được Next.js và NestJS resolve/build.
-6.  Chốt cách chạy worker: cùng process NestJS hay worker process riêng.
-    Với MVP có thể bắt đầu cùng backend process, nhưng nên tách module
-    rõ ràng để dễ tách process sau này.
-7.  Xác minh health checks và persistence của Docker services.
-8.  Bổ sung test cho transaction và trường hợp enqueue thất bại.
-9.  Không triển khai image generation provider trước khi có interface và
-    benchmark phù hợp.
-10. Cập nhật tài liệu này khi có quyết định kiến trúc mới; không tự ý
-    thay đổi các quyết định đã chốt mà không ghi lại rationale.
-
-------------------------------------------------------------------------
-
-## 16. Hướng dẫn ngắn cho AI agents
-
-Khi đọc tài liệu này, hãy tuân theo các nguyên tắc:
-
--   Tên dự án là **StoryCanvas AI**.
--   Mục tiêu là tạo comic social từ câu chuyện, với quy trình hybrid.
--   Phong cách hình ảnh cần nhất quán giữa các panel.
--   Nguồn câu chuyện mục tiêu là Internet, nhưng MVP nên ưu tiên hoàn
-    thiện Engine trước.
--   Repository là monorepo.
--   Module đầu tiên là Engine.
--   Image generation sử dụng API.
--   Ưu tiên Windows 11 và PowerShell trong hướng dẫn thao tác.
--   Không over-engineer MVP.
--   Không thêm infrastructure nếu chưa có use case.
--   Database lưu metadata; file ảnh lưu ở storage.
--   Dùng queue cho tác vụ nền.
--   Tách provider abstraction khỏi business logic.
--   Không tự động xuất bản comic chưa được người dùng duyệt.
--   Mọi thay đổi kiến trúc quan trọng cần có rationale/ADR.
--   Khi triển khai, làm theo dependency order và cập nhật acceptance
-    checklist.
-
-**Next immediate action:** Hoàn thành SC-001 và SC-002: kiểm tra môi
-trường, tạo repository monorepo, khởi tạo Next.js và NestJS, sau đó xác
-nhận cả hai ứng dụng chạy độc lập trước khi tiếp tục Docker và Prisma.
+<details>
+<summary><strong>🔑 Danh sách biến môi trường chính (nhấn để mở rộng)</strong></summary>
+
+| Nhóm | Biến môi trường tiêu biểu | Ghi chú |
+| :--- | :--- | :--- |
+| **Core & DB** | `DATABASE_URL`, `REDIS_URL`, `PORT` | PostgreSQL & Redis (hỗ trợ Supabase / Upstash) |
+| **Storage** | `STORAGE_DRIVER` (`local` \| `s3`), `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Mặc định `local` khi dev, `s3` cho Supabase/R2/MinIO |
+| **AI Text & Image** | `GEMINI_API_KEY`, `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_API_KEY`, `OPENAI_COMPAT_MODEL`, `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Hỗ trợ chạy hoàn toàn miễn phí qua FIT-AI / Chrome Extension |
+| **Discovery** | `YOUTUBE_API_KEY`, `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN`, `INGEST_API_KEY` | Chỉ cần điền cho các kênh bạn bật sử dụng |
+| **Meta Publish** | `META_APP_ID`, `META_APP_SECRET`, `META_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY` | Dùng cho tính năng tự động đăng Facebook/Instagram |
+
+</details>
+
+---
+
+## 📸 7. Checklist ảnh chụp màn hình cần bổ sung
+
+> 💡 *Ghi chú dành cho chủ dự án:* Khi chụp màn hình xong, bạn chỉ cần lưu ảnh vào thư mục `docs/assets/` theo đúng tên file dưới đây và thay thế các khối blockquote `📸 [CHỖ CHÈN ẢNH ...]` ở trên thành cú pháp `![Mô tả](./docs/assets/<tên-file>)`, sau đó có thể xóa mục 7 này trước khi public portfolio.
+
+| STT | Tên file trong `docs/assets/` | Nội dung nên chụp | Tỷ lệ gợi ý |
+| :---: | :--- | :--- | :---: |
+| 01 | `pengu-readme-banner.jpg` | ✅ **Đã tạo sẵn** — Banner tổng quan kiến trúc & pipeline | `16:9` |
+| 02 | `01-dashboard-overview.png` | Trang `01 Tổng quan` (Paper theme + Mascot Pengu) | `16:9` |
+| 03 | `02-discovery-inbox.png` | Trang `02 Săn truyện` → Tab Hộp duyệt (có điểm AI & badge) | `16:9` |
+| 04 | `03-trend-radar.png` | Trang `02 Săn truyện` → Tab Trend Radar (layout 2 cột) | `16:9` |
+| 05 | `04-bilingual-review.png` | Bàn duyệt dịch song ngữ (Gốc ↔ Tiếng Việt) | `16:9` |
+| 06 | `05-direction-style-picker.png` | Bộ chọn 6 Story Directions × ArtStyle (có gợi ý AI) | `16:9` |
+| 07 | `06-comic-workspace.png` | Trang `04 Xưởng Comic` (Storyboard + ảnh vẽ + Extension) | `16:9` |
+| 08 | `07-sample-output-character.png` | 2–3 slide thành phẩm `1080×1350` hướng Character Comic | `16:9` (ghép ngang) |
+| 09 | `08-sample-output-doodle.png` | 2–3 slide thành phẩm `1080×1350` hướng Symbolic Doodle | `16:9` (ghép ngang) |
+| 10 | `09-publish-and-mascot.png` | Panel xuất bản Meta FB/IG + linh vật Pengu đang thoại | `16:9` |
+
+---
+
+## 🗺️ 8. Roadmap — Bước tiếp theo: Agent Harness & `tool_call`
+
+Hiện tại toàn bộ nền tảng sản xuất (Discovery, Scoring, Translation, 6-Direction Engine, Hybrid Art, Sharp Renderer, Meta Auto-Publish) đã sẵn sàng vận hành. Giai đoạn tiếp theo tập trung vào **lớp tự động hóa hoàn toàn (Full Autonomy)**:
+
+- [ ] **Autonomous Agent Harness & `tool_call` Orchestrator:**
+  - Xây dựng Agent Loop có khả năng tự gọi các tool nội bộ (`run_discovery`, `score_and_select_candidate`, `translate_story`, `pick_direction_and_style`, `generate_storyboard`, `dispatch_art_generation`, `render_slides`, `schedule_meta_publish`).
+  - Hỗ trợ chế độ chạy **Unattended Daily Pipeline** (tự săn tin → chọn bài điểm cao nhất → sản xuất trọn bộ → xếp hàng chờ duyệt 1-click hoặc tự động lên lịch đăng) kèm guardrail kiểm soát ngân sách API và chất lượng đầu ra.
+- [ ] **AI Prompt Quality Phase B:**
+  - `Storyboard Linter` (tự phát hiện lỗi lặp nhịp, câu thoại quá dài, thiếu khoảng thở trước khi vẽ).
+  - `Platform-Specific Caption & Hook A/B Generator` (tối ưu caption riêng cho Facebook, Instagram và TikTok).
+  - `Story Rewrite Coach` (tự động nâng cấp hook mở đầu cho bản thảo điểm trung bình).
+- [ ] **Multi-Tenant & Workspace RBAC:** Phân quyền nhiều tài khoản creator và quản lý quota theo workspace.
+
+---
+
+## 📚 9. Tài liệu kỹ thuật liên quan
+
+- **Kiến trúc & Schema:** [Architecture & Monorepo](./docs/overview/architecture-and-monorepo.md) • [Database Schema](./docs/overview/database-schema.md) • [Queue & Worker Lifecycle](./docs/flow/queue-and-worker-lifecycle.md)
+- **Pipeline & Tính năng:** [E2E Flow & Status](./docs/pipeline/e2e-flow-and-status.md) • [Pengu Mascot System](./docs/features/pengu-mascot-system.md)
+- **Các bản thiết kế lớn (Plans):**
+  - [Multi-Direction Storytelling Architecture](./docs/plans/multi-direction-storytelling-architecture-plan.md)
+  - [Apify Viral Discovery & Trend Remix](./docs/plans/stage-1-apify-viral-discovery-and-trend-remix-plan.md)
+  - [Meta Auto-Publish Plan](./docs/plans/phase-1-meta-auto-publish-plan.md)
+  - [AI Prompt Quality Upgrade Plan](./docs/plans/ai-prompt-quality-upgrade-plan.md)
+- **Triển khai Production:** [Render + Upstash + R2/Supabase Guide](./docs/deploy/render-upstash-r2-guide.md)
