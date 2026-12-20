@@ -3,6 +3,7 @@ import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import { PrismaService } from "../database/prisma.service.js";
 import { AiService } from "../modules/ai/ai.service.js";
+import { resolveEffectiveDirection } from "../modules/comics/directions/direction-registry.js";
 import { BULLMQ_WORKER_OPTIONS } from "./bullmq.config.js";
 import type { CreateComicJobPayload } from "./comic-queue.service.js";
 
@@ -77,6 +78,10 @@ export class ComicGenerationProcessor extends WorkerHost {
         artVisualRules.visualMode === "SYMBOLIC_ABSTRACT"
           ? ("SYMBOLIC_ABSTRACT" as const)
           : ("CHARACTER_COMIC" as const);
+      const effectiveDirection = resolveEffectiveDirection({
+        comicDirection: comic.direction,
+        artStyleVisualRules: artVisualRules,
+      });
       const accentColorName =
         typeof artVisualRules.accentColorName === "string"
           ? artVisualRules.accentColorName
@@ -94,7 +99,11 @@ export class ComicGenerationProcessor extends WorkerHost {
             language: comic.story.language,
             targetPanelCount,
             artStyleName: comic.artStyle.name,
-            visualMode,
+            direction: effectiveDirection,
+            visualMode:
+              effectiveDirection === "SYMBOLIC_ABSTRACT"
+                ? "SYMBOLIC_ABSTRACT"
+                : "CHARACTER_COMIC",
             accentColorName,
             characters: comic.story.characters.map((c) => ({
               id: c.id,

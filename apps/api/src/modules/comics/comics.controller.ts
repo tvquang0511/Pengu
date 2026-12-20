@@ -16,6 +16,7 @@ import {
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ComicVersionsService } from "./comic-versions.service.js";
 import { ComicsService } from "./comics.service.js";
+import { listStoryDirections } from "./directions/direction-registry.js";
 import {
   CreateComicInputDto,
   CreateComicVersionInputDto,
@@ -47,6 +48,25 @@ export class ComicsController {
   @ApiOperation({ summary: "Get list of all comics" })
   findAll() {
     return this.comicsService.findAll();
+  }
+
+  @Get("directions")
+  @ApiOperation({
+    summary: "Lấy danh mục các Hướng đi kể chuyện (Story Directions)",
+  })
+  getDirections() {
+    return listStoryDirections();
+  }
+
+  @Patch(":id/direction")
+  @ApiOperation({
+    summary: "Cập nhật Hướng đi kể chuyện (Story Direction) của Comic",
+  })
+  updateDirection(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: { direction: string },
+  ) {
+    return this.comicsService.updateDirection(id, body.direction);
   }
 
   @Get("library")

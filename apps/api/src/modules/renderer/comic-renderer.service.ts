@@ -235,7 +235,10 @@ export class ComicRendererService {
       );
     }
 
-    const style = resolveStyleFromArtStyle((version.comic as any).artStyle);
+    const style = resolveStyleFromArtStyle(
+      (version.comic as any).artStyle,
+      (version.comic as any).direction,
+    );
     const bgRgba = hexToRgba(style.canvasBg);
     const layoutMode: RenderLayoutMode =
       params.layoutMode ?? (version.panels.length <= 4 ? "GRID" : "CAROUSEL");

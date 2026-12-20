@@ -7,6 +7,10 @@ import {
 } from "@nestjs/common";
 import { z } from "zod";
 import { AssetType, Prisma } from "../../generated/prisma/client.js";
+import {
+  normalizeStoryDirection,
+  StoryDirectionEnum,
+} from "./directions/index.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { ComicQueueService } from "../../queue/comic-queue.service.js";
 import { ArtStylesService } from "./art-styles.service.js";
@@ -36,6 +40,7 @@ const ComicLibraryQuerySchema = z
       .optional(),
     stage: z.enum(COMIC_LIBRARY_STAGES).optional(),
     artStyleId: z.string().uuid().optional(),
+    direction: StoryDirectionEnum.optional(),
     createdFrom: z.string().datetime({ offset: true }).optional(),
     createdTo: z.string().datetime({ offset: true }).optional(),
     sort: z
@@ -132,6 +137,7 @@ export class ComicsService {
 
     const targetPanelCount = dto.targetPanelCount ?? 12;
     const provider = dto.provider ?? "auto";
+    const direction = normalizeStoryDirection(dto.direction);
     const comicTitle =
       dto.title ?? `${story.title} (Comic ${targetPanelCount} khung)`;
 
@@ -140,6 +146,7 @@ export class ComicsService {
         data: {
           storyId: story.id,
           artStyleId: artStyle.id,
+          direction,
           title: comicTitle,
           status: "DRAFT",
         },
@@ -149,6 +156,7 @@ export class ComicsService {
         comicId: createdComic.id,
         workflowId: null,
         status: "DRAFT",
+        direction,
       };
     }
 
@@ -157,6 +165,7 @@ export class ComicsService {
         data: {
           storyId: story.id,
           artStyleId: artStyle.id,
+          direction,
           title: comicTitle,
           status: "QUEUED",
         },
@@ -259,6 +268,31 @@ export class ComicsService {
     return this.findOne(comicId);
   }
 
+  async updateDirection(comicId: string, rawDirection: string) {
+    const parsed = StoryDirectionEnum.safeParse(
+      typeof rawDirection === "string" ? rawDirection.trim().toUpperCase() : "",
+    );
+    if (!parsed.success) {
+      throw new BadRequestException(
+        `Hướng đi kể chuyện "${rawDirection}" không hợp lệ.`,
+      );
+    }
+
+    const comic = await this.prisma.comic.findUnique({
+      where: { id: comicId },
+    });
+    if (!comic) {
+      throw new NotFoundException(`Comic with ID "${comicId}" not found`);
+    }
+
+    await this.prisma.comic.update({
+      where: { id: comicId },
+      data: { direction: parsed.data },
+    });
+
+    return this.findOne(comicId);
+  }
+
   async findAll() {
     return this.prisma.comic.findMany({
       orderBy: { createdAt: "desc" },
@@ -325,6 +359,7 @@ export class ComicsService {
       status,
       stage,
       artStyleId,
+      direction,
       createdFrom,
       createdTo,
       sort,
@@ -342,6 +377,7 @@ export class ComicsService {
     }
     if (status) baseConditions.push({ status });
     if (artStyleId) baseConditions.push({ artStyleId });
+    if (direction) baseConditions.push({ direction });
     if (createdFrom || createdTo) {
       baseConditions.push({
         createdAt: {
@@ -480,6 +516,7 @@ export class ComicsService {
           id: comic.id,
           storyId: comic.storyId,
           artStyleId: comic.artStyleId,
+          direction: comic.direction,
           title: comic.title,
           status: comic.status,
           createdAt: comic.createdAt,

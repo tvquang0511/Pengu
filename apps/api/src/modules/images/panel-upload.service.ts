@@ -7,6 +7,10 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
 import { PrismaService } from "../../database/prisma.service.js";
+import {
+  getStoryDirection,
+  resolveEffectiveDirection,
+} from "../comics/directions/direction-registry.js";
 import { PromptBuilderService } from "./prompt-builder.service.js";
 import { StorageService } from "./storage.service.js";
 
@@ -109,12 +113,17 @@ export class PanelUploadService {
     const artStyle = version.comic.artStyle;
     const visualRules =
       (artStyle.visualRules as Record<string, unknown> | null) ?? {};
-    const isSymbolic = visualRules.visualMode === "SYMBOLIC_ABSTRACT";
+    const effectiveDirection = resolveEffectiveDirection({
+      comicDirection: version.comic.direction,
+      artStyleVisualRules: visualRules,
+    });
+    const directionDef = getStoryDirection(effectiveDirection);
+    const isSymbolic = !directionDef.requiresCharacters;
     const characters = version.comic.story.characters;
 
     const characterSheetLines = isSymbolic
       ? [
-          "1. **Symbolic Minimalist Style**: Do NOT draw detailed recurring characters. Whenever a human appears, draw ONLY a simple round-headed stick/doodle figure with two tiny black dot eyes, thin limbs, and rough black marker lines. Many panels contain ONLY a symbolic object on pure white.",
+          `1. **${directionDef.name} (${directionDef.id})**: ${directionDef.description} Do NOT lock detailed character clothing sheets across panels.`,
         ]
       : characters.length > 0
         ? characters.map((c, idx) => {
@@ -274,12 +283,17 @@ export class PanelUploadService {
     const visualRules =
       (artStyle.visualRules as Record<string, unknown> | null) ?? {};
     const hasStyleRef = Boolean(visualRules.styleReferenceStorageKey);
-    const isSymbolic = visualRules.visualMode === "SYMBOLIC_ABSTRACT";
+    const effectiveDirection = resolveEffectiveDirection({
+      comicDirection: version.comic.direction,
+      artStyleVisualRules: visualRules,
+    });
+    const directionDef = getStoryDirection(effectiveDirection);
+    const isSymbolic = !directionDef.requiresCharacters;
 
     const characters = version.comic.story.characters;
     const characterLines = isSymbolic
       ? [
-          "1. Symbolic Minimalist Mode: NO detailed recurring character sheets. If humans appear, draw ultra-minimalist round-headed doodle figures with two tiny black dot eyes and thin limbs; otherwise draw ONLY the single symbolic object on pure solid white.",
+          `1. ${directionDef.name} (${directionDef.id}): ${directionDef.description} NO detailed recurring character sheets.`,
         ]
       : characters.length > 0
         ? characters.map((c, idx) => {

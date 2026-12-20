@@ -11,6 +11,11 @@ import { PrismaService } from "../../database/prisma.service.js";
 import { ComicQueueService } from "../../queue/comic-queue.service.js";
 import { AiService } from "../ai/ai.service.js";
 import { ComicsService } from "./comics.service.js";
+import {
+  normalizeStoryDirection,
+  resolveEffectiveDirection,
+  type StoryDirectionId,
+} from "./directions/index.js";
 import { CreateComicVersionInputDto } from "./dto/create-comic-input.dto.js";
 
 @Injectable()
@@ -96,7 +101,7 @@ export class ComicVersionsService {
   async getStoryboardPrompt(
     comicId: string,
     targetPanelCount = 12,
-    visualModeOverride?: "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT",
+    directionOverride?: string,
   ) {
     const comic = await this.prisma.comic.findUnique({
       where: { id: comicId },
@@ -117,11 +122,16 @@ export class ComicVersionsService {
     const adaptation = storyMeta.adaptation ?? {};
     const artVisualRules =
       (comic.artStyle.visualRules as Record<string, any> | null) ?? {};
+    const resolvedDirection: StoryDirectionId = directionOverride
+      ? normalizeStoryDirection(directionOverride)
+      : resolveEffectiveDirection({
+          comicDirection: comic.direction,
+          artStyleVisualRules: artVisualRules,
+        });
     const resolvedVisualMode: "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT" =
-      visualModeOverride ??
-      (artVisualRules.visualMode === "SYMBOLIC_ABSTRACT"
+      resolvedDirection === "SYMBOLIC_ABSTRACT"
         ? "SYMBOLIC_ABSTRACT"
-        : "CHARACTER_COMIC");
+        : "CHARACTER_COMIC";
     const accentColorName =
       typeof artVisualRules.accentColorName === "string"
         ? artVisualRules.accentColorName
@@ -137,6 +147,7 @@ export class ComicVersionsService {
       language: comic.story.language,
       targetPanelCount,
       artStyleName: comic.artStyle.name,
+      direction: resolvedDirection,
       visualMode: resolvedVisualMode,
       accentColorName,
       characters: comic.story.characters.map((c) => ({
@@ -148,6 +159,7 @@ export class ComicVersionsService {
 
     return {
       comicId,
+      direction: resolvedDirection,
       visualMode: resolvedVisualMode,
       prompt,
     };

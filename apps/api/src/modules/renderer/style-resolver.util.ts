@@ -1,3 +1,9 @@
+import {
+  getStoryDirection,
+  resolveEffectiveDirection,
+  type StoryDirectionId,
+} from "../comics/directions/index.js";
+
 export type RenderLayoutMode = "CAROUSEL" | "GRID" | "VERTICAL";
 
 export interface DialogueBubble {
@@ -9,6 +15,7 @@ export interface DialogueBubble {
 export type VisualMode = "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT";
 
 export interface ResolvedRenderStyle {
+  direction: StoryDirectionId;
   visualMode: VisualMode;
   canvasBg: string;
   borderColor: string;
@@ -55,26 +62,40 @@ export function resolveStyleFromArtStyle(
     colorPalette?: unknown;
     visualRules?: unknown;
   } | null,
+  comicDirection?: string | null,
 ): ResolvedRenderStyle {
   const palette = (artStyle?.colorPalette as Record<string, any> | null) ?? {};
   const rules = (artStyle?.visualRules as Record<string, any> | null) ?? {};
+  const direction = resolveEffectiveDirection({
+    comicDirection,
+    artStyleVisualRules: rules,
+  });
+  const directionDef = getStoryDirection(direction);
+  const dirDefaults = directionDef.defaultRenderRules;
+
   const visualMode: VisualMode =
-    rules.visualMode === "SYMBOLIC_ABSTRACT"
+    direction === "SYMBOLIC_ABSTRACT" ||
+    directionDef.panelSlotMode === "TEXT_PLACEMENT" ||
+    directionDef.panelSlotMode === "DIARY_SLIDE_TYPE"
       ? "SYMBOLIC_ABSTRACT"
       : "CHARACTER_COMIC";
 
   return {
+    direction,
     visualMode,
     canvasBg: palette.canvasBg ?? palette.background ?? "#FFFFFF",
     borderColor: palette.borderColor ?? palette.outline ?? "#111111",
     boxFill: palette.boxFill ?? "#FFFFFF",
     boxStroke: palette.boxStroke ?? palette.outline ?? "#111111",
     textColor: palette.textColor ?? "#111111",
-    borderStyle: rules.borderStyle ?? "sketchy-ink",
-    boxStyle: rules.boxStyle ?? "sketchy-rect",
+    borderStyle: rules.borderStyle ?? dirDefaults.borderStyle ?? "sketchy-ink",
+    boxStyle: rules.boxStyle ?? dirDefaults.boxStyle ?? "sketchy-rect",
     narrationPosition: rules.narrationPosition ?? "top-center",
     showFooter: rules.showFooter === true,
-    fontSize: typeof rules.fontSize === "number" ? rules.fontSize : 32,
+    fontSize:
+      typeof rules.fontSize === "number"
+        ? rules.fontSize
+        : (dirDefaults.fontSize ?? 32),
     fontFamily:
       typeof rules.fontFamily === "string" && rules.fontFamily.trim().length > 0
         ? rules.fontFamily
@@ -85,7 +106,9 @@ export function resolveStyleFromArtStyle(
     topReserveRatio:
       typeof rules.topReserveRatio === "number" ? rules.topReserveRatio : 0.22,
     preserveWhitespace:
-      rules.preserveWhitespace === true || visualMode === "SYMBOLIC_ABSTRACT",
+      rules.preserveWhitespace === true ||
+      dirDefaults.preserveWhitespace === true ||
+      visualMode === "SYMBOLIC_ABSTRACT",
     accentColorName:
       typeof rules.accentColorName === "string" &&
       rules.accentColorName.trim().length > 0
