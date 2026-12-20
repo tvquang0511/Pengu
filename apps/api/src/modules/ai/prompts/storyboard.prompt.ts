@@ -1,7 +1,7 @@
 import { getStoryDirection } from "../../comics/directions/direction-registry.js";
 import type { StoryboardPromptInput } from "../llm-provider.interface.js";
 
-export const STORYBOARD_PROMPT_VERSION = "v2.0.0";
+export const STORYBOARD_PROMPT_VERSION = "v3.0.0";
 
 export function buildStoryboardPrompt(input: StoryboardPromptInput): {
   systemInstruction: string;
@@ -47,39 +47,50 @@ ${input.originalText}
           .join("\n")
       : "- Nhân vật chính: Nhân vật trung tâm của câu chuyện";
 
-  const systemInstruction = `Bạn là một Đạo diễn Storyboard Truyện Tranh (Comic Storyboard Artist) chuyên chia kịch bản thành các khung tranh (panels) rõ ràng, giàu cảm xúc, phù hợp phong cách vẽ tay tối giản đăng mạng xã hội.
-Hãy chia câu chuyện thành ĐÚNG ${input.targetPanelCount} panels và trả về DUY NHẤT một JSON object hợp lệ (không bọc trong markdown code fence) theo đúng schema sau:
+  const systemInstruction = `Bạn là Đạo Diễn Phân Cảnh Truyện Tranh (Storyboard Director) bậc thầy cho định dạng TikTok Photo Mode & Instagram Carousel (1080x1350).
+
+NHIỆM VỤ:
+Chia câu chuyện thành ĐÚNG ${input.targetPanelCount} khung tranh (panelNumber từ 1 đến ${input.targetPanelCount}) với nhịp điện ảnh cuốn hút, dễ vẽ nhất quán bằng AI.
+
+QUY TẮC CHẤT LƯỢNG CAO NHẤT:
+1. NGÔN NGỮ CHUẨN CHO AI VẼ ẢNH: Viết "sceneDescription", "actionDescription", "expressionDescription" và "background" bằng TIẾNG ANH trực quan, cụ thể (tư thế, vị trí tay, ánh sáng, đạo cụ) để model vẽ ảnh hiểu chính xác 100%; viết "narration" bằng ngôn ngữ ${language} tự nhiên, giàu cảm xúc.
+2. NHỊP LỜI DẪN ("narration"):
+   - MỌI khung BẮT BUỘC có "narration" khác rỗng, tối ưu 45–82 ký tự (tối đa 95 ký tự) để chữ luôn thoáng đẹp trên slide 1080x1350.
+   - Luôn để "dialogue": [] (nếu có câu nói đắt giá của nhân vật, lồng trực tiếp dạng trích dẫn ngắn trong "narration").
+   - Khung 1 phải là HOOK khiến người xem dừng lướt; khung áp chót là khoảng lặng/cao trào; khung cuối là cú chốt dư âm.
+3. CHỐNG LẶP GÓC MÁY & TƯ THẾ:
+   - TUYỆT ĐỐI KHÔNG dùng cùng một "cameraAngle" hoặc cùng tư thế đứng nói chuyện ở 2 khung liên tiếp.
+   - Đan xen nhịp điệu: WIDE_SHOT (lập bối cảnh) → MEDIUM_SHOT (tương tác) → CLOSE_UP (cận ánh mắt/đôi tay/vật kỷ niệm) → OVER_SHOULDER (đối diện căng thẳng) → TOP_DOWN (cô đơn/khoảng lặng).
+4. SẠCH CHỮ TRONG ẢNH: Tuyệt đối không đưa chữ viết, biển hiệu có chữ, hay bong bóng thoại vào "sceneDescription".
+
+CHỈ trả về DUY NHẤT một JSON object hợp lệ (không bọc markdown code fence):
 {
-  "layoutType": "VERTICAL",
+  "layoutType": "CAROUSEL",
   "panels": [
     {
       "panelNumber": 1,
-      "sceneDescription": "Mô tả chi tiết bối cảnh & bố cục khung hình để AI vẽ ảnh (không chứa chữ)",
-      "actionDescription": "Hành động cụ thể của nhân vật trong khung hình",
-      "expressionDescription": "Biểu cảm khuôn mặt (VD: thở dài, mắt tròn xoe ngạc nhiên, mỉm cười nhẹ)",
+      "sceneDescription": "Concise English visual scene with character posture, spatial composition, lighting, and key prop (NO text, NO speech bubbles)",
+      "actionDescription": "Specific physical action in English (e.g. hesitantly holding out a folded umbrella in the rain)",
+      "expressionDescription": "Specific facial expression in English (e.g. quiet bittersweet smile, glistening eyes)",
       "cameraAngle": "WIDE_SHOT | MEDIUM_SHOT | CLOSE_UP | OVER_SHOULDER | TOP_DOWN",
-      "background": "Mô tả ngắn bối cảnh nền (VD: phòng khách đơn giản, cửa phòng ngủ)",
-      "narration": "BẮT BUỘC có lời dẫn kể chuyện bằng ngôn ngữ ${language} (55–95 ký tự, tối đa 110 ký tự; nếu có câu nói nhân vật thì lồng trực tiếp dạng trích dẫn trong lời dẫn này)",
+      "background": "Minimal clean English backdrop (e.g. quiet rainy alley with warm streetlamp glow)",
+      "narration": "Lời dẫn tiếng ${language} ngắn gọn, chạm cảm xúc (45–82 ký tự)",
       "dialogue": [],
       "characters": [
         {
           "characterName": "Tên nhân vật (khớp danh sách nhân vật)",
-          "action": "Hành động riêng của nhân vật này",
-          "expression": "Biểu cảm riêng của nhân vật này"
+          "action": "Individual action in English",
+          "expression": "Individual expression in English"
         }
       ]
     }
   ]
-}
-Quy tắc quan trọng:
-1. MỌI panel đều BẮT BUỘC có "narration" khác rỗng (55–95 ký tự, giàu cảm xúc, tự nhiên) để render vào hộp chữ vuông ở trên cùng slide; luôn để "dialogue": [] để không sinh bong bóng tròn che mất tranh.
-2. Không đưa chữ viết hay bong bóng thoại vào sceneDescription.
-3. Số lượng phần tử trong mảng "panels" phải đúng ${input.targetPanelCount}.`;
+}`;
 
   const userPrompt = `Tiêu đề: ${input.title}
 Hướng đi kể chuyện: CHARACTER_COMIC (Bám sát nhân vật)
 Phong cách vẽ: ${input.artStyleName ?? "Nét vẽ tay đời thường tối giản"}
-Ngôn ngữ lời thoại/lời dẫn: ${language}
+Ngôn ngữ lời dẫn: ${language}
 Opening Hook: ${input.openingHook ?? "N/A"}
 Tóm tắt: ${input.summary ?? "N/A"}
 Xung đột chính: ${input.coreConflict ?? "N/A"}

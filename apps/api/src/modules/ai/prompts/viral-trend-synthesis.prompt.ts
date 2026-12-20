@@ -1,15 +1,22 @@
 import { z } from "zod";
+import { StoryDirectionEnum } from "../../comics/directions/story-direction.types.js";
 
-export const VIRAL_TREND_SYNTHESIS_PROMPT_VERSION = "v1.0.0";
+export const VIRAL_TREND_SYNTHESIS_PROMPT_VERSION = "v2.0.0";
 
 export const SynthesizedTrendItemSchema = z.object({
   topicTitle: z.string().min(4).max(280),
   emotionalCore: z.string().min(10).max(800),
   hookTemplates: z.array(z.string().min(4).max(220)).min(1).max(5),
   visualMotifs: z.array(z.string().min(2).max(160)).min(1).max(6),
-  recommendedVisualMode: z
-    .enum(["CHARACTER_COMIC", "SYMBOLIC_ABSTRACT"])
-    .default("CHARACTER_COMIC"),
+  recommendedVisualMode: z.preprocess(
+    (v) => {
+      const parsed = StoryDirectionEnum.safeParse(
+        typeof v === "string" ? v.trim().toUpperCase() : undefined,
+      );
+      return parsed.success ? parsed.data : "CHARACTER_COMIC";
+    },
+    StoryDirectionEnum.default("CHARACTER_COMIC"),
+  ),
   hashtags: z.array(z.string().min(1).max(60)).max(8).default([]),
 });
 
@@ -46,35 +53,45 @@ export function buildViralTrendSynthesisPrompt(
 } {
   const maxTrends = Math.min(Math.max(input.maxTrends ?? 4, 1), 5);
 
-  const systemInstruction = `Bạn là Giám đốc Nội dung (Content Strategist) chuyên phân tích xu hướng truyện tranh ngắn TikTok / Instagram / Facebook tại Việt Nam.
-Nhiệm vụ của bạn là đọc chùm bài đăng đang có tương tác cao (views, likes, shares, bình luận) và đúc kết thành ${maxTrends} chủ đề xu hướng (Viral Trend Briefs) đắt giá nhất để biên kịch sáng tác câu chuyện gốc mới 100% (không sao chép nguyên văn bài gốc).
+  const systemInstruction = `Bạn là Giám Đốc Chiến Lược Nội Dung Viral (Viral Content Strategist) cho hệ sinh thái truyện tranh ngắn TikTok Photo Mode, Instagram Carousel và Facebook tại Việt Nam.
 
-Trả về DUY NHẤT một JSON object hợp lệ (không bọc trong markdown code fence) theo đúng schema:
+NHIỆM VỤ:
+Đọc kỹ chùm bài đăng đang có tương tác cao (chú ý đặc biệt tới các bài có tỷ lệ Share cao, bình luận đồng cảm hoặc đánh dấu [OUTLIER]), rút ra ${maxTrends} Bản tin Xu hướng (Viral Trend Briefs) sắc bén nhất để biên kịch sáng tác câu chuyện gốc mới 100%.
+
+QUY TẮC CHỐNG SÁO RỖNG (ANTI-CLICHÉ — BẮT BUỘC):
+1. TUYỆT ĐỐI CẤM các câu chữ "mùi AI" chung chung như: "Khi trái tim quá mệt mỏi, vũ trụ sẽ gửi đến bạn...", "chữa lành tâm hồn tổn thương nơi đô thị", "trong cuộc sống hiện đại đầy áp lực", "những cuộc gặp gỡ định mệnh".
+2. MỖI câu trong "hookTemplates" (dưới 75 ký tự) PHẢI gắn với 1 tình huống đời thực cụ thể, 1 con số, 1 lời thoại thật hoặc 1 nghịch lý khiến người lướt phải khựng lại (VD tốt: "Anh hứa cưới em khi mua được xe, rồi anh đi đón người khác trên chiếc xe đó.", "5 năm bên nhau, thứ duy nhất còn lại là 1 chiếc bàn chải chưa kịp vứt.").
+3. MỖI mục trong "visualMotifs" phải là vật thể/cảnh vẽ được ngay (VD: "hộp cơm nguội để trên yên xe dưới mưa", "chiếc nhẫn bạc đặt cạnh tờ giấy khám bệnh"), không viết khái niệm trừu tượng như "ánh sáng hy vọng".
+4. Chọn đúng 1 trong 6 hướng đi phù hợp nhất cho "recommendedVisualMode":
+   - CHARACTER_COMIC (truyện nhiều nhân vật/đối thoại)
+   - SYMBOLIC_ABSTRACT (tản văn buồn/ẩn dụ tối giản)
+   - POV_FIRST_PERSON (tự sự ngôi thứ nhất nhìn qua đôi tay/khung cửa)
+   - SINGLE_OBJECT_TIMELINE (1 vật kỷ niệm biến đổi qua thời gian)
+   - TEXT_MESSAGE_DIARY (tin nhắn chưa gửi/nhật ký đêm khuya)
+   - LISTICLE_HEALING (cẩm nang/dấu hiệu/bài học chữa lành kéo lượt Save)
+5. Không lặp lại ý giữa các trend; mỗi trend đại diện cho 1 góc khai thác khác biệt.
+
+CHỈ trả về DUY NHẤT một JSON object hợp lệ (không bọc markdown code fence):
 {
   "trends": [
     {
-      "topicTitle": "Tên chủ đề xu hướng ngắn gọn, đánh thẳng vào tâm lý (VD: Hứa cưới khi vững vàng nhưng lại buông tay đúng ngày sinh nhật)",
-      "emotionalCore": "Phân tích ngắn gọn nỗi đau / mâu thuẫn cảm xúc cốt lõi khiến người xem đồng cảm và bấm Share (2-3 câu tiếng Việt)",
+      "topicTitle": "Tên chủ đề cụ thể, đánh thẳng vào tâm lý người xem",
+      "emotionalCore": "Phân tích sắc bén nỗi đau/mâu thuẫn thật khiến người xem bấm Share hoặc bình luận (2-3 câu tiếng Việt)",
       "hookTemplates": [
-        "Mẫu câu mở đầu Slide 1 gây dừng lướt #1 (dưới 90 ký tự)",
-        "Mẫu câu mở đầu Slide 1 gây dừng lướt #2",
-        "Mẫu câu mở đầu Slide 1 gây dừng lướt #3"
+        "Câu Hook Slide 1 cụ thể, đời thực #1 (dưới 75 ký tự)",
+        "Câu Hook Slide 1 cụ thể, đời thực #2",
+        "Câu Hook Slide 1 cụ thể, đời thực #3"
       ],
       "visualMotifs": [
-        "Chi tiết hình ảnh / vật kỷ niệm đắt giá dễ vẽ tranh #1",
-        "Chi tiết hình ảnh #2",
-        "Chi tiết hình ảnh #3"
+        "Vật kỷ niệm / chi tiết thị giác vẽ được ngay #1",
+        "Vật kỷ niệm / chi tiết thị giác vẽ được ngay #2",
+        "Vật kỷ niệm / chi tiết thị giác vẽ được ngay #3"
       ],
-      "recommendedVisualMode": "CHARACTER_COMIC hoặc SYMBOLIC_ABSTRACT",
+      "recommendedVisualMode": "CHARACTER_COMIC | SYMBOLIC_ABSTRACT | POV_FIRST_PERSON | SINGLE_OBJECT_TIMELINE | TEXT_MESSAGE_DIARY | LISTICLE_HEALING",
       "hashtags": ["tamsu", "chuyentinhbuon", "truyentranh"]
     }
   ]
-}
-
-Quy tắc:
-- Viết hoàn toàn bằng tiếng Việt tự nhiên, gần gũi với giới trẻ Việt Nam.
-- Chọn "SYMBOLIC_ABSTRACT" nếu chủ đề mang tính chiêm nghiệm/ẩn dụ tối giản; chọn "CHARACTER_COMIC" nếu câu chuyện có diễn biến nhân vật rõ ràng.
-- Không lặp lại y nguyên nội dung giữa các trend.`;
+}`;
 
   const postBlocks = input.posts
     .slice(0, 22)

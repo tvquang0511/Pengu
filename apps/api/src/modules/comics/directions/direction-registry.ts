@@ -161,9 +161,10 @@ Hãy chuyển hóa câu chuyện thành ĐÚNG ${targetPanelCount} khung (panelN
 }
 QUY TẮC BẮT BUỘC:
 1. KHÔNG khóa ngoại hình nhân vật chi tiết (luôn để "characters": []). Nếu có hình người, chỉ là hình que đầu tròn mắt chấm tối giản.
-2. Mỗi khung chỉ 1 hình ảnh biểu tượng đắt giá, chừa 60–70% nền trắng trống, dùng tối đa 1 màu điểm nhấn (${accentColorName}).
-3. Đan xen nhịp bố cục: 70% TEXT_TOP, 1–2 khung lắng sâu TEXT_CENTER, 1 khung chốt TEXT_BOTTOM.
-4. Tuyệt đối để "dialogue": [].`,
+2. ĐA DẠNG HÓA CHỦ THỂ (CHỐNG LẶP): KHÔNG vẽ mãi 1 hình người đứng thẳng ở mọi khung! Luân phiên tự nhiên giữa: (a) cận đôi tay đưa/cầm vật, (b) hình người nhỏ lọt thỏm giữa khoảng trắng, (c) chỉ có 1 vật thể biểu tượng duy nhất không có người.
+3. Mỗi khung chỉ 1 hình ảnh biểu tượng đắt giá, chừa 60–70% nền trắng trống, dùng tối đa 1 màu điểm nhấn (${accentColorName}) cho đúng 1 sợi chỉ cảm xúc xuyên suốt từ khung 1 đến khung cuối.
+4. Đan xen nhịp bố cục: ~70% TEXT_TOP, 1–2 khung lắng sâu TEXT_CENTER, 1 khung chốt TEXT_BOTTOM.
+5. Mọi khung có "narration" giàu chất thơ (40–80 ký tự) và tuyệt đối để "dialogue": [].`,
       buildPanelImageGuidance: (panel: DirectionPanelPromptContext) =>
         [
           placementGuidance(panel.cameraAngle),
@@ -228,7 +229,7 @@ QUY TẮC BẮT BUỘC:
         const framing =
           (panel.cameraAngle && framingMap[panel.cameraAngle]) ||
           "First-person POV from the narrator's eyes.";
-        return `${framing} Strictly NEVER show the narrator's own face; keep the viewer immersed in first-person perspective.`;
+        return `${framing} Strictly NEVER show the narrator's own face, NO third-person view of the narrator, NO mirror reflection showing the narrator's face; keep the viewer 100% immersed in first-person perspective.`;
       },
     },
 
@@ -280,7 +281,8 @@ Hãy chọn ĐÚNG 1 vật thể / góc không gian mỏ neo đại diện cho c
   ]
 }
 QUY TẮC BẮT BUỘC:
-- MỌI KHUNG PHẢI GIỮ CÙNG 1 VẬT THỂ MỎ NEO ở cùng góc nhìn để người xem lướt slide thấy rõ sự biến đổi theo thời gian.
+- ĐỊNH NGHĨA 1 CỤM [ANCHOR OBJECT] CỐ ĐỊNH bằng tiếng Anh (VD: "worn wooden park bench under a single streetlamp") và LẶP LẠI NGUYÊN VĂN cụm vật thể đó ở đầu MỌI "sceneDescription" để AI vẽ ảnh giữ đúng 1 hình dáng vật thể duy nhất qua cả ${targetPanelCount} khung.
+- Chỉ thay đổi trạng thái xung quanh vật thể theo thời gian (ánh sáng, thời tiết, đồ vật đặt cạnh, dấu vết cũ mòn, vật còn/mất).
 - Khung cuối tạo cú chạm cảm xúc mạnh nhất qua sự thay đổi nhỏ nhưng đau nhói của vật thể đó.
 - Luôn để "characters": [] và "dialogue": [].`,
       buildPanelImageGuidance: (panel: DirectionPanelPromptContext) =>

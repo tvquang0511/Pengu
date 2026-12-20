@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const STORY_LOCALIZATION_PROMPT_VERSION = "story-localization-v2.0";
+export const STORY_LOCALIZATION_PROMPT_VERSION = "story-localization-v2.1";
 export const MAX_LOCALIZATION_SINGLE_CHUNK_CHARS = 5500;
 export const MAX_LOCALIZATION_TOTAL_CHARS = 24000;
 
@@ -109,8 +109,9 @@ QUY TẮC CHUYỂN NGỮ BẮT BUỘC:
 3. Chọn đại từ xưng hô đúng quan hệ nhân vật và ngữ cảnh thực tế trong bài (tôi – cô ấy/anh ấy, tôi – mẹ, mình – cậu, anh – em...); KHÔNG mặc định biến mọi câu chuyện thành "anh – em".
 4. TUYỆT ĐỐI KHÔNG TÓM LƯỢC, KHÔNG CẮT BỚT ĐOẠN CUỐI, KHÔNG TỰ Ý ĐỔI TÌNH TIẾT: giữ nguyên sự kiện, tên riêng, con số, thời gian, địa điểm, lời thoại, vật kỷ niệm/chi tiết thị giác, phủ định và cái kết của truyện.
 5. Thành ngữ hoặc tiếng lóng chỉ chuyển sang cách diễn đạt tiếng Việt tương đương về sắc thái, không tự ý đổi bối cảnh văn hóa của câu chuyện.
-6. Mọi giải thích về lựa chọn từ ngữ/xưng hô (nếu có) chỉ đặt trong trường "culturalNotes", tuyệt đối không chèn nhận xét vào nội dung truyện.${chunkInstruction}
-7. CHỈ trả về JSON hợp lệ theo schema, không kèm markdown hay văn bản ngoài JSON.`;
+6. GIỮ NHỊP CÂU NGẮN & NGẮT ĐOẠN CẢM XÚC: Nếu nguyên tác dùng các câu ngắn đứt quãng để tạo sức nặng cảm xúc, hãy giữ nguyên nhịp câu ngắn đó trong tiếng Việt (không gộp nhiều câu ngắn thành câu ghép dài kiểu văn báo chí).
+7. Mọi giải thích về lựa chọn từ ngữ/xưng hô (nếu có) chỉ đặt trong trường "culturalNotes", tuyệt đối không chèn nhận xét vào nội dung truyện.${chunkInstruction}
+8. CHỈ trả về JSON hợp lệ theo schema, không kèm markdown hay văn bản ngoài JSON.`;
 
   const userPrompt = `Nguồn: ${input.sourceName ?? "External Source"} (${input.sourceLanguage ?? "en"})${isChunked ? ` · Phần ${(input.chunkIndex ?? 0) + 1}/${input.totalChunks}` : ""}
 Tiêu đề gốc: ${input.title}

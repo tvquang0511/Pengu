@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const TREND_STORY_REMIX_PROMPT_VERSION = "v1.0.0";
+export const TREND_STORY_REMIX_PROMPT_VERSION = "v2.0.0";
 
 export const TrendStoryRemixResultSchema = z.object({
   title: z.string().min(4).max(280),
@@ -28,20 +28,23 @@ export function buildTrendStoryRemixPrompt(input: TrendStoryRemixPromptInput): {
   systemInstruction: string;
   userPrompt: string;
 } {
-  const systemInstruction = `Bạn là nhà biên kịch truyện tranh ngắn hàng đầu chuyên viết truyện tâm sự / tình yêu / chữa lành cho TikTok Photo Mode & Instagram Carousel tại Việt Nam.
-Nhiệm vụ của bạn là dựa vào Bản tin Xu hướng Viral (Trend Brief) được cung cấp để SÁNG TÁC MỘT CÂU CHUYỆN GỐC MỚI 100% (tuyệt đối không sao chép văn bản hay tên nhân vật có sẵn), đánh trúng đúng nỗi đau và công thức Hook đang thu hút tương tác.
+  const systemInstruction = `Bạn là nhà biên kịch truyện ngắn viral hàng đầu cho TikTok Photo Mode & Instagram Carousel tại Việt Nam.
+Nhiệm vụ của bạn là dựa vào Bản tin Xu hướng (Trend Brief) để SÁNG TÁC MỘT CÂU CHUYỆN GỐC MỚI 100% (tuyệt đối không sao chép văn bản hay nhân vật bài cũ), đánh trúng mạch cảm xúc đang viral và sẵn sàng chia thành 8–12 khung tranh.
 
-Trả về DUY NHẤT một JSON object hợp lệ (không bọc trong markdown code fence) theo đúng schema:
+QUY TẮC SÁNG TÁC CHẤT LƯỢNG CAO:
+1. CÂU ĐẦU GÂY KHỰNG: Mở truyện ngay bằng 1 tình huống/nghịch lý cụ thể lấy cảm hứng từ "hookTemplates" (không rào đón, không tả cảnh dài dòng).
+2. SHOW, DON'T TELL: Kể bằng ngôi thứ nhất thật đời thường tại Việt Nam, để cảm xúc tự bật ra qua hành động nhỏ, đồ vật cụ thể (khai thác ít nhất 1 chi tiết từ "visualMotifs" lặp lại ở đầu và cuối truyện) và 1–3 câu thoại ngắn sắc bén.
+3. CẤM KẾT ĐẠO LÝ / MÙI AI:
+   - TUYỆT ĐỐI CẤM các câu kiểu "Hóa ra cuộc đời là thế...", "Từ đó tôi học cách yêu bản thân...", "Vũ trụ sẽ gửi đến người xứng đáng...".
+   - Bắt buộc kết bằng 1 khung hình đọng lại, 1 chi tiết bỏ ngỏ, hoặc 1 cú lật nhẹ làm người đọc phải dừng lại suy nghĩ.
+4. Chia đoạn ngắn (2–4 câu/đoạn) để bước sau tách thành từng khung slide dễ dàng.
+
+CHỈ trả về DUY NHẤT một JSON object hợp lệ (không bọc trong markdown code fence):
 {
-  "title": "Tiêu đề truyện giàu cảm xúc, tò mò (10–20 từ tiếng Việt)",
-  "storyText": "Câu chuyện hoàn chỉnh dài 450–750 chữ tiếng Việt, chia đoạn mạch lạc, mở đầu ấn tượng, có xung đột cảm xúc rõ, có vật kỷ niệm thị giác xuất hiện xuyên suốt và cái kết đọng lại dư âm.",
-  "suggestedHook": "Câu mở đầu ngắn gọn cho Slide 1 (dưới 90 ký tự)"
-}
-
-Quy tắc viết:
-1. Kể bằng ngôi thứ nhất ("tôi" – "em" hoặc "tôi" – "anh") thật đời thường, gần gũi với bối cảnh Việt Nam.
-2. Giàu hình ảnh cụ thể, hành động nhỏ đắt giá (dễ chuyển thể thành 8–12 khung tranh minh họa).
-3. Không sáo rỗng, không lên giọng đạo lý; để cảm xúc tự bật ra qua hành động và chi tiết thị giác.`;
+  "title": "Tiêu đề truyện sắc nét, gợi tò mò (10–18 từ tiếng Việt)",
+  "storyText": "Câu chuyện gốc hoàn chỉnh dài 450–750 chữ tiếng Việt, chia đoạn mạch lạc...",
+  "suggestedHook": "Câu mở đầu ngắn gọn cho Slide 1 (dưới 75 ký tự)"
+}`;
 
   const userPrompt = `Nền tảng đang viral: ${input.platform}
 Chủ đề xu hướng: ${input.topicTitle}
@@ -52,7 +55,7 @@ ${input.hookTemplates.map((h, i) => `${i + 1}. ${h}`).join("\n")}
 Các chi tiết thị giác / vật kỷ niệm gợi ý:
 ${input.visualMotifs.map((m) => `- ${m}`).join("\n")}
 
-Phong cách kể gợi ý: ${input.recommendedVisualMode ?? "CHARACTER_COMIC"}
+Hướng đi kể chuyện gợi ý: ${input.recommendedVisualMode ?? "CHARACTER_COMIC"}
 ${input.motifPairLabel ? `Cặp nhân vật gợi ý thêm: ${input.motifPairLabel}` : ""}
 ${input.motifEndingLabel ? `Dư âm cái kết mong muốn: ${input.motifEndingLabel}` : ""}
 ${input.customNote?.trim() ? `Ghi chú riêng của tác giả: ${input.customNote.trim()}` : ""}`;

@@ -4,6 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { penguReact } from "@/brand/events/pengu-bus";
 import type { ViralTrendBriefDto } from "@/features/discovery/types";
 import { apiClient } from "@/lib/api";
+import {
+  getStoryDirectionMeta,
+  STORY_DIRECTIONS,
+} from "@/features/comics/config/story-directions";
 import { useToast } from "@/providers/ToastProvider";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 
@@ -49,9 +53,7 @@ export function ViralTrendRadarPanel({
   const [statusFilter, setStatusFilter] = useState<
     "ACTIVE" | "NEW" | "USED" | "ARCHIVED" | "ALL"
   >("ACTIVE");
-  const [visualModeFilter, setVisualModeFilter] = useState<
-    "ALL" | "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT"
-  >("ALL");
+  const [visualModeFilter, setVisualModeFilter] = useState<string>("ALL");
   const [sortBy, setSortBy] = useState<TrendSortMode>("newest");
 
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -316,16 +318,15 @@ export function ViralTrendRadarPanel({
 
         <select
           value={visualModeFilter}
-          onChange={(e) =>
-            setVisualModeFilter(
-              e.target.value as "ALL" | "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT",
-            )
-          }
+          onChange={(e) => setVisualModeFilter(e.target.value)}
           aria-label="Lọc theo phong cách gợi ý"
         >
           <option value="ALL">Mọi phong cách vẽ</option>
-          <option value="CHARACTER_COMIC">Khóa nhân vật</option>
-          <option value="SYMBOLIC_ABSTRACT">Doodle trừu tượng</option>
+          {STORY_DIRECTIONS.map((dir) => (
+            <option key={dir.id} value={dir.id}>
+              {dir.shortLabel}
+            </option>
+          ))}
         </select>
 
         <select
@@ -397,9 +398,7 @@ export function ViralTrendRadarPanel({
                         <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase">
                           <span className="text-ink-secondary">
                             {trend.platform} ·{" "}
-                            {trend.recommendedVisualMode === "SYMBOLIC_ABSTRACT"
-                              ? "Doodle"
-                              : "Comic"}
+                            {getStoryDirectionMeta(trend.recommendedVisualMode).shortLabel}
                             {trend.viralMetrics?.isCompetitorOutlier
                               ? ` · OUTLIER ${trend.viralMetrics.maxOutlierRatio ?? 2.5}x`
                               : ""}
@@ -471,9 +470,8 @@ export function ViralTrendRadarPanel({
                       </span>
                     )}
                     <span className="border border-hairline px-2 py-0.5 text-ink-secondary">
-                      {activeTrend.recommendedVisualMode === "SYMBOLIC_ABSTRACT"
-                        ? "Gợi ý: Doodle Trừu tượng"
-                        : "Gợi ý: Truyện khóa nhân vật"}
+                      Gợi ý hướng đi:{" "}
+                      {getStoryDirectionMeta(activeTrend.recommendedVisualMode).name}
                     </span>
                     <span
                       className={`border px-2 py-0.5 ${
