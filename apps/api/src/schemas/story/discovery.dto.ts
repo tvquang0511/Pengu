@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DirectionRecommendationItemSchema } from "../../modules/comics/directions/story-direction.types.js";
 
 export const DiscoverySourceTypeSchema = z.enum([
   "RSS",
@@ -69,6 +70,10 @@ export const StoryScoreResultSchema = z.object({
   tags: z.array(z.string().min(1).max(50)).max(8).default([]),
   reasoning: z.string().min(1).max(500),
   recommendedTone: z.string().optional().default("slice-of-life"),
+  directionRecommendations: z
+    .array(DirectionRecommendationItemSchema)
+    .max(3)
+    .optional(),
 });
 
 export type StoryScoreResultDto = z.infer<typeof StoryScoreResultSchema>;

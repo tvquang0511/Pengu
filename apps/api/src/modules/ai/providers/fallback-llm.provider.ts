@@ -4,6 +4,10 @@ import {
   StoryScoreResultSchema,
   StoryboardResultSchema,
 } from "../../../schemas/index.js";
+import {
+  computeHeuristicDirectionRecommendations,
+  getStoryDirection,
+} from "../../comics/directions/index.js";
 import type {
   LlmAdaptationOutput,
   LlmLocalizationOutput,
@@ -146,14 +150,11 @@ export class FallbackLlmProvider implements LlmProvider {
       .filter((s) => s.length > 0);
 
     const primaryChar = input.characters[0]?.name ?? "Nhân vật chính";
-    const isSymbolic = input.visualMode === "SYMBOLIC_ABSTRACT";
-    const angles = [
-      "WIDE_SHOT",
-      "MEDIUM_SHOT",
-      "CLOSE_UP",
-      "OVER_SHOULDER",
-      "MEDIUM_SHOT",
-    ];
+    const directionDef = getStoryDirection(
+      input.direction ?? input.visualMode ?? "CHARACTER_COMIC",
+    );
+    const isSymbolic = directionDef.panelSlotMode === "TEXT_PLACEMENT";
+    const slotValues = directionDef.slotOptions.map((o) => o.value);
 
     const panels = Array.from({ length: input.targetPanelCount }, (_, idx) => {
       const panelNumber = idx + 1;
@@ -174,23 +175,27 @@ export class FallbackLlmProvider implements LlmProvider {
           ? (input.ending ?? sentence)
           : sentence;
 
-      const symbolicAngle = isLast
-        ? "TEXT_BOTTOM"
-        : panelNumber === 2
-          ? "TEXT_CENTER"
-          : "TEXT_TOP";
+      const slotAngle = isSymbolic
+        ? isLast
+          ? "TEXT_BOTTOM"
+          : panelNumber === 2
+            ? "TEXT_CENTER"
+            : "TEXT_TOP"
+        : slotValues[idx % slotValues.length];
 
       return {
         panelNumber,
         sceneDescription: isSymbolic
-          ? `Biểu tượng tối giản trên nền trắng tinh #FFFFFF minh họa cho: "${sentence.slice(0, 100)}", nét bút lông đen thô kèm 1 màu điểm nhấn duy nhất.`
-          : isFirst
-            ? `Khung mở đầu giới thiệu bối cảnh câu chuyện "${input.title}", nét vẽ tay tối giản trên nền trắng.`
-            : isLast
-              ? `Khung kết thúc thể hiện kết quả câu chuyện: ${input.ending ?? sentence}`
-              : `Khung ${panelNumber}: Diễn biến tình huống "${sentence.slice(0, 120)}"`,
+          ? `Biểu tượng tối giản trên nền trắng tinh #FFFFFF minh họa cho: "${sentence.slice(0, 100)}", nét vẽ tối giản kèm 1 màu điểm nhấn duy nhất.`
+          : directionDef.id === "POV_FIRST_PERSON"
+            ? `First-person POV shot from the narrator's eyes for: "${sentence.slice(0, 100)}"`
+            : isFirst
+              ? `Khung mở đầu giới thiệu bối cảnh câu chuyện "${input.title}", nét vẽ tay tối giản trên nền trắng.`
+              : isLast
+                ? `Khung kết thúc thể hiện kết quả câu chuyện: ${input.ending ?? sentence}`
+                : `Khung ${panelNumber}: Diễn biến tình huống "${sentence.slice(0, 120)}"`,
         actionDescription: isSymbolic
-          ? "Bố cục biểu tượng tối giản"
+          ? `Bố cục ${directionDef.shortLabel}`
           : isFirst
             ? `${primaryChar} xuất hiện trong tư thế tự nhiên`
             : isLast
@@ -201,20 +206,22 @@ export class FallbackLlmProvider implements LlmProvider {
           : isLast
             ? "bất ngờ hoặc mỉm cười nhẹ"
             : "tập trung, biểu cảm đời thường",
-        cameraAngle: isSymbolic ? symbolicAngle : angles[idx % angles.length],
+        cameraAngle: slotAngle,
         background: isSymbolic
           ? "Pure solid white (#FFFFFF) empty background"
           : isFirst
             ? "Bối cảnh đời thường đơn giản, ít chi tiết"
-            : "Nền tối giản tập trung vào biểu cảm nhân vật",
+            : "Nền tối giản tập trung vào cảm xúc khung cảnh",
         narration: narrationText.trim().slice(0, 140),
         dialogue: [],
-        characters: input.characters.slice(0, 2).map((c) => ({
-          characterId: c.id,
-          characterName: c.name,
-          action: "Tham gia cảnh quay",
-          expression: isLast ? "nhẹ nhõm" : "tự nhiên",
-        })),
+        characters: directionDef.requiresCharacters
+          ? input.characters.slice(0, 2).map((c) => ({
+              characterId: c.id,
+              characterName: c.name,
+              action: "Tham gia cảnh quay",
+              expression: isLast ? "nhẹ nhõm" : "tự nhiên",
+            }))
+          : [],
       };
     });
 
@@ -272,6 +279,11 @@ export class FallbackLlmProvider implements LlmProvider {
         ? "Câu chuyện có tình huống và hành động rõ ràng, phù hợp chuyển thể thành comic nhiều khung."
         : "Nội dung ngắn gọn, có thể mở rộng thêm lời thoại khi chuyển thể.",
       recommendedTone: "slice-of-life",
+      directionRecommendations: computeHeuristicDirectionRecommendations({
+        title: input.title,
+        originalText: input.originalText,
+        sourceName: input.sourceTitle,
+      }),
     });
 
     return {

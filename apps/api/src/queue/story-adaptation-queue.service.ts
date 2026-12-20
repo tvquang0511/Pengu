@@ -3,11 +3,14 @@ import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import type { RequestedLlmProvider } from "../modules/ai/ai.service.js";
 
+import type { StoryDirectionId } from "../modules/comics/directions/story-direction.types.js";
+
 export interface AdaptStoryJobPayload {
   storyId: string;
   provider: RequestedLlmProvider;
   tone?: string;
   targetPanelCount: number;
+  direction?: StoryDirectionId;
 }
 
 @Injectable()

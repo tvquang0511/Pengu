@@ -32,4 +32,32 @@ export class AdaptStoryInputDto {
   @Min(1)
   @Max(30)
   targetPanelCount?: number;
+
+  @ApiPropertyOptional({
+    enum: [
+      "CHARACTER_COMIC",
+      "SYMBOLIC_ABSTRACT",
+      "POV_FIRST_PERSON",
+      "SINGLE_OBJECT_TIMELINE",
+      "TEXT_MESSAGE_DIARY",
+      "LISTICLE_HEALING",
+    ],
+    default: "CHARACTER_COMIC",
+  })
+  @IsOptional()
+  @IsIn([
+    "CHARACTER_COMIC",
+    "SYMBOLIC_ABSTRACT",
+    "POV_FIRST_PERSON",
+    "SINGLE_OBJECT_TIMELINE",
+    "TEXT_MESSAGE_DIARY",
+    "LISTICLE_HEALING",
+  ])
+  direction?:
+    | "CHARACTER_COMIC"
+    | "SYMBOLIC_ABSTRACT"
+    | "POV_FIRST_PERSON"
+    | "SINGLE_OBJECT_TIMELINE"
+    | "TEXT_MESSAGE_DIARY"
+    | "LISTICLE_HEALING";
 }

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  StoryDirectionEnum,
+  type StoryDirectionId,
+} from "../../modules/comics/directions/story-direction.types.js";
 
 export const EmotionalBeatStageEnum = z.enum([
   "HOOK",
@@ -75,6 +79,7 @@ export const AdaptStoryRequestSchema = z.object({
   provider: z.enum(["auto", "gemini", "openai", "fallback"]).optional().default("auto"),
   tone: z.string().max(100).optional(),
   targetPanelCount: z.number().int().min(1).max(30).optional().default(12),
+  direction: StoryDirectionEnum.optional(),
 });
 
 export type AdaptStoryRequestDto = z.infer<typeof AdaptStoryRequestSchema>;
@@ -85,6 +90,7 @@ export const UpdateStoryAdaptationSchema = z.object({
   coreConflict: z.string().min(1),
   ending: z.string().min(1),
   tone: z.string().optional(),
+  targetDirection: StoryDirectionEnum.optional(),
   recommendedPanelCount: z.number().int().min(1).max(30).optional(),
   emotionalBeats: z.array(EmotionalBeatSchema).min(1),
   characters: z.array(CharacterDraftSchema).default([]),
@@ -103,6 +109,7 @@ export interface LlmTelemetryDto {
 
 export interface StoryAdaptationMetadataDto {
   adaptationStatus: "IDLE" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+  targetDirection?: StoryDirectionId;
   openingHook?: string;
   tone?: string;
   recommendedPanelCount?: number;

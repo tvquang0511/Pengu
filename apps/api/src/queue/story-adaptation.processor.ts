@@ -23,6 +23,7 @@ export class StoryAdaptationProcessor extends WorkerHost {
       provider = "auto",
       tone,
       targetPanelCount = 12,
+      direction,
     } = job.data;
 
     this.logger.log(
@@ -63,6 +64,7 @@ export class StoryAdaptationProcessor extends WorkerHost {
           language: story.language,
           tone,
           targetPanelCount,
+          direction,
         },
         provider,
       );
@@ -92,6 +94,7 @@ export class StoryAdaptationProcessor extends WorkerHost {
         adaptationHistory: history.slice(-5),
         adaptation: {
           adaptationStatus: "COMPLETED",
+          ...(direction ? { targetDirection: direction } : {}),
           openingHook: result.openingHook,
           tone: result.tone,
           recommendedPanelCount: result.recommendedPanelCount,

@@ -1,3 +1,4 @@
+import type { StoryDirectionId } from "../comics/directions/story-direction.types.js";
 import type {
   LlmTelemetryDto,
   StoryAdaptationResult,
@@ -54,6 +55,7 @@ export interface StoryAdaptationPromptInput {
   language?: string;
   tone?: string;
   targetPanelCount?: number;
+  direction?: StoryDirectionId;
 }
 
 export interface LlmAdaptationOutput {
@@ -71,6 +73,7 @@ export interface StoryboardPromptInput {
   language?: string;
   targetPanelCount: number;
   artStyleName?: string;
+  direction?: StoryDirectionId;
   visualMode?: "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT";
   accentColorName?: string;
   characters: Array<{

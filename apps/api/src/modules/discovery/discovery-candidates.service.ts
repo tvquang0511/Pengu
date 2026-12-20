@@ -11,6 +11,7 @@ import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.
 import { StoryScoringQueueService } from "../../queue/story-scoring-queue.service.js";
 import { CandidateDecisionSchema } from "../../schemas/index.js";
 import { AiService } from "../ai/ai.service.js";
+import { computeHeuristicDirectionRecommendations } from "../comics/directions/direction-recommender.util.js";
 import { STORY_LOCALIZATION_PROMPT_VERSION } from "../ai/prompts/story-localization.prompt.js";
 import {
   cleanUrl,
@@ -139,14 +140,35 @@ export class DiscoveryCandidatesService {
       return true;
     });
 
-    return filtered.sort((a, b) => {
-      const scoreA =
-        ((a.metadata as any)?.discovery?.score?.overallScore as number) ?? -1;
-      const scoreB =
-        ((b.metadata as any)?.discovery?.score?.overallScore as number) ?? -1;
-      if (scoreB !== scoreA) return scoreB - scoreA;
-      return b.createdAt.getTime() - a.createdAt.getTime();
-    });
+    return filtered
+      .sort((a, b) => {
+        const scoreA =
+          ((a.metadata as any)?.discovery?.score?.overallScore as number) ?? -1;
+        const scoreB =
+          ((b.metadata as any)?.discovery?.score?.overallScore as number) ?? -1;
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        return b.createdAt.getTime() - a.createdAt.getTime();
+      })
+      .map((story) => {
+        const meta = (story.metadata as Record<string, any> | null) ?? {};
+        const disc = meta.discovery ?? {};
+        const existingRecs = disc.score?.directionRecommendations;
+        const recommendations =
+          Array.isArray(existingRecs) && existingRecs.length > 0
+            ? existingRecs
+            : computeHeuristicDirectionRecommendations({
+                title: story.title,
+                originalText: story.originalText,
+                sourceName: disc.sourceName ?? story.sourceTitle,
+              });
+        return {
+          ...story,
+          metadata: {
+            ...meta,
+            directionRecommendations: recommendations,
+          },
+        };
+      });
   }
 
   async createManualCandidate(rawBody: unknown) {

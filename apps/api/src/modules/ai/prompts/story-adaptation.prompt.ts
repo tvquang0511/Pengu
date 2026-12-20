@@ -1,6 +1,7 @@
+import { getStoryDirection } from "../../comics/directions/direction-registry.js";
 import type { StoryAdaptationPromptInput } from "../llm-provider.interface.js";
 
-export const STORY_ADAPTATION_PROMPT_VERSION = "v1.0.0";
+export const STORY_ADAPTATION_PROMPT_VERSION = "v2.0.0";
 
 export function buildStoryAdaptationPrompt(input: StoryAdaptationPromptInput): {
   systemInstruction: string;
@@ -8,14 +9,18 @@ export function buildStoryAdaptationPrompt(input: StoryAdaptationPromptInput): {
 } {
   const language = input.language ?? "vi";
   const targetPanelCount = input.targetPanelCount ?? 12;
-  const tone = input.tone ?? "đời thường, gần gũi, giàu cảm xúc hoặc hài hước nhẹ nhàng";
+  const tone =
+    input.tone ?? "đời thường, gần gũi, giàu cảm xúc hoặc hài hước nhẹ nhàng";
+  const directionDef = getStoryDirection(input.direction);
 
-  const systemInstruction = `Bạn là một Biên kịch Truyện Tranh (Comic Adaptation Director) chuyên chuyển thể câu chuyện đời thường thành kịch bản truyện tranh ngắn đăng mạng xã hội (phong cách vẽ tay tối giản, dễ đọc, có điểm nhấn cảm xúc).
-Hãy phân tích câu chuyện đầu vào và trả về DUY NHẤT một JSON object hợp lệ (không bọc trong markdown code fence, không thêm lời bình) theo đúng schema sau:
+  const systemInstruction = `Bạn là một Biên kịch Truyện Tranh (Comic Adaptation Director) chuyên chuyển thể câu chuyện đời thường thành kịch bản truyện tranh ngắn đăng mạng xã hội.
+${directionDef.buildAdaptationInstruction()}
+
+Hãy phân tích câu chuyện đầu vào theo đúng hướng đi trên và trả về DUY NHẤT một JSON object hợp lệ (không bọc trong markdown code fence, không thêm lời bình) theo đúng schema sau:
 {
   "summary": "Tóm tắt cốt truyện súc tích 2-3 câu bằng ngôn ngữ ${language}",
   "openingHook": "Câu dẫn mở đầu ngắn gọn, hấp dẫn để giữ chân người đọc ngay từ khung tranh 1",
-  "coreConflict": "Xung đột chính hoặc nút thắt tạo sự tò mò / hài hước / cảm động",
+  "coreConflict": "Xung đột chính, vật thể mỏ neo, hoặc nút thắt cảm xúc tạo sự tò mò / cảm động",
   "ending": "Cái kết hoặc cú chốt (punchline / thông điệp) ở khung tranh cuối",
   "tone": "slice-of-life | humorous | heartwarming | dramatic",
   "recommendedPanelCount": ${targetPanelCount},
@@ -23,10 +28,12 @@ Hãy phân tích câu chuyện đầu vào và trả về DUY NHẤT một JSON 
     {
       "beatOrder": 1,
       "stage": "HOOK | SETUP | ESCALATION | CLIMAX | PUNCHLINE",
-      "summary": "Mô tả ngắn gọn nhịp cảm xúc của giai đoạn này"
+      "summary": "Mô tả ngắn gọn nhịp cảm xúc / hình ảnh chủ đạo của giai đoạn này"
     }
   ],
-  "characters": [
+  "characters": ${
+    directionDef.requiresCharacters
+      ? `[
     {
       "name": "Tên hoặc vai trò nhân vật (VD: Cậu con trai, Người mẹ)",
       "description": "Vai trò ngắn gọn trong câu chuyện",
@@ -47,10 +54,13 @@ Hãy phân tích câu chuyện đầu vào và trả về DUY NHẤT một JSON 
         "defaultExpression": "Biểu cảm đặc trưng"
       }
     }
-  ]
+  ]`
+      : "[]"
+  }
 }`;
 
   const userPrompt = `Tiêu đề: ${input.title}
+Hướng đi kể chuyện: ${directionDef.id} (${directionDef.name})
 Ngôn ngữ đầu ra: ${language}
 Tông giọng mong muốn: ${tone}
 Số khung tranh dự kiến: ${targetPanelCount} panels

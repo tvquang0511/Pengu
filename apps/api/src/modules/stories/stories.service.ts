@@ -9,6 +9,7 @@ import {
   UpdateStoryAdaptationSchema,
   type UpdateStoryAdaptationDto,
 } from "../../schemas/index.js";
+import { computeHeuristicDirectionRecommendations } from "../comics/directions/direction-recommender.util.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { StoryAdaptationQueueService } from "../../queue/story-adaptation-queue.service.js";
 import { AiService } from "../ai/ai.service.js";
@@ -87,7 +88,30 @@ export class StoriesService {
       throw new NotFoundException(`Story with ID "${id}" not found`);
     }
 
-    return story;
+    const meta = (story.metadata as Record<string, any> | null) ?? {};
+    const existingRecs = meta.discovery?.score?.directionRecommendations;
+    if (!Array.isArray(existingRecs) || existingRecs.length === 0) {
+      const heuristicRecs = computeHeuristicDirectionRecommendations({
+        title: story.title,
+        originalText: story.originalText,
+        sourceName: meta.discovery?.sourceName ?? story.sourceTitle,
+      });
+      return {
+        ...story,
+        metadata: {
+          ...meta,
+          directionRecommendations: heuristicRecs,
+        },
+      };
+    }
+
+    return {
+      ...story,
+      metadata: {
+        ...meta,
+        directionRecommendations: existingRecs,
+      },
+    };
   }
 
   async getAdaptationPrompt(id: string, dto: AdaptStoryInputDto) {
@@ -98,10 +122,12 @@ export class StoriesService {
       language: story.language,
       tone: dto.tone,
       targetPanelCount: dto.targetPanelCount ?? 12,
+      direction: dto.direction,
     });
 
     return {
       storyId: story.id,
+      direction: dto.direction ?? "CHARACTER_COMIC",
       prompt,
     };
   }
@@ -118,6 +144,7 @@ export class StoriesService {
           ...currentMeta,
           adaptation: {
             ...((currentMeta.adaptation as Record<string, unknown>) ?? {}),
+            ...(dto.direction ? { targetDirection: dto.direction } : {}),
             adaptationStatus: "QUEUED",
             error: null,
             updatedAt: new Date().toISOString(),
@@ -132,6 +159,7 @@ export class StoriesService {
         provider: dto.provider ?? "auto",
         tone: dto.tone,
         targetPanelCount: dto.targetPanelCount ?? 12,
+        direction: dto.direction,
       });
     } catch (error) {
       const message =
@@ -196,6 +224,9 @@ export class StoriesService {
             adaptation: {
               ...existingAdaptation,
               adaptationStatus: "COMPLETED",
+              ...(dto.targetDirection
+                ? { targetDirection: dto.targetDirection }
+                : {}),
               openingHook: dto.openingHook,
               tone: dto.tone ?? existingAdaptation.tone ?? "slice-of-life",
               recommendedPanelCount:
