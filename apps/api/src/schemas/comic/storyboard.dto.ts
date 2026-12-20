@@ -9,6 +9,14 @@ export const CameraAngleEnum = z.enum([
   "TEXT_TOP",
   "TEXT_CENTER",
   "TEXT_BOTTOM",
+  "POV_HANDS",
+  "POV_ACROSS_TABLE",
+  "POV_WINDOW",
+  "POV_WALKING",
+  "POV_CLOSE_OBJECT",
+  "CHAT_SCREEN",
+  "UNSENT_NOTE",
+  "MOOD_ARTWORK",
 ]);
 
 export const DialogueLineSchema = z.object({

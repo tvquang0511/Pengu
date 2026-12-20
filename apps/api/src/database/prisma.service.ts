@@ -57,6 +57,12 @@ export class PrismaService
           textColor: "#111111",
         },
         visualRules: {
+          supportedDirections: [
+            "CHARACTER_COMIC",
+            "POV_FIRST_PERSON",
+            "SINGLE_OBJECT_TIMELINE",
+            "SYMBOLIC_ABSTRACT",
+          ],
           borderStyle: "sketchy-ink",
           boxStyle: "sketchy-rect",
           narrationPosition: "top-center",
@@ -86,6 +92,11 @@ export class PrismaService
           textColor: "#111827",
         },
         visualRules: {
+          supportedDirections: [
+            "CHARACTER_COMIC",
+            "POV_FIRST_PERSON",
+            "SINGLE_OBJECT_TIMELINE",
+          ],
           borderStyle: "clean-solid",
           boxStyle: "clean-double",
           narrationPosition: "top-center",
@@ -115,6 +126,7 @@ export class PrismaService
           textColor: "#F8FAFC",
         },
         visualRules: {
+          supportedDirections: ["CHARACTER_COMIC", "POV_FIRST_PERSON"],
           borderStyle: "none",
           boxStyle: "subtitle-bar",
           narrationPosition: "bottom-center",
@@ -145,6 +157,12 @@ export class PrismaService
           accentColor: "#D92D20",
         },
         visualRules: {
+          supportedDirections: [
+            "SYMBOLIC_ABSTRACT",
+            "SINGLE_OBJECT_TIMELINE",
+            "TEXT_MESSAGE_DIARY",
+            "LISTICLE_HEALING",
+          ],
           visualMode: "SYMBOLIC_ABSTRACT",
           borderStyle: "none",
           boxStyle: "none",
@@ -162,6 +180,86 @@ export class PrismaService
         isDefault: false,
         isActive: true,
       },
+      {
+        name: "Phác Thảo Chì Than Giấy Nhám",
+        slug: "chalkboard-minimal-sketch",
+        description:
+          "Nét phác thảo chì than mộc mạc trên nền giấy ấm ngà, tối giản chi tiết, cực hợp cho ẩn dụ, một vật thể qua thời gian và góc nhìn POV.",
+        basePrompt:
+          "Minimalist raw charcoal and graphite pencil sketch illustration on warm off-white archival paper (#FAF7F2), expressive hand-drawn shaded strokes, poetic negative space, intimate literary editorial mood, strictly NO text, NO words, NO speech bubbles, NO borders",
+        negativePrompt:
+          "text, words, speech bubble, watermark, neon colors, 3d render, glossy anime, busy cluttered background, border frame",
+        colorPalette: {
+          canvasBg: "#FAF7F2",
+          borderColor: "none",
+          boxFill: "none",
+          boxStroke: "none",
+          textColor: "#1F1D1A",
+          accentColor: "#B83B2A",
+        },
+        visualRules: {
+          supportedDirections: [
+            "SYMBOLIC_ABSTRACT",
+            "POV_FIRST_PERSON",
+            "SINGLE_OBJECT_TIMELINE",
+            "LISTICLE_HEALING",
+          ],
+          borderStyle: "none",
+          boxStyle: "none",
+          narrationPosition: "top-center",
+          showFooter: false,
+          fontSize: 42,
+          fontFamily:
+            "Patrick Hand, Mali, Segoe Print, Noto Sans, sans-serif",
+          artworkFit: "contain",
+          topReserveRatio: 0.24,
+          preserveWhitespace: true,
+          accentColorName: "muted terracotta pencil",
+          noTextInArtwork: true,
+        },
+        isDefault: false,
+        isActive: true,
+      },
+      {
+        name: "Màu Nước Loang Tối Giản",
+        slug: "pastel-wash-minimal",
+        description:
+          "Nét mảnh kết hợp vệt màu nước loang nhẹ nhàng trên nền trắng thoáng, tạo cảm giác chữa lành và sâu lắng cho tản văn & cẩm nang.",
+        basePrompt:
+          "Minimalist delicate fine-liner ink illustration with soft muted pastel watercolor wash accents on pure white paper (#FFFFFF), generous empty white negative space, poetic calm healing editorial aesthetic, strictly NO text, NO letters, NO speech bubbles, NO frame border",
+        negativePrompt:
+          "text, letters, speech bubble, watermark, heavy black outline, harsh neon, 3d render, photorealistic, cluttered background",
+        colorPalette: {
+          canvasBg: "#FFFFFF",
+          borderColor: "none",
+          boxFill: "none",
+          boxStroke: "none",
+          textColor: "#1E293B",
+          accentColor: "#E07A5F",
+        },
+        visualRules: {
+          supportedDirections: [
+            "SYMBOLIC_ABSTRACT",
+            "SINGLE_OBJECT_TIMELINE",
+            "TEXT_MESSAGE_DIARY",
+            "LISTICLE_HEALING",
+          ],
+          borderStyle: "none",
+          boxStyle: "none",
+          narrationPosition: "top-center",
+          showFooter: false,
+          fontSize: 42,
+          fontFamily:
+            "Patrick Hand, Mali, Segoe Print, Noto Sans, sans-serif",
+          artworkFit: "contain",
+          topReserveRatio: 0.24,
+          preserveWhitespace: true,
+          accentColorName: "soft coral watercolor wash",
+          noTextInArtwork: true,
+        },
+        isDefault: false,
+        isActive: true,
+      },
     ];
 
     try {
@@ -172,7 +270,38 @@ export class PrismaService
         if (!existing) {
           await this.artStyle.create({ data: style });
           this.logger.log(`Seeded ArtStyle: ${style.slug}`);
+        } else {
+          const existingRules =
+            (existing.visualRules as Record<string, unknown> | null) ?? {};
+          if (!Array.isArray(existingRules.supportedDirections)) {
+            await this.artStyle.update({
+              where: { id: existing.id },
+              data: {
+                visualRules: {
+                  ...existingRules,
+                  supportedDirections: (
+                    style.visualRules as Record<string, unknown>
+                  ).supportedDirections,
+                } as any,
+              },
+            });
+          }
         }
+      }
+
+      // Backfill legacy comics that used symbolic-doodle-single-accent before Comic.direction existed
+      const symbolicStyle = await this.artStyle.findUnique({
+        where: { slug: "symbolic-doodle-single-accent" },
+        select: { id: true },
+      });
+      if (symbolicStyle) {
+        await this.comic.updateMany({
+          where: {
+            artStyleId: symbolicStyle.id,
+            direction: "CHARACTER_COMIC",
+          },
+          data: { direction: "SYMBOLIC_ABSTRACT" },
+        });
       }
     } catch (error) {
       this.logger.warn(

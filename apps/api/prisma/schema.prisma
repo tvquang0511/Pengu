@@ -135,6 +135,7 @@ model Comic {
   id         String      @id @default(uuid()) @db.Uuid
   storyId    String      @db.Uuid
   artStyleId String      @db.Uuid
+  direction  String      @default("CHARACTER_COMIC") @db.VarChar(40)
   title      String      @db.VarChar(500)
   status     ComicStatus @default(DRAFT)
 
@@ -148,6 +149,7 @@ model Comic {
   updatedAt DateTime @updatedAt
 
   @@index([status, createdAt])
+  @@index([direction, createdAt])
   @@map("comics")
 }
 
