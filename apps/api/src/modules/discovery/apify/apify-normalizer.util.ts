@@ -93,8 +93,16 @@ export function normalizeApifyDatasetItem(
   item: Record<string, unknown>,
   platformHint?: ApifySocialPlatform,
 ): NormalizedSocialPost | null {
+  const stats =
+    (item.stats as Record<string, unknown> | undefined) ??
+    (item.statsV2 as Record<string, unknown> | undefined) ??
+    (item.statistics as Record<string, unknown> | undefined) ??
+    {};
+
   const url =
     toStr(item.webVideoUrl) ||
+    toStr(item.videoUrl) ||
+    toStr(item.shareUrl) ||
     toStr(item.url) ||
     toStr(item.postUrl) ||
     toStr(item.topLevelUrl) ||
@@ -110,13 +118,23 @@ export function normalizeApifyDatasetItem(
     else if (/instagram\.com/i.test(url)) platform = "INSTAGRAM";
     else if (/facebook\.com|fb\.com/i.test(url)) platform = "FACEBOOK";
   } else if (!platformHint) {
-    if ("playCount" in item || "diggCount" in item) platform = "TIKTOK";
-    else if ("shortCode" in item || "likesCount" in item) platform = "INSTAGRAM";
+    if (
+      "playCount" in item ||
+      "diggCount" in item ||
+      "playCount" in stats ||
+      "desc" in item
+    ) {
+      platform = "TIKTOK";
+    } else if ("shortCode" in item || "likesCount" in item) {
+      platform = "INSTAGRAM";
+    }
   }
 
   const rawText = cleanSocialText(
     toStr(item.text) ||
+      toStr(item.desc) ||
       toStr(item.caption) ||
+      toStr(item.title) ||
       toStr(item.message) ||
       toStr(item.description) ||
       toStr(item.postText),
@@ -131,20 +149,32 @@ export function normalizeApifyDatasetItem(
   }
 
   const views = toNum(
-    item.playCount ?? item.videoViewCount ?? item.viewsCount ?? item.views,
+    item.playCount ??
+      stats.playCount ??
+      item.videoViewCount ??
+      item.viewsCount ??
+      item.views ??
+      stats.views,
   );
   const likes = toNum(
     item.diggCount ??
+      stats.diggCount ??
       item.likeCount ??
+      stats.likeCount ??
       item.likesCount ??
       item.likes ??
       item.reactionsCount ??
       item.topReactionsCount,
   );
   const comments = toNum(
-    item.commentCount ?? item.commentsCount ?? item.comments,
+    item.commentCount ??
+      stats.commentCount ??
+      item.commentsCount ??
+      item.comments,
   );
-  const shares = toNum(item.shareCount ?? item.sharesCount ?? item.shares);
+  const shares = toNum(
+    item.shareCount ?? stats.shareCount ?? item.sharesCount ?? item.shares,
+  );
 
   const engagementScore =
     platform === "FACEBOOK"
@@ -152,15 +182,23 @@ export function normalizeApifyDatasetItem(
       : Math.round(views * 0.02 + likes + comments * 3 + shares * 5);
 
   const authorMeta = item.authorMeta as Record<string, unknown> | undefined;
+  const authorObj =
+    item.author && typeof item.author === "object"
+      ? (item.author as Record<string, unknown>)
+      : undefined;
   const userObj = item.user as Record<string, unknown> | undefined;
   const author =
     toStr(authorMeta?.name) ||
     toStr(authorMeta?.nickName) ||
+    toStr(authorObj?.uniqueId) ||
+    toStr(authorObj?.username) ||
+    toStr(authorObj?.nickname) ||
     toStr(item.authorUsername) ||
     toStr(item.authorNickname) ||
     toStr(item.ownerUsername) ||
     toStr(item.pageName) ||
     toStr(userObj?.name) ||
+    toStr(userObj?.uniqueId) ||
     toStr(item.author) ||
     null;
 
@@ -309,13 +347,16 @@ export function detectCompetitorOutliers(
   const outliers: CompetitorOutlierPost[] = [];
 
   for (const group of byAuthor.values()) {
-    const groupMedianViews = computeMedian(group.map((p) => p.metrics.views));
-    const groupMedianEng = computeMedian(group.map((p) => p.engagementScore));
-    const useViews = groupMedianViews > 0;
-    const baseline = Math.max(
-      1,
-      useViews ? groupMedianViews : groupMedianEng,
-    );
+    // Only use per-author baseline when the author has >= 3 posts; otherwise use global dataset median
+    const useAuthorGroup = group.length >= 3;
+    const baseViews = useAuthorGroup
+      ? computeMedian(group.map((p) => p.metrics.views))
+      : globalMedianViews;
+    const baseEng = useAuthorGroup
+      ? computeMedian(group.map((p) => p.engagementScore))
+      : globalMedianEngagement;
+    const useViews = baseViews > 0;
+    const baseline = Math.max(1, useViews ? baseViews : baseEng);
 
     for (const post of group) {
       const value = useViews ? post.metrics.views : post.engagementScore;

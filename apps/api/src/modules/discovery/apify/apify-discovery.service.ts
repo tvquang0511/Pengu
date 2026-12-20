@@ -431,16 +431,32 @@ export class ApifyDiscoveryService {
       limit * 2,
     );
 
-    const viralPosts = normalizeAndFilterViralPosts(rawItems, platform, {
+    const allNormalized = normalizeAndFilterViralPosts(rawItems, platform, {
+      minLength: 10,
+    });
+    const strictViralPosts = normalizeAndFilterViralPosts(rawItems, platform, {
       minLength:
         source.type === "APIFY_FB_CONFESSION"
           ? Number(config.minLength ?? 200)
-          : 20,
+          : 15,
       minEngagementScore: Number(config.minEngagementScore ?? 0),
       minViews: Number(config.minViews ?? 0),
       minLikes: Number(config.minLikes ?? 0),
       minShares: Number(config.minShares ?? 0),
     });
+
+    // For Trend Radar, never waste a paid Apify run if minViews was slightly too strict:
+    // fall back to top engagement normalized posts when strict filter returns 0
+    const viralPosts =
+      source.type === "APIFY_TREND_RADAR" &&
+      strictViralPosts.length === 0 &&
+      allNormalized.length > 0
+        ? allNormalized.slice(0, 15)
+        : strictViralPosts;
+
+    this.logger.log(
+      `Apify sync source="${source.name}" (${source.type}): raw=${rawItems.length}, normalized=${allNormalized.length}, viral=${viralPosts.length}${rawItems[0] ? `, sampleKeys=${Object.keys(rawItems[0]).slice(0, 10).join(",")}` : ""}`,
+    );
 
     if (source.type === "APIFY_FB_CONFESSION") {
       const collectedItems: CollectedItem[] = viralPosts
@@ -523,7 +539,6 @@ export class ApifyDiscoveryService {
             config: {
               ...config,
               apifyRunStatus: "SUCCEEDED",
-              lastProcessedRunId: params.runId,
               lastDatasetId: params.datasetId,
             } as any,
           },
@@ -655,7 +670,6 @@ export class ApifyDiscoveryService {
           config: {
             ...config,
             apifyRunStatus: "SUCCEEDED",
-            lastProcessedRunId: params.runId,
             lastDatasetId: params.datasetId,
           } as any,
         },
@@ -669,7 +683,10 @@ export class ApifyDiscoveryService {
         viralCount: 0,
         collectedCount: 0,
         trendsCreated: 0,
-        message: "Dataset không có bài nào đạt ngưỡng lọc Viral hiện tại.",
+        message:
+          rawItems.length === 0
+            ? "Apify Dataset trả về 0 bài viết (kiểm tra lại từ khóa / hashtag hoặc trạng thái Actor trên Apify Console)."
+            : `Apify trả về ${rawItems.length} dòng nhưng không bóc được nội dung văn bản (xem log sampleKeys ở terminal API).`,
       };
     }
 
