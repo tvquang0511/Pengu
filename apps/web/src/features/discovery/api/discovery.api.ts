@@ -1,6 +1,7 @@
 import type {
   ApifyStatusDto,
   CollectorSettingsDto,
+  DiscoveryIntegrationsStatusDto,
   DiscoverySourceResponseDto,
   ViralTrendBriefDto,
 } from "@/features/discovery/types";
@@ -17,6 +18,8 @@ export const discoveryApi = {
       | "RSS"
       | "URLS"
       | "REDDIT"
+      | "YOUTUBE_COMMENTS"
+      | "YOUTUBE_TRANSCRIPT"
       | "APIFY_FB_CONFESSION"
       | "APIFY_TREND_RADAR"
       | "APIFY_COMPETITOR";
@@ -153,6 +156,48 @@ export const discoveryApi = {
       body: JSON.stringify(payload),
     }),
 
+  collectFromYoutubeComments: (payload: {
+    videoUrlOrId?: string;
+    videoUrls?: string[];
+    minLikes?: number;
+    minLength?: number;
+    maxResults?: number;
+    autoScore?: boolean;
+    category?: string;
+    sourceName?: string;
+  }) =>
+    request<{
+      collectedCount: number;
+      skippedDuplicates: number;
+      filteredOutCount?: number;
+      items: StoryResponseDto[];
+    }>("/discovery/collect/youtube-comments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  collectFromYoutubeTranscript: (payload: {
+    videoUrlOrId?: string;
+    videoUrls?: string[];
+    preferredLanguage?: string;
+    maxChars?: number;
+    autoScore?: boolean;
+    category?: string;
+    sourceName?: string;
+  }) =>
+    request<{
+      collectedCount: number;
+      skippedDuplicates: number;
+      filteredOutCount?: number;
+      items: StoryResponseDto[];
+    }>("/discovery/collect/youtube-transcript", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getDiscoveryIntegrationsStatus: () =>
+    request<DiscoveryIntegrationsStatusDto>("/discovery/integrations/status"),
+
   getSeedMatrix: () =>
     request<{
       characterPairs: Array<{ id: string; label: string; description: string }>;
@@ -258,6 +303,39 @@ export const discoveryApi = {
     request<StoryResponseDto>(`/discovery/candidates/${id}/re-extract`, {
       method: "POST",
       body: JSON.stringify({ forceJina }),
+    }),
+
+  getCandidateLocalizationPrompt: (id: string) =>
+    request<{ storyId: string; sourceLanguage: string; prompt: string }>(
+      `/discovery/candidates/${id}/localization-prompt`,
+    ),
+
+  localizeCandidate: (
+    id: string,
+    payload?: {
+      provider?: "auto" | "gemini" | "openai" | "fallback";
+      confirmRights?: boolean;
+      forceRetranslate?: boolean;
+    },
+  ) =>
+    request<StoryResponseDto>(`/discovery/candidates/${id}/localization`, {
+      method: "POST",
+      body: JSON.stringify({ targetLanguage: "vi", ...(payload ?? {}) }),
+    }),
+
+  updateCandidateLocalization: (
+    id: string,
+    payload: {
+      title?: string;
+      text?: string;
+      culturalNotes?: string;
+      activeVersion?: "source" | "translation";
+      rightsStatus?: "UNKNOWN" | "AUTHORIZED" | "NOT_ALLOWED";
+    },
+  ) =>
+    request<StoryResponseDto>(`/discovery/candidates/${id}/localization`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
     }),
 
   bulkCandidateAction: (payload: {

@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ApifyStatusDto } from "@/features/discovery/types";
+import type {
+  ApifyStatusDto,
+  DiscoveryIntegrationsStatusDto,
+} from "@/features/discovery/types";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
@@ -18,19 +21,23 @@ export function CollectorSettingsPanel({
   const [includeText, setIncludeText] = useState("");
   const [saving, setSaving] = useState(false);
   const [apifyStatus, setApifyStatus] = useState<ApifyStatusDto | null>(null);
+  const [integrations, setIntegrations] =
+    useState<DiscoveryIntegrationsStatusDto | null>(null);
 
   useEffect(() => {
     if (!open) return;
     void (async () => {
       try {
-        const [data, apify] = await Promise.all([
+        const [data, apify, integ] = await Promise.all([
           apiClient.getCollectorSettings(),
           apiClient.getApifyStatus().catch(() => null),
+          apiClient.getDiscoveryIntegrationsStatus().catch(() => null),
         ]);
         setMinLength(data.minContentLength);
         setBlacklistText(data.blacklistKeywords.join(", "));
         setIncludeText(data.includeKeywords.join(", "));
         setApifyStatus(apify);
+        setIntegrations(integ);
       } catch (err) {
         toast.fromError(err, "Không thể tải cài đặt bộ lọc");
       }
@@ -175,6 +182,98 @@ export function CollectorSettingsPanel({
                   </StudioButton>
                 </div>
               )}
+            </div>
+          )}
+
+          {integrations && (
+            <div className="mt-2 grid gap-3 border-t border-hairline pt-4">
+              <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink">
+                KÊNH THU THẬP MỞ RỘNG (YOUTUBE · WEBHOOK INGEST · TELEGRAM BOT)
+              </span>
+
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="border border-hairline bg-canvas p-3">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-secondary">
+                    YOUTUBE DATA API V3
+                  </div>
+                  <div
+                    className={`mt-1 font-mono text-xs font-semibold ${
+                      integrations.youtube.configured
+                        ? "text-[var(--status-ok)]"
+                        : "text-ink-secondary"
+                    }`}
+                  >
+                    {integrations.youtube.configured
+                      ? "YOUTUBE_API_KEY: Ready"
+                      : "Chưa đặt YOUTUBE_API_KEY"}
+                  </div>
+                  <p className="mt-1 text-[11px] text-ink-secondary">
+                    Quét top bình luận chuyện thật dưới các MV nhạc buồn VN.
+                  </p>
+                </div>
+
+                <div className="border border-hairline bg-canvas p-3">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-secondary">
+                    WEBHOOK INGEST (N8N / SHORTCUTS)
+                  </div>
+                  <div
+                    className={`mt-1 font-mono text-xs font-semibold ${
+                      integrations.ingestWebhook.configured
+                        ? "text-[var(--status-ok)]"
+                        : "text-ink-secondary"
+                    }`}
+                  >
+                    {integrations.ingestWebhook.configured
+                      ? "x-api-key: Ready"
+                      : "Chưa đặt DISCOVERY_INGEST_API_KEY"}
+                  </div>
+                  <div className="mt-2">
+                    <StudioButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const curlSample = `curl -X POST "${integrations.ingestWebhook.endpointUrl}" -H "Content-Type: application/json" -H "x-api-key: <DISCOVERY_INGEST_API_KEY>" -d '{"sourceName":"Threads","originalText":"Nội dung câu chuyện..."}'`;
+                        void navigator.clipboard.writeText(curlSample);
+                        toast.success("Đã copy lệnh curl mẫu cho cổng Ingest.");
+                      }}
+                    >
+                      Copy lệnh curl mẫu
+                    </StudioButton>
+                  </div>
+                </div>
+
+                <div className="border border-hairline bg-canvas p-3">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-secondary">
+                    TELEGRAM BOT TRỰC TIẾP
+                  </div>
+                  <div
+                    className={`mt-1 font-mono text-xs font-semibold ${
+                      integrations.telegramBot.configured
+                        ? "text-[var(--status-ok)]"
+                        : "text-ink-secondary"
+                    }`}
+                  >
+                    {integrations.telegramBot.configured
+                      ? `Bot Ready (${integrations.telegramBot.allowedChatCount} Chat ID)`
+                      : "Chưa đặt TELEGRAM_BOT_TOKEN"}
+                  </div>
+                  <div className="mt-2">
+                    <StudioButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const cmd = `curl -X POST "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" -d "url=${integrations.telegramBot.webhookUrl}" -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>"`;
+                        void navigator.clipboard.writeText(cmd);
+                        toast.success("Đã copy lệnh setWebhook cho Telegram Bot.");
+                      }}
+                    >
+                      Copy lệnh setWebhook
+                    </StudioButton>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </form>

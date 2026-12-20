@@ -11,6 +11,32 @@ export interface StoryScoreResultDto {
   recommendedTone?: string;
 }
 
+export interface CandidateLocalizationMetadataDto {
+  status: "NOT_STARTED" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+  source: {
+    title: string;
+    text: string;
+    language: string;
+  };
+  translation?: {
+    title: string;
+    text: string;
+    language: "vi";
+    culturalNotes?: string;
+    provider: string;
+    model?: string;
+    promptVersion: string;
+    sourceHash: string;
+    translatedAt: string;
+    editedAt?: string;
+  };
+  activeVersion: "source" | "translation";
+  rightsStatus: "UNKNOWN" | "AUTHORIZED" | "NOT_ALLOWED";
+  scoreStale?: boolean;
+  isOutdated?: boolean;
+  error?: string | null;
+}
+
 export interface StoryDiscoveryMetadataDto {
   isCandidate: boolean;
   sourceId?: string;
@@ -26,6 +52,7 @@ export interface StoryDiscoveryMetadataDto {
   decision: "PENDING" | "APPROVED" | "REJECTED";
   isBookmarked?: boolean;
   editorNote?: string;
+  localization?: CandidateLocalizationMetadataDto;
   collectedAt: string;
   scoredAt?: string;
   reExtractedAt?: string;

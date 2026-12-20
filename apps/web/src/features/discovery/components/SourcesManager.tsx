@@ -37,17 +37,27 @@ export function SourcesManager({
   const [pageSize, setPageSize] = useState(12);
 
   const [newType, setNewType] = useState<
-    "RSS" | "REDDIT" | "APIFY_FB_CONFESSION" | "APIFY_TREND_RADAR"
+    | "RSS"
+    | "REDDIT"
+    | "YOUTUBE_COMMENTS"
+    | "YOUTUBE_TRANSCRIPT"
+    | "APIFY_FB_CONFESSION"
+    | "APIFY_TREND_RADAR"
+    | "APIFY_COMPETITOR"
   >("RSS");
   const [newName, setNewName] = useState("");
   const [newFeedUrl, setNewFeedUrl] = useState("");
   const [newSubreddit, setNewSubreddit] = useState("");
   const [newMinUpvotes, setNewMinUpvotes] = useState(100);
+  const [newYoutubeUrl, setNewYoutubeUrl] = useState("");
+  const [newYoutubeMinLikes, setNewYoutubeMinLikes] = useState(20);
+  const [newYoutubeMinLength, setNewYoutubeMinLength] = useState(120);
   const [newApifyPlatform, setNewApifyPlatform] = useState<
     "TIKTOK" | "INSTAGRAM"
   >("TIKTOK");
   const [newApifyTargets, setNewApifyTargets] = useState("");
   const [newApifyMinMetric, setNewApifyMinMetric] = useState(10000);
+  const [newOutlierMultiplier, setNewOutlierMultiplier] = useState(2.5);
   const [newCategory, setNewCategory] = useState("tinh-yeu");
   const [creating, setCreating] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -245,7 +255,15 @@ export function SourcesManager({
     if (newType === "RSS" && !newFeedUrl.trim()) return;
     if (newType === "REDDIT" && !newSubreddit.trim()) return;
     if (
-      (newType === "APIFY_FB_CONFESSION" || newType === "APIFY_TREND_RADAR") &&
+      (newType === "YOUTUBE_COMMENTS" || newType === "YOUTUBE_TRANSCRIPT") &&
+      !newYoutubeUrl.trim()
+    ) {
+      return;
+    }
+    if (
+      (newType === "APIFY_FB_CONFESSION" ||
+        newType === "APIFY_TREND_RADAR" ||
+        newType === "APIFY_COMPETITOR") &&
       !newApifyTargets.trim()
     ) {
       return;
@@ -272,6 +290,68 @@ export function SourcesManager({
           },
         });
         setNewSubreddit("");
+      } else if (newType === "YOUTUBE_COMMENTS") {
+        const videoUrls = newYoutubeUrl
+          .split(/[\n,;]+/)
+          .map((v) => v.trim())
+          .filter(Boolean);
+        await apiClient.createDiscoverySource({
+          name,
+          type: "YOUTUBE_COMMENTS",
+          category: newCategory,
+          language: "vi",
+          fetchFullArticle: false,
+          autoScore: true,
+          config: {
+            videoUrls,
+            minLikes: Math.max(0, Number(newYoutubeMinLikes) || 20),
+            minLength: Math.max(40, Number(newYoutubeMinLength) || 120),
+            maxResults: 100,
+          },
+        });
+        setNewYoutubeUrl("");
+      } else if (newType === "YOUTUBE_TRANSCRIPT") {
+        const videoUrls = newYoutubeUrl
+          .split(/[\n,;]+/)
+          .map((v) => v.trim())
+          .filter(Boolean);
+        await apiClient.createDiscoverySource({
+          name,
+          type: "YOUTUBE_TRANSCRIPT",
+          category: newCategory,
+          language: "vi",
+          fetchFullArticle: false,
+          autoScore: true,
+          config: {
+            videoUrls,
+            preferredLanguage: "vi",
+            maxChars: 12000,
+          },
+        });
+        setNewYoutubeUrl("");
+      } else if (newType === "APIFY_COMPETITOR") {
+        const competitors = newApifyTargets
+          .split(/[\n,;]+/)
+          .map((v) => v.trim())
+          .filter(Boolean);
+        await apiClient.createDiscoverySource({
+          name,
+          type: "APIFY_COMPETITOR",
+          category: newCategory,
+          language: "vi",
+          fetchFullArticle: false,
+          autoScore: true,
+          config: {
+            platform: newApifyPlatform,
+            competitors,
+            limit: 20,
+            outlierMultiplier: Math.max(
+              1.5,
+              Number(newOutlierMultiplier) || 2.5,
+            ),
+          },
+        });
+        setNewApifyTargets("");
       } else if (newType === "APIFY_FB_CONFESSION") {
         const pageUrls = newApifyTargets
           .split(/[\n,;]+/)
@@ -373,9 +453,11 @@ export function SourcesManager({
       .sort();
 
     const tabLabels: Record<string, string> = {
+      YOUTUBE_COMMENTS: "YOUTUBE MV",
+      YOUTUBE_TRANSCRIPT: "YOUTUBE RADIO",
       APIFY_FB_CONFESSION: "APIFY FB",
       APIFY_TREND_RADAR: "APIFY RADAR",
-      APIFY_COMPETITOR: "APIFY COMPETITOR",
+      APIFY_COMPETITOR: "APIFY ĐỐI THỦ",
     };
 
     return [
@@ -494,8 +576,11 @@ export function SourcesManager({
               const val = e.target.value as
                 | "RSS"
                 | "REDDIT"
+                | "YOUTUBE_COMMENTS"
+                | "YOUTUBE_TRANSCRIPT"
                 | "APIFY_FB_CONFESSION"
-                | "APIFY_TREND_RADAR";
+                | "APIFY_TREND_RADAR"
+                | "APIFY_COMPETITOR";
               setNewType(val);
               if (val === "APIFY_FB_CONFESSION") setNewApifyMinMetric(100);
               if (val === "APIFY_TREND_RADAR") setNewApifyMinMetric(10000);
@@ -504,8 +589,11 @@ export function SourcesManager({
           >
             <option value="RSS">RSS</option>
             <option value="REDDIT">REDDIT</option>
+            <option value="YOUTUBE_COMMENTS">YOUTUBE · Bình luận MV</option>
+            <option value="YOUTUBE_TRANSCRIPT">YOUTUBE · Phụ đề Radio / Podcast</option>
             <option value="APIFY_FB_CONFESSION">APIFY · FB Confession</option>
             <option value="APIFY_TREND_RADAR">APIFY · TikTok / IG Radar</option>
+            <option value="APIFY_COMPETITOR">APIFY · Săn bài nổ view đối thủ</option>
           </select>
           <input
             type="text"
@@ -514,11 +602,17 @@ export function SourcesManager({
             placeholder={
               newType === "REDDIT"
                 ? "Tên nguồn (VD: Reddit - Unsent)"
-                : newType === "APIFY_FB_CONFESSION"
-                  ? "Tên nguồn (VD: NEU Confessions)"
-                  : newType === "APIFY_TREND_RADAR"
-                    ? "Tên nguồn (VD: TikTok #tamsu)"
-                    : "Tên nguồn"
+                : newType === "YOUTUBE_COMMENTS"
+                  ? "Tên nguồn (VD: MV Vũ. - Lạ Lùng)"
+                  : newType === "YOUTUBE_TRANSCRIPT"
+                    ? "Tên nguồn (VD: Blog Radio Tâm Sự)"
+                    : newType === "APIFY_FB_CONFESSION"
+                    ? "Tên nguồn (VD: NEU Confessions)"
+                    : newType === "APIFY_COMPETITOR"
+                      ? "Tên nguồn (VD: Kênh đối thủ TikTok)"
+                      : newType === "APIFY_TREND_RADAR"
+                        ? "Tên nguồn (VD: TikTok #tamsu)"
+                        : "Tên nguồn"
             }
             className="w-full sm:w-48"
           />
@@ -547,6 +641,75 @@ export function SourcesManager({
                 placeholder="Min upvotes"
                 title="Số upvote tối thiểu"
                 className="w-28 font-mono"
+              />
+            </>
+          ) : newType === "YOUTUBE_COMMENTS" ? (
+            <>
+              <input
+                type="text"
+                value={newYoutubeUrl}
+                onChange={(e) => setNewYoutubeUrl(e.target.value)}
+                placeholder="Link MV YouTube hoặc Video ID (cách nhau bằng dấu phẩy)"
+                className="min-w-0 flex-1 basis-52 font-mono"
+              />
+              <input
+                type="number"
+                min={0}
+                value={newYoutubeMinLikes}
+                onChange={(e) => setNewYoutubeMinLikes(Number(e.target.value))}
+                placeholder="Min likes"
+                title="Số lượt thích bình luận tối thiểu"
+                className="w-24 font-mono"
+              />
+              <input
+                type="number"
+                min={40}
+                value={newYoutubeMinLength}
+                onChange={(e) => setNewYoutubeMinLength(Number(e.target.value))}
+                placeholder="Min ký tự"
+                title="Độ dài tối thiểu của bình luận"
+                className="w-24 font-mono"
+              />
+            </>
+          ) : newType === "YOUTUBE_TRANSCRIPT" ? (
+            <input
+              type="text"
+              value={newYoutubeUrl}
+              onChange={(e) => setNewYoutubeUrl(e.target.value)}
+              placeholder="Link video Blog Radio / Podcast YouTube có phụ đề CC"
+              className="min-w-0 flex-1 basis-52 font-mono"
+            />
+          ) : newType === "APIFY_COMPETITOR" ? (
+            <>
+              <select
+                value={newApifyPlatform}
+                onChange={(e) =>
+                  setNewApifyPlatform(e.target.value as "TIKTOK" | "INSTAGRAM")
+                }
+                className="font-mono"
+              >
+                <option value="TIKTOK">TikTok</option>
+                <option value="INSTAGRAM">Instagram</option>
+              </select>
+              <input
+                type="text"
+                value={newApifyTargets}
+                onChange={(e) => setNewApifyTargets(e.target.value)}
+                placeholder="@username hoặc URL kênh đối thủ (cách nhau bằng dấu phẩy)"
+                className="min-w-0 flex-1 basis-52 font-mono"
+              />
+              <input
+                type="number"
+                step="0.5"
+                min={1.5}
+                max={20}
+                value={newOutlierMultiplier}
+                onChange={(e) =>
+                  setNewOutlierMultiplier(Number(e.target.value))
+                }
+                placeholder="Hệ số Outlier"
+                title="Ngưỡng nổ view gấp mấy lần trung vị kênh (mặc định 2.5x)"
+                className="w-24 font-mono"
               />
             </>
           ) : newType === "APIFY_FB_CONFESSION" ? (
@@ -628,18 +791,27 @@ export function SourcesManager({
                 ? !newFeedUrl.trim()
                 : newType === "REDDIT"
                   ? !newSubreddit.trim()
-                  : !newApifyTargets.trim())
+                  : newType === "YOUTUBE_COMMENTS" ||
+                      newType === "YOUTUBE_TRANSCRIPT"
+                    ? !newYoutubeUrl.trim()
+                    : !newApifyTargets.trim())
             }
           >
             {creating
               ? "Đang lưu..."
               : newType === "REDDIT"
                 ? "+ Thêm Reddit"
-                : newType === "APIFY_FB_CONFESSION"
-                  ? "+ Thêm FB Apify"
-                  : newType === "APIFY_TREND_RADAR"
-                    ? "+ Thêm Radar"
-                    : "+ Thêm RSS"}
+                : newType === "YOUTUBE_COMMENTS"
+                  ? "+ Thêm YouTube MV"
+                  : newType === "YOUTUBE_TRANSCRIPT"
+                    ? "+ Thêm Radio"
+                    : newType === "APIFY_COMPETITOR"
+                    ? "+ Thêm Đối thủ"
+                    : newType === "APIFY_FB_CONFESSION"
+                      ? "+ Thêm FB Apify"
+                      : newType === "APIFY_TREND_RADAR"
+                        ? "+ Thêm Radar"
+                        : "+ Thêm RSS"}
           </StudioButton>
         </form>
       )}
@@ -900,19 +1072,41 @@ export function SourcesManager({
                           ? " · Tự Việt hóa"
                           : ""}
                       </p>
+                    ) : source.type === "YOUTUBE_COMMENTS" ? (
+                      <p className="break-all font-mono text-xs text-ink-secondary">
+                        YOUTUBE MV ·{" "}
+                        {Array.isArray(source.config?.videoUrls)
+                          ? (source.config.videoUrls as string[]).join(", ")
+                          : String(source.config?.videoUrlOrId ?? "")}{" "}
+                        · Min {String(source.config?.minLikes ?? 20)} likes ·{" "}
+                        {String(source.config?.minLength ?? 120)}+ ký tự
+                      </p>
+                    ) : source.type === "YOUTUBE_TRANSCRIPT" ? (
+                      <p className="break-all font-mono text-xs text-ink-secondary">
+                        YOUTUBE RADIO (CC) ·{" "}
+                        {Array.isArray(source.config?.videoUrls)
+                          ? (source.config.videoUrls as string[]).join(", ")
+                          : String(source.config?.videoUrlOrId ?? "")}
+                      </p>
                     ) : source.type === "APIFY_FB_CONFESSION" ||
-                      source.type === "APIFY_TREND_RADAR" ? (
+                      source.type === "APIFY_TREND_RADAR" ||
+                      source.type === "APIFY_COMPETITOR" ? (
                       <p className="break-all font-mono text-xs text-ink-secondary">
                         {String(source.config?.platform ?? "SOCIAL")} ·{" "}
-                        {Array.isArray(source.config?.hashtags)
-                          ? (source.config.hashtags as string[])
-                              .map((h) => `#${h}`)
-                              .join(", ")
-                          : Array.isArray(source.config?.pageUrls)
-                            ? (source.config.pageUrls as string[]).join(", ")
-                            : Array.isArray(source.config?.urls)
-                              ? (source.config.urls as string[]).join(", ")
-                              : "Apify Actor"}
+                        {source.type === "APIFY_COMPETITOR"
+                          ? `OUTLIER >= ${String(source.config?.outlierMultiplier ?? 2.5)}x · `
+                          : ""}
+                        {Array.isArray(source.config?.competitors)
+                          ? (source.config.competitors as string[]).join(", ")
+                          : Array.isArray(source.config?.hashtags)
+                            ? (source.config.hashtags as string[])
+                                .map((h) => `#${h}`)
+                                .join(", ")
+                            : Array.isArray(source.config?.pageUrls)
+                              ? (source.config.pageUrls as string[]).join(", ")
+                              : Array.isArray(source.config?.urls)
+                                ? (source.config.urls as string[]).join(", ")
+                                : "Apify Actor"}
                         {typeof source.config?.apifyRunStatus === "string"
                           ? ` · ${source.config.apifyRunStatus}`
                           : ""}
@@ -921,7 +1115,11 @@ export function SourcesManager({
 
                     <div className="text-xs text-ink-secondary">
                       Đã thu: {source.totalCollected}{" "}
-                      {source.type === "APIFY_TREND_RADAR" ? "trend" : "bài"} ·{" "}
+                      {source.type === "APIFY_TREND_RADAR" ||
+                      source.type === "APIFY_COMPETITOR"
+                        ? "trend"
+                        : "bài"}{" "}
+                      ·{" "}
                       {source.type.startsWith("APIFY_")
                         ? "Apify Async"
                         : source.fetchFullArticle

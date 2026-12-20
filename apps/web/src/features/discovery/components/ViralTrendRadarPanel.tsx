@@ -12,7 +12,7 @@ interface ViralTrendRadarPanelProps {
   onStoryGenerated?: () => void | Promise<void>;
 }
 
-type TrendSortMode = "newest" | "views" | "shares" | "unused";
+type TrendSortMode = "newest" | "views" | "shares" | "outlier" | "unused";
 
 function formatCompact(n?: number): string {
   if (!n || n <= 0) return "0";
@@ -101,6 +101,14 @@ export function ViralTrendRadarPanel({
     });
 
     return [...list].sort((a, b) => {
+      if (sortBy === "outlier") {
+        const aRatio = a.viralMetrics?.maxOutlierRatio ?? 0;
+        const bRatio = b.viralMetrics?.maxOutlierRatio ?? 0;
+        if (bRatio !== aRatio) return bRatio - aRatio;
+        return (
+          (b.viralMetrics?.avgViews ?? 0) - (a.viralMetrics?.avgViews ?? 0)
+        );
+      }
       if (sortBy === "views") {
         return (
           (b.viralMetrics?.avgViews ?? 0) - (a.viralMetrics?.avgViews ?? 0)
@@ -326,6 +334,7 @@ export function ViralTrendRadarPanel({
           aria-label="Sắp xếp Trend"
         >
           <option value="newest">Theo từng đợt quét</option>
+          <option value="outlier">Outlier đối thủ cao nhất</option>
           <option value="views">Views TB cao nhất</option>
           <option value="shares">Shares cao nhất</option>
           <option value="unused">Ưu tiên chưa viết</option>
@@ -391,6 +400,9 @@ export function ViralTrendRadarPanel({
                             {trend.recommendedVisualMode === "SYMBOLIC_ABSTRACT"
                               ? "Doodle"
                               : "Comic"}
+                            {trend.viralMetrics?.isCompetitorOutlier
+                              ? ` · OUTLIER ${trend.viralMetrics.maxOutlierRatio ?? 2.5}x`
+                              : ""}
                           </span>
                           <span
                             className={
@@ -453,6 +465,11 @@ export function ViralTrendRadarPanel({
                     <span className="border border-hairline bg-canvas px-2 py-0.5 font-semibold text-ink">
                       {activeTrend.platform}
                     </span>
+                    {activeTrend.viralMetrics?.isCompetitorOutlier && (
+                      <span className="border border-vermilion bg-vermilion/10 px-2 py-0.5 font-semibold text-vermilion">
+                        OUTLIER {activeTrend.viralMetrics.maxOutlierRatio ?? 2.5}x ĐỐI THỦ
+                      </span>
+                    )}
                     <span className="border border-hairline px-2 py-0.5 text-ink-secondary">
                       {activeTrend.recommendedVisualMode === "SYMBOLIC_ABSTRACT"
                         ? "Gợi ý: Doodle Trừu tượng"
@@ -601,6 +618,9 @@ export function ViralTrendRadarPanel({
                             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-ink-muted">
                               <span>
                                 {sp.author ? `@${sp.author}` : `Bài #${idx + 1}`}
+                                {sp.outlierRatio
+                                  ? ` · OUTLIER ${sp.outlierRatio}x`
+                                  : ""}
                               </span>
                               <span>
                                 {formatCompact(sp.views)} views ·{" "}

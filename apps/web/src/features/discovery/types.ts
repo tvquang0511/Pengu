@@ -21,6 +21,10 @@ export interface ViralTrendBriefDto {
   recommendedVisualMode: string;
   hashtags: string[];
   viralMetrics?: {
+    isCompetitorOutlier?: boolean;
+    maxOutlierRatio?: number;
+    baselineMedianViews?: number;
+    outlierCount?: number;
     sampleCount?: number;
     avgViews?: number;
     maxViews?: number;
@@ -33,6 +37,7 @@ export interface ViralTrendBriefDto {
       views?: number;
       likes?: number;
       shares?: number;
+      outlierRatio?: number;
     }>;
   };
   status: "NEW" | "USED" | "ARCHIVED" | string;
@@ -46,6 +51,22 @@ export interface ApifyStatusDto {
   hasWebhookSecret: boolean;
   webhookUrl: string | null;
   supportedActors: Record<string, string>;
+}
+
+export interface DiscoveryIntegrationsStatusDto {
+  youtube: {
+    configured: boolean;
+  };
+  ingestWebhook: {
+    configured: boolean;
+    endpointUrl: string;
+  };
+  telegramBot: {
+    configured: boolean;
+    hasWebhookSecret: boolean;
+    allowedChatCount: number;
+    webhookUrl: string;
+  };
 }
 
 export interface DiscoverySourceResponseDto {

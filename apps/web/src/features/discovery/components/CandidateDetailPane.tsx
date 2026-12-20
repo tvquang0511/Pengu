@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
@@ -28,8 +30,15 @@ export function CandidateDetailPane({
   onDelete,
   onActionDone,
 }: CandidateDetailPaneProps) {
+  const router = useRouter();
   const toast = useToast();
   const disc = (story.metadata as Record<string, any> | undefined)?.discovery;
+  const linkedComics = Array.isArray((story as Record<string, any>).comics)
+    ? ((story as Record<string, any>).comics as Array<{
+        id: string;
+        title: string;
+      }>)
+    : [];
 
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(story.title);
@@ -37,15 +46,80 @@ export function CandidateDetailPane({
   const [editorNote, setEditorNote] = useState<string>(disc?.editorNote ?? "");
   const [saving, setSaving] = useState(false);
   const [reExtracting, setReExtracting] = useState(false);
-  const [showOriginalEn, setShowOriginalEn] = useState(false);
+  const [localizing, setLocalizing] = useState(false);
+  const [editingTranslation, setEditingTranslation] = useState(false);
+  const [compareTab, setCompareTab] = useState<"SPLIT" | "SOURCE" | "VI">(
+    "SPLIT",
+  );
+
+  // Resolve structured or legacy localization state
+  const loc = disc?.localization;
+  const hasForeignOrBilingual =
+    story.language !== "vi" ||
+    Boolean(loc) ||
+    Boolean(disc?.rawOriginalText);
+
+  const sourceSnapshot = loc?.source ?? {
+    title: disc?.rawOriginalTitle ?? story.title,
+    text: disc?.rawOriginalText ?? story.originalText ?? "",
+    language: disc?.rawOriginalText ? "en" : story.language || "en",
+  };
+
+  const translationSnapshot =
+    loc?.translation ??
+    (disc?.rawOriginalText && story.language === "vi"
+      ? {
+          title: story.title,
+          text: story.originalText ?? "",
+          language: "vi" as const,
+          culturalNotes: disc?.culturalNotes as string | undefined,
+          provider: disc?.localizationTelemetry?.provider ?? "legacy",
+          model: disc?.localizationTelemetry?.model as string | undefined,
+          promptVersion: "story-localization-v1.0",
+          sourceHash: "",
+          translatedAt: (disc?.localizedAt as string | undefined) ?? story.updatedAt,
+        }
+      : undefined);
+
+  const activeVersion: "source" | "translation" =
+    loc?.activeVersion ??
+    (translationSnapshot && story.language === "vi" ? "translation" : "source");
+
+  const [rightsConfirmed, setRightsConfirmed] = useState<boolean>(
+    loc?.rightsStatus === "AUTHORIZED" || Boolean(translationSnapshot),
+  );
+  const [transTitleDraft, setTransTitleDraft] = useState(
+    translationSnapshot?.title ?? "",
+  );
+  const [transTextDraft, setTransTextDraft] = useState(
+    translationSnapshot?.text ?? "",
+  );
+  const [transNotesDraft, setTransNotesDraft] = useState(
+    translationSnapshot?.culturalNotes ?? "",
+  );
 
   useEffect(() => {
     setEditing(false);
-    setShowOriginalEn(false);
+    setEditingTranslation(false);
     setEditTitle(story.title);
     setEditText(story.originalText ?? "");
     setEditorNote(disc?.editorNote ?? "");
-  }, [story.id, story.title, story.originalText, disc?.editorNote]);
+    setRightsConfirmed(
+      loc?.rightsStatus === "AUTHORIZED" || Boolean(translationSnapshot),
+    );
+    setTransTitleDraft(translationSnapshot?.title ?? "");
+    setTransTextDraft(translationSnapshot?.text ?? "");
+    setTransNotesDraft(translationSnapshot?.culturalNotes ?? "");
+  }, [
+    story.id,
+    story.title,
+    story.originalText,
+    disc?.editorNote,
+    loc?.rightsStatus,
+    translationSnapshot?.title,
+    translationSnapshot?.text,
+    translationSnapshot?.culturalNotes,
+  ]);
 
   const handleToggleBookmark = async () => {
     setSaving(true);
@@ -113,6 +187,126 @@ export function CandidateDetailPane({
       toast.fromError(err, "Bóc lại bài thất bại");
     } finally {
       setReExtracting(false);
+    }
+  };
+
+  const handleRunLocalization = async () => {
+    if (!rightsConfirmed) {
+      toast.warning(
+        "Cần xác nhận quyền nội dung",
+        "Hãy đánh dấu xác nhận quyền dịch & sử dụng nội dung trước khi gọi AI chuyển ngữ.",
+      );
+      return;
+    }
+    if (
+      translationSnapshot?.editedAt &&
+      !window.confirm(
+        "Bản dịch hiện tại đã được bạn sửa tay. Dịch lại sẽ tạo bản mới (bản cũ vẫn lưu vào lịch sử). Tiếp tục?",
+      )
+    ) {
+      return;
+    }
+    setLocalizing(true);
+    try {
+      await apiClient.localizeCandidate(story.id, {
+        provider: "auto",
+        confirmRights: true,
+        forceRetranslate: Boolean(translationSnapshot?.editedAt),
+      });
+      toast.success(
+        "Đã chuyển ngữ sang tiếng Việt.",
+        "Xem đối chiếu song ngữ và bấm 'Dùng bản dịch' khi bạn hài lòng.",
+      );
+      await onActionDone();
+    } catch (err) {
+      toast.fromError(err, "Chuyển ngữ AI thất bại");
+    } finally {
+      setLocalizing(false);
+    }
+  };
+
+  const handleCopyLocalizationPrompt = async () => {
+    try {
+      const res = await apiClient.getCandidateLocalizationPrompt(story.id);
+      await navigator.clipboard.writeText(res.prompt);
+      toast.success(
+        "Đã copy Prompt Chuyển ngữ.",
+        "Dán vào ChatGPT / Gemini Web rồi bấm 'Sửa / Nhập bản dịch' để dán JSON hoặc văn bản tiếng Việt.",
+      );
+    } catch (err) {
+      toast.fromError(err, "Không copy được prompt chuyển ngữ");
+    }
+  };
+
+  const handleSaveTranslationDraft = async () => {
+    const rawText = transTextDraft.trim();
+    if (!rawText) {
+      toast.warning("Nội dung bản dịch không được để trống.");
+      return;
+    }
+
+    let nextTitle = transTitleDraft.trim();
+    let nextBody = rawText;
+    let nextNotes = transNotesDraft.trim();
+
+    // Auto-detect if user pasted raw JSON output from ChatGPT/Gemini Web!
+    if (rawText.startsWith("{") || rawText.startsWith("```")) {
+      try {
+        const cleaned = rawText
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+        const parsed = JSON.parse(cleaned) as {
+          title?: string;
+          localizedText?: string;
+          culturalNotes?: string;
+        };
+        if (parsed.localizedText) {
+          nextTitle = parsed.title?.trim() || nextTitle;
+          nextBody = parsed.localizedText.trim();
+          nextNotes = parsed.culturalNotes?.trim() || nextNotes;
+        }
+      } catch {
+        // treat as plain Vietnamese text
+      }
+    }
+
+    setSaving(true);
+    try {
+      await apiClient.updateCandidateLocalization(story.id, {
+        title: nextTitle || sourceSnapshot.title,
+        text: nextBody,
+        culturalNotes: nextNotes || undefined,
+        rightsStatus: rightsConfirmed ? "AUTHORIZED" : undefined,
+      });
+      setEditingTranslation(false);
+      toast.success("Đã lưu bản chuyển ngữ tiếng Việt (bản gốc vẫn giữ nguyên).");
+      await onActionDone();
+    } catch (err) {
+      toast.fromError(err, "Lưu bản dịch thất bại");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSwitchActiveVersion = async (
+    targetVersion: "source" | "translation",
+  ) => {
+    setSaving(true);
+    try {
+      await apiClient.updateCandidateLocalization(story.id, {
+        activeVersion: targetVersion,
+      });
+      toast.success(
+        targetVersion === "translation"
+          ? "Đã chọn BẢN DỊCH TIẾNG VIỆT làm nội dung chính để chấm điểm & chuyển thể."
+          : "Đã khôi phục BẢN GỐC làm nội dung chính.",
+      );
+      await onActionDone();
+    } catch (err) {
+      toast.fromError(err, "Đổi phiên bản nội dung thất bại");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -215,30 +409,257 @@ export function CandidateDetailPane({
         </div>
       )}
 
-      {disc?.rawOriginalText && (
-        <div className="mb-3">
-          <button
-            type="button"
-            onClick={() => setShowOriginalEn((v) => !v)}
-            className="font-mono text-xs text-vermilion hover:underline"
-          >
-            {showOriginalEn
-              ? "Ẩn bản gốc tiếng Anh"
-              : "Xem bản gốc tiếng Anh (Reddit)"}
-          </button>
-          {showOriginalEn && (
-            <div className="mt-2 border border-hairline bg-canvas p-3 text-xs leading-relaxed text-ink-secondary">
-              {disc.rawOriginalTitle && (
-                <div className="mb-1.5 font-semibold text-ink">
-                  {disc.rawOriginalTitle}
-                </div>
-              )}
-              <div className="max-h-48 overflow-y-auto whitespace-pre-wrap">
-                {disc.rawOriginalText}
+      {hasForeignOrBilingual && (
+        <section className="mb-4 border border-hairline bg-canvas p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-vermilion">
+                BÀN CHUYỂN NGỮ SONG NGỮ · GIỮ NGUYÊN BẢN GỐC
+              </div>
+              <div className="mt-0.5 text-xs text-ink-secondary">
+                Đang dùng:{" "}
+                <strong className="font-mono uppercase text-ink">
+                  {activeVersion === "translation"
+                    ? "BẢN DỊCH TIẾNG VIỆT (VI)"
+                    : `BẢN GỐC (${sourceSnapshot.language.toUpperCase()})`}
+                </strong>
+                {translationSnapshot?.provider
+                  ? ` · AI: ${translationSnapshot.provider}${translationSnapshot.model ? ` (${translationSnapshot.model})` : ""}`
+                  : ""}
+                {translationSnapshot?.editedAt ? " · Đã biên tập tay" : ""}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              <StudioButton
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleCopyLocalizationPrompt()}
+              >
+                Copy Prompt Dịch
+              </StudioButton>
+              <StudioButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setEditingTranslation((v) => !v)}
+              >
+                {editingTranslation
+                  ? "Đóng sửa dịch"
+                  : translationSnapshot
+                    ? "Sửa bản dịch"
+                    : "Nhập / Dán JSON dịch"}
+              </StudioButton>
+              <StudioButton
+                size="sm"
+                disabled={localizing || !rightsConfirmed}
+                onClick={() => void handleRunLocalization()}
+              >
+                {localizing
+                  ? "AI đang dịch..."
+                  : translationSnapshot
+                    ? "Dịch lại (AI)"
+                    : "Dịch sang tiếng Việt"}
+              </StudioButton>
+            </div>
+          </div>
+
+          <label className="mt-2.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
+            <input
+              type="checkbox"
+              checked={rightsConfirmed}
+              onChange={(e) => setRightsConfirmed(e.target.checked)}
+              className="accent-[var(--accent)]"
+            />
+            <span>
+              Tôi xác nhận có quyền dịch và sử dụng nội dung từ{" "}
+              <strong className="text-ink">
+                {disc?.sourceName ?? story.sourceTitle ?? "nguồn này"}
+              </strong>
+            </span>
+          </label>
+
+          {loc?.error && (
+            <div className="mt-2 border border-[var(--status-danger)] px-3 py-2 text-xs text-[var(--status-danger)]">
+              Lỗi chuyển ngữ: {loc.error}
+            </div>
+          )}
+
+          {loc?.scoreStale && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border border-[var(--status-warn)] bg-paper px-3 py-2 text-xs text-ink">
+              <span>
+                Phiên bản nội dung đang dùng đã thay đổi — điểm AI hiện tại có
+                thể đã cũ.
+              </span>
+              <StudioButton
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={() => void onScore(story.id)}
+              >
+                Chấm lại ngay
+              </StudioButton>
+            </div>
+          )}
+
+          {editingTranslation && (
+            <div className="mt-3 grid gap-2.5 border-t border-hairline pt-3">
+              <label className="grid gap-1 text-xs text-ink-secondary">
+                <span>Tiêu đề tiếng Việt</span>
+                <input
+                  type="text"
+                  value={transTitleDraft}
+                  onChange={(e) => setTransTitleDraft(e.target.value)}
+                  placeholder="Tiêu đề tiếng Việt tự nhiên..."
+                  className="w-full"
+                />
+              </label>
+              <label className="grid gap-1 text-xs text-ink-secondary">
+                <span>
+                  Nội dung bản dịch tiếng Việt (hoặc dán thẳng khối JSON từ
+                  ChatGPT/Gemini)
+                </span>
+                <textarea
+                  rows={8}
+                  value={transTextDraft}
+                  onChange={(e) => setTransTextDraft(e.target.value)}
+                  placeholder="Dán nội dung bản dịch hoặc JSON { title, localizedText, culturalNotes }..."
+                  className="w-full"
+                />
+              </label>
+              <label className="grid gap-1 text-xs text-ink-secondary">
+                <span>Ghi chú chuyển ngữ / xưng hô (tùy chọn)</span>
+                <input
+                  type="text"
+                  value={transNotesDraft}
+                  onChange={(e) => setTransNotesDraft(e.target.value)}
+                  placeholder="VD: Giữ ngôi kể tôi - cô ấy, giọng tâm sự trầm..."
+                  className="w-full"
+                />
+              </label>
+              <div className="flex flex-wrap justify-end gap-2">
+                <StudioButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setEditingTranslation(false)}
+                >
+                  Hủy
+                </StudioButton>
+                <StudioButton
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => void handleSaveTranslationDraft()}
+                >
+                  {saving ? "Đang lưu..." : "Lưu bản dịch"}
+                </StudioButton>
               </div>
             </div>
           )}
-        </div>
+
+          {translationSnapshot && !editingTranslation && (
+            <div className="mt-3 border-t border-hairline pt-3">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex gap-1 font-mono text-[11px]">
+                  {(
+                    [
+                      { id: "SPLIT", label: "SONG SONG" },
+                      { id: "SOURCE", label: "CHỈ BẢN GỐC" },
+                      { id: "VI", label: "CHỈ BẢN DỊCH" },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setCompareTab(t.id)}
+                      className={`border px-2.5 py-1 ${
+                        compareTab === t.id
+                          ? "border-vermilion font-semibold text-vermilion"
+                          : "border-hairline text-ink-secondary hover:text-ink"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {activeVersion !== "translation" ? (
+                    <StudioButton
+                      size="sm"
+                      disabled={saving}
+                      onClick={() =>
+                        void handleSwitchActiveVersion("translation")
+                      }
+                    >
+                      Dùng bản dịch này
+                    </StudioButton>
+                  ) : (
+                    <StudioButton
+                      variant="secondary"
+                      size="sm"
+                      disabled={saving}
+                      onClick={() => void handleSwitchActiveVersion("source")}
+                    >
+                      Khôi phục bản gốc
+                    </StudioButton>
+                  )}
+                </div>
+              </div>
+
+              {translationSnapshot.culturalNotes && (
+                <p className="mb-2.5 border-l-2 border-vermilion pl-2.5 text-xs text-ink-secondary">
+                  <strong className="text-ink">Ghi chú chuyển ngữ:</strong>{" "}
+                  {translationSnapshot.culturalNotes}
+                </p>
+              )}
+
+              <div
+                className={`grid gap-3 ${
+                  compareTab === "SPLIT" ? "lg:grid-cols-2" : "grid-cols-1"
+                }`}
+              >
+                {(compareTab === "SPLIT" || compareTab === "SOURCE") && (
+                  <div className="border border-hairline bg-paper p-3">
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] uppercase text-ink-muted">
+                      <span>
+                        BẢN GỐC ({sourceSnapshot.language.toUpperCase()})
+                      </span>
+                      {activeVersion === "source" && (
+                        <span className="text-[var(--status-ok)]">
+                          ĐANG DÙNG
+                        </span>
+                      )}
+                    </div>
+                    <div className="mb-1.5 text-sm font-semibold text-ink">
+                      {sourceSnapshot.title}
+                    </div>
+                    <div className="max-h-64 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-ink-secondary">
+                      {sourceSnapshot.text}
+                    </div>
+                  </div>
+                )}
+
+                {(compareTab === "SPLIT" || compareTab === "VI") && (
+                  <div className="border border-hairline bg-paper p-3">
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] uppercase text-ink-muted">
+                      <span>BẢN CHUYỂN NGỮ (VI)</span>
+                      {activeVersion === "translation" && (
+                        <span className="text-[var(--status-ok)]">
+                          ĐANG DÙNG
+                        </span>
+                      )}
+                    </div>
+                    <div className="mb-1.5 text-sm font-semibold text-ink">
+                      {translationSnapshot.title}
+                    </div>
+                    <div className="max-h-64 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-ink">
+                      {translationSnapshot.text}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
       {story.sourceUrl && (
@@ -319,6 +740,23 @@ export function CandidateDetailPane({
         >
           Duyệt
         </StudioButton>
+        <StudioButton
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            void (async () => {
+              await onDecision(story.id, "APPROVED", true);
+              router.push(`/stories/${story.id}`);
+            })();
+          }}
+        >
+          Duyệt &amp; Mở Biên tập →
+        </StudioButton>
+        {linkedComics.length > 0 && (
+          <Link href={`/comics/${linkedComics[0].id}/storyboard`}>
+            <StudioButton variant="secondary">Mở Comic →</StudioButton>
+          </Link>
+        )}
         <StudioButton
           variant="secondary"
           disabled={busy}
