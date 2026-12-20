@@ -186,9 +186,9 @@ flowchart TB
 | **1** | **Cách 1:** Báo Tâm sự Việt Nam + Bóc full bài dài | `@mozilla/readability`, `linkedom`, `fast-xml-parser`, Jina Reader | ~4.0h | ✅ Đã xong |
 | **2** | **Cách 2:** Reddit Chuyện tình buồn/Thư chưa gửi + AI Việt hóa | Reddit JSON API (fallback RSS), `AiService` | ~5.0h | ✅ Đã xong |
 | **3** | **Cách 3:** Ngân hàng Motif & Công thức Nước mắt (Story Seeds) | `StoryMatrixBuilder`, `AiService`, Seed Studio UI | ~4.5h | ✅ Đã xong |
-| **4** | **Cách 4:** Cổng `Ingest` + YouTube Comments nhạc buồn + Telegram/n8n | YouTube Data API v3, `n8n`, Telegram Bot | ~5.5h | ⬜ Chưa làm |
-| **5** | **Cách 5:** Bóc cốt truyện từ YouTube Radio / Kể chuyện đêm khuya | `youtube-transcript`, `AiService` | ~3.5h | ⬜ Chưa làm |
-| **6** | Giao diện Discovery Studio & Inbox mới trên Next.js + Tests | Next.js, Tailwind CSS, Vitest | ~4.5h | ⬜ Chưa làm |
+| **4** | **Cách 4:** Cổng `Ingest` + YouTube Comments nhạc buồn + Telegram/n8n | YouTube Data API v3, `n8n`, Telegram Bot | ~5.5h | ✅ Đã xong |
+| **5** | **Cách 5:** Bóc cốt truyện từ YouTube Radio / Kể chuyện đêm khuya | Pure `fetch` YouTube Captions (`YOUTUBE_TRANSCRIPT`) | ~3.5h | ✅ Đã xong |
+| **6** | Giao diện Discovery Studio & Inbox mới trên Next.js + Tests | Next.js, Tailwind CSS, Vitest | ~4.5h | ✅ Đã xong |
 
 ---
 

@@ -86,6 +86,28 @@ export interface RedditCollectorConfig {
   category?: string;
 }
 
+export interface YoutubeCommentsCollectorConfig {
+  videoUrlOrId?: string;
+  videoUrls?: string[];
+  minLikes?: number;
+  minLength?: number;
+  maxResults?: number;
+  apiKey?: string;
+  sourceName?: string;
+  language?: string;
+  category?: string;
+}
+
+export interface YoutubeTranscriptCollectorConfig {
+  videoUrlOrId?: string;
+  videoUrls?: string[];
+  preferredLanguage?: string;
+  maxChars?: number;
+  sourceName?: string;
+  language?: string;
+  category?: string;
+}
+
 export interface ContentCollector<TConfig = Record<string, unknown>> {
   readonly type: CollectorSourceType;
   collect(config: TConfig): Promise<CollectedItem[]>;

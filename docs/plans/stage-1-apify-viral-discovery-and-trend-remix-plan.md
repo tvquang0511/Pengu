@@ -1,9 +1,8 @@
 # Kế Hoạch Chi Tiết — Săn Nội Dung Viral Đa Nền Tảng Với Apify (Async Webhook + FB Confession + TikTok/IG Trend Remix)
 
 > Tham chiếu: Mở rộng Giai đoạn 1 ([stage-1-content-discovery-plan.md](./stage-1-content-discovery-plan.md)).
-> Phạm vi bản này (**Phase 1**): Kết hợp **Phương án 3 (Async Trigger & Webhook)** + **Phương án 1 (Direct Story cho Facebook Confession)** + **Phương án 2 (Viral Trend & Hook Radar → AI Remix cho TikTok/Instagram)**.
-> Mở rộng tương lai (**Phase 2**): **Phương án 4 (Competitor Outlier Radar — Săn bài nổ view ≥ 2.5x của kênh đối thủ)**.
-> Trạng thái: **Chờ triển khai**
+> Phạm vi bản này (**Phase 1 + Phase 2**): Kết hợp **Phương án 3 (Async Trigger & Webhook)** + **Phương án 1 (Direct Story cho Facebook Confession)** + **Phương án 2 (Viral Trend & Hook Radar → AI Remix cho TikTok/Instagram)** + **Phương án 4 (Competitor Outlier Radar — Săn bài nổ view ≥ 2.5x của kênh đối thủ)**.
+> Trạng thái: **✅ Đã hoàn tất triển khai (cả Phase 1 & Phase 2)**
 
 ---
 

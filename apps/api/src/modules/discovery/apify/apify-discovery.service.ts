@@ -11,6 +11,7 @@ import { DiscoveryIngestService } from "../discovery-ingest.service.js";
 import { cleanUrl, type CollectedItem } from "../engine/index.js";
 import { ApifyClientService } from "./apify.client.js";
 import {
+  detectCompetitorOutliers,
   normalizeAndFilterViralPosts,
   type ApifySocialPlatform,
   type NormalizedSocialPost,
@@ -116,13 +117,23 @@ export class ApifyDiscoveryService {
     }
 
     if (platform === "INSTAGRAM") {
+      const rawCompetitors = parseStringList(
+        config.competitors ?? config.profiles,
+      );
       const hashtags = parseStringList(config.hashtags).map((h) =>
         h.replace(/^#/, ""),
       );
-      const directUrls = parseStringList(config.urls ?? config.pageUrls);
+      const directUrls = [
+        ...parseStringList(config.urls ?? config.pageUrls),
+        ...rawCompetitors.map((c) => {
+          if (/^https?:\/\//i.test(c)) return c;
+          const cleanHandle = c.replace(/^@/, "").replace(/\/+$/, "");
+          return `https://www.instagram.com/${encodeURIComponent(cleanHandle)}/`;
+        }),
+      ];
       if (hashtags.length === 0 && directUrls.length === 0) {
         throw new BadRequestException(
-          "Nguồn Apify Instagram cần ít nhất 1 hashtag hoặc URL trang (config.hashtags / config.urls).",
+          "Nguồn Apify Instagram cần ít nhất 1 hashtag, username đối thủ hoặc URL trang.",
         );
       }
       const startUrls =
@@ -137,7 +148,7 @@ export class ApifyDiscoveryService {
         input: {
           directUrls: startUrls,
           resultsType: "posts",
-          resultsLimit: limit,
+          resultsLimit: sourceType === "APIFY_COMPETITOR" ? Math.max(limit, 20) : limit,
         },
       };
     }
@@ -146,12 +157,27 @@ export class ApifyDiscoveryService {
     const searchQueries = parseStringList(
       config.searchQueries ?? config.hashtags ?? config.queries,
     ).map((h) => h.replace(/^#/, ""));
-    const profiles = parseStringList(config.profiles ?? config.urls);
-    if (searchQueries.length === 0 && profiles.length === 0) {
+    const rawProfiles = parseStringList(
+      config.competitors ?? config.profiles ?? config.urls,
+    );
+    const normalizedHandles = rawProfiles
+      .map((entry) => {
+        const match = entry.match(/tiktok\.com\/@([A-Za-z0-9._-]+)/i);
+        if (match?.[1]) return match[1];
+        return entry.replace(/^@/, "").replace(/\/+$/, "").trim();
+      })
+      .filter(Boolean);
+
+    if (searchQueries.length === 0 && normalizedHandles.length === 0) {
       throw new BadRequestException(
-        "Nguồn Apify TikTok cần ít nhất 1 từ khóa tìm kiếm hoặc hashtag (VD: chuyện gia đình, tamsu).",
+        sourceType === "APIFY_COMPETITOR"
+          ? "Nguồn Săn Đối Thủ TikTok cần ít nhất 1 @username hoặc URL kênh (VD: @kenh_doi_thu)."
+          : "Nguồn Apify TikTok cần ít nhất 1 từ khóa tìm kiếm hoặc hashtag (VD: chuyện gia đình, tamsu).",
       );
     }
+
+    const effectiveLimit =
+      sourceType === "APIFY_COMPETITOR" ? Math.max(limit, 20) : limit;
 
     if (customActorId === "a8lETyMNCF1YNLmWZ") {
       return {
@@ -159,9 +185,11 @@ export class ApifyDiscoveryService {
         platform,
         input: {
           searchQueries:
-            searchQueries.length > 0 ? searchQueries : profiles,
+            searchQueries.length > 0
+              ? searchQueries
+              : normalizedHandles.map((h) => `@${h}`),
           searchType: "videos",
-          maxResultsPerQuery: limit,
+          maxResultsPerQuery: effectiveLimit,
         },
       };
     }
@@ -171,8 +199,8 @@ export class ApifyDiscoveryService {
       platform,
       input: {
         ...(searchQueries.length > 0 ? { hashtags: searchQueries } : {}),
-        ...(profiles.length > 0 ? { profiles } : {}),
-        resultsPerPage: limit,
+        ...(normalizedHandles.length > 0 ? { profiles: normalizedHandles } : {}),
+        resultsPerPage: effectiveLimit,
         shouldDownloadVideos: false,
         shouldDownloadCovers: false,
       },
@@ -472,6 +500,149 @@ export class ApifyDiscoveryService {
         collectedCount: ingestResult.collectedCount,
         skippedDuplicates: ingestResult.skippedDuplicates,
         trendsCreated: 0,
+      };
+    }
+
+    // PA4 (Phase 2): APIFY_COMPETITOR -> Detect Viral Outliers (>= 2.5x channel median) & synthesize Trend Briefs
+    if (source.type === "APIFY_COMPETITOR") {
+      const minMultiplier = Math.max(
+        1.2,
+        Number(config.outlierMultiplier ?? 2.5),
+      );
+      const { outliers, allPosts, medianViews } = detectCompetitorOutliers(
+        rawItems,
+        platform,
+        { minMultiplier },
+      );
+
+      if (outliers.length === 0) {
+        await this.prisma.discoverySource.update({
+          where: { id: source.id },
+          data: {
+            lastFetchedAt: new Date(),
+            config: {
+              ...config,
+              apifyRunStatus: "SUCCEEDED",
+              lastProcessedRunId: params.runId,
+              lastDatasetId: params.datasetId,
+            } as any,
+          },
+        });
+        return {
+          sourceId: source.id,
+          runId: params.runId,
+          status: "SUCCEEDED",
+          mode: "COMPETITOR_OUTLIER",
+          rawCount: rawItems.length,
+          viralCount: 0,
+          outlierCount: 0,
+          baselineMedianViews: medianViews,
+          collectedCount: 0,
+          trendsCreated: 0,
+          message: `Đã quét ${allPosts.length} bài của đối thủ (trung vị ${medianViews.toLocaleString("vi-VN")} views) nhưng chưa có bài nào nổ view >= ${minMultiplier}x.`,
+        };
+      }
+
+      const topOutliers = outliers.slice(0, 15);
+      const maxOutlierRatio = topOutliers[0]?.outlierRatio ?? minMultiplier;
+
+      const synthesis = await this.aiService.synthesizeViralTrends({
+        platform,
+        sourceName: `${source.name} (Outlier >= ${minMultiplier}x)`,
+        category: source.category,
+        maxTrends: Math.min(4, Math.max(2, topOutliers.length)),
+        posts: topOutliers.map((p) => ({
+          text: `[OUTLIER ${p.outlierRatio}x trung vị kênh ${p.author ? `@${p.author}` : "đối thủ"}] ${p.text}`,
+          views: p.metrics.views,
+          likes: p.metrics.likes,
+          comments: p.metrics.comments,
+          shares: p.metrics.shares,
+          topComments: p.topComments,
+          hashtags: p.hashtags,
+        })),
+      });
+
+      const totalOutlierViews = topOutliers.reduce(
+        (sum, p) => sum + p.metrics.views,
+        0,
+      );
+      const maxViews = topOutliers.reduce(
+        (max, p) => Math.max(max, p.metrics.views),
+        0,
+      );
+      const topShareCount = topOutliers.reduce(
+        (max, p) => Math.max(max, p.metrics.shares),
+        0,
+      );
+      const samplePosts = topOutliers.slice(0, 6).map((p) => ({
+        url: p.url,
+        author: p.author,
+        snippet: p.text.slice(0, 140),
+        views: p.metrics.views,
+        likes: p.metrics.likes,
+        shares: p.metrics.shares,
+        outlierRatio: p.outlierRatio,
+      }));
+
+      const createdTrends = [];
+      for (const item of synthesis.result.trends) {
+        const created = await this.prisma.viralTrendBrief.create({
+          data: {
+            sourceId: source.id,
+            apifyRunId: params.runId,
+            platform,
+            topicTitle: item.topicTitle,
+            emotionalCore: item.emotionalCore,
+            hookTemplates: item.hookTemplates as any,
+            visualMotifs: item.visualMotifs as any,
+            recommendedVisualMode: item.recommendedVisualMode,
+            hashtags: item.hashtags as any,
+            viralMetrics: {
+              isCompetitorOutlier: true,
+              maxOutlierRatio,
+              baselineMedianViews: medianViews,
+              outlierCount: outliers.length,
+              sampleCount: allPosts.length,
+              avgViews: Math.round(totalOutlierViews / topOutliers.length),
+              maxViews,
+              topShareCount,
+              samplePosts,
+              aiModel: synthesis.telemetry.model,
+            } as any,
+            status: "NEW",
+          },
+        });
+        createdTrends.push(created);
+      }
+
+      await this.prisma.discoverySource.update({
+        where: { id: source.id },
+        data: {
+          lastFetchedAt: new Date(),
+          lastError: null,
+          totalCollected: { increment: createdTrends.length },
+          config: {
+            ...config,
+            apifyRunStatus: "SUCCEEDED",
+            lastProcessedRunId: params.runId,
+            lastDatasetId: params.datasetId,
+          } as any,
+        },
+      });
+
+      return {
+        sourceId: source.id,
+        runId: params.runId,
+        status: "SUCCEEDED",
+        mode: "COMPETITOR_OUTLIER",
+        rawCount: rawItems.length,
+        viralCount: outliers.length,
+        outlierCount: outliers.length,
+        maxOutlierRatio,
+        baselineMedianViews: medianViews,
+        collectedCount: 0,
+        trendsCreated: createdTrends.length,
+        trends: createdTrends,
       };
     }
 

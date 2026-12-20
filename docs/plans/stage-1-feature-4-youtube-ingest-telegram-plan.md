@@ -1,7 +1,7 @@
 # Kế Hoạch Chi Tiết — Tính Năng 4 (Cách 4): YouTube Comments + Cổng Ingest + Telegram Bot
 
 > Tham chiếu: [stage-1-content-discovery-plan.md](./stage-1-content-discovery-plan.md) — Mục 3, Tính năng 4 (Cách 4).
-> Trạng thái: **Chờ triển khai**
+> Trạng thái: **✅ Đã hoàn tất triển khai**
 
 ---
 

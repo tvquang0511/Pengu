@@ -6,6 +6,8 @@ import type {
 import { RedditCollector } from "./reddit.collector.js";
 import { RssCollector } from "./rss.collector.js";
 import { UrlBatchCollector } from "./url-batch.collector.js";
+import { YoutubeCommentsCollector } from "./youtube-comments.collector.js";
+import { YoutubeTranscriptCollector } from "./youtube-transcript.collector.js";
 
 export class CollectorRegistry {
   private readonly collectors = new Map<
@@ -17,6 +19,8 @@ export class CollectorRegistry {
     this.register(new RssCollector(fetchImpl));
     this.register(new UrlBatchCollector(fetchImpl));
     this.register(new RedditCollector(fetchImpl));
+    this.register(new YoutubeCommentsCollector(fetchImpl));
+    this.register(new YoutubeTranscriptCollector(fetchImpl));
   }
 
   register<TConfig>(collector: ContentCollector<TConfig>): void {

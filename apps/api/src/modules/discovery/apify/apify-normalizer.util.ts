@@ -250,3 +250,97 @@ export function normalizeAndFilterViralPosts(
   // Sort by engagementScore descending so the most viral items always surface first
   return filtered.sort((a, b) => b.engagementScore - a.engagementScore);
 }
+
+export interface CompetitorOutlierPost extends NormalizedSocialPost {
+  outlierRatio: number;
+  baselineMedian: number;
+  metricUsed: "views" | "engagement";
+}
+
+function computeMedian(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[mid - 1] + sorted[mid]) / 2
+    : sorted[mid];
+}
+
+export function detectCompetitorOutliers(
+  rawItems: Array<Record<string, unknown>>,
+  platformHint?: ApifySocialPlatform,
+  options?: { minMultiplier?: number },
+): {
+  outliers: CompetitorOutlierPost[];
+  allPosts: NormalizedSocialPost[];
+  medianViews: number;
+  medianEngagement: number;
+} {
+  const minMultiplier = Math.max(1.2, Number(options?.minMultiplier ?? 2.5));
+  const allPosts = rawItems
+    .map((item) => normalizeApifyDatasetItem(item, platformHint))
+    .filter((item): item is NormalizedSocialPost => item !== null);
+
+  if (allPosts.length === 0) {
+    return {
+      outliers: [],
+      allPosts: [],
+      medianViews: 0,
+      medianEngagement: 0,
+    };
+  }
+
+  const globalMedianViews = Math.round(
+    computeMedian(allPosts.map((p) => p.metrics.views)),
+  );
+  const globalMedianEngagement = Math.round(
+    computeMedian(allPosts.map((p) => p.engagementScore)),
+  );
+
+  // Group by author so multi-competitor sources measure each creator against their own baseline
+  const byAuthor = new Map<string, NormalizedSocialPost[]>();
+  for (const post of allPosts) {
+    const key = (post.author ?? "__default__").toLowerCase();
+    const bucket = byAuthor.get(key) ?? [];
+    bucket.push(post);
+    byAuthor.set(key, bucket);
+  }
+
+  const outliers: CompetitorOutlierPost[] = [];
+
+  for (const group of byAuthor.values()) {
+    const groupMedianViews = computeMedian(group.map((p) => p.metrics.views));
+    const groupMedianEng = computeMedian(group.map((p) => p.engagementScore));
+    const useViews = groupMedianViews > 0;
+    const baseline = Math.max(
+      1,
+      useViews ? groupMedianViews : groupMedianEng,
+    );
+
+    for (const post of group) {
+      const value = useViews ? post.metrics.views : post.engagementScore;
+      const ratio = value / baseline;
+      if (ratio >= minMultiplier && value > 0) {
+        outliers.push({
+          ...post,
+          outlierRatio: Math.round(ratio * 10) / 10,
+          baselineMedian: Math.round(baseline),
+          metricUsed: useViews ? "views" : "engagement",
+        });
+      }
+    }
+  }
+
+  outliers.sort(
+    (a, b) =>
+      b.outlierRatio - a.outlierRatio ||
+      b.engagementScore - a.engagementScore,
+  );
+
+  return {
+    outliers,
+    allPosts,
+    medianViews: globalMedianViews,
+    medianEngagement: globalMedianEngagement,
+  };
+}
