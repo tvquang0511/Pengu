@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Optional,
@@ -22,6 +23,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { CollectorSettingsService } from "./collector-settings.service.js";
+import { DiscoveryExternalIngestService } from "./discovery-external-ingest.service.js";
 import { DiscoveryService } from "./discovery.service.js";
 import {
   BulkCandidateActionSwaggerDto,
@@ -39,6 +41,8 @@ export class DiscoveryController {
   constructor(
     private readonly discoveryService: DiscoveryService,
     @Optional() private readonly settingsService?: CollectorSettingsService,
+    @Optional()
+    private readonly externalIngestService?: DiscoveryExternalIngestService,
   ) {}
 
   @Get("candidates")
@@ -131,6 +135,58 @@ export class DiscoveryController {
   })
   collectFromReddit(@Body() body: Record<string, unknown>) {
     return this.discoveryService.collectFromReddit(body);
+  }
+
+  @Post("collect/youtube-comments")
+  @ApiOperation({
+    summary:
+      "Thu thập bình luận kể chuyện nhiều cảm xúc dưới MV nhạc buồn YouTube (YouTube Data API v3)",
+  })
+  collectFromYoutubeComments(@Body() body: Record<string, unknown>) {
+    return this.discoveryService.collectFromYoutubeComments(body);
+  }
+
+  @Post("collect/youtube-transcript")
+  @ApiOperation({
+    summary:
+      "Bóc phụ đề / lời kể từ video Blog Radio, Podcast tâm sự hoặc kể chuyện đêm khuya trên YouTube",
+  })
+  collectFromYoutubeTranscript(@Body() body: Record<string, unknown>) {
+    return this.discoveryService.collectFromYoutubeTranscript(body);
+  }
+
+  @Post("ingest")
+  @ApiOperation({
+    summary:
+      "Cổng Webhook Ingest bảo vệ bằng x-api-key cho n8n / Apify / Bookmarklet / Shortcuts",
+  })
+  ingestExternal(
+    @Headers("x-api-key") apiKey: string | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.externalIngestService?.ingestWithApiKey(apiKey, body);
+  }
+
+  @Post("telegram/webhook")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Direct Telegram Bot Webhook: nhận tin nhắn văn bản hoặc link từ điện thoại đẩy thẳng vào Discovery Inbox",
+  })
+  handleTelegramWebhook(
+    @Headers("x-telegram-bot-api-secret-token") secretToken: string | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.externalIngestService?.handleTelegramWebhook(secretToken, body);
+  }
+
+  @Get("integrations/status")
+  @ApiOperation({
+    summary:
+      "Kiểm tra trạng thái cấu hình YouTube Data API, Webhook Ingest và Telegram Bot",
+  })
+  getIntegrationsStatus() {
+    return this.externalIngestService?.getIntegrationsStatus();
   }
 
   @Get("seed-matrix")
@@ -236,6 +292,42 @@ export class DiscoveryController {
     @Body() body?: { forceJina?: boolean },
   ) {
     return this.discoveryService.reExtractCandidate(id, Boolean(body?.forceJina));
+  }
+
+  @Get("candidates/:id/localization-prompt")
+  @ApiOperation({
+    summary:
+      "Lấy prompt chuyển ngữ giữ chất truyện để copy sang ChatGPT / Gemini Web",
+  })
+  getCandidateLocalizationPrompt(
+    @Param("id", new ParseUUIDPipe()) id: string,
+  ) {
+    return this.discoveryService.getCandidateLocalizationPrompt(id);
+  }
+
+  @Post("candidates/:id/localization")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Chuyển ngữ truyện tiếng Anh sang tiếng Việt (giữ riêng bản gốc & bản dịch để đối chiếu)",
+  })
+  localizeCandidate(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.discoveryService.localizeCandidate(id, body);
+  }
+
+  @Patch("candidates/:id/localization")
+  @ApiOperation({
+    summary:
+      "Cập nhật bản dịch tiếng Việt, quyền sử dụng nội dung hoặc đổi phiên bản đang dùng (source / translation)",
+  })
+  updateCandidateLocalization(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.discoveryService.updateCandidateLocalization(id, body);
   }
 
   @Get("settings")

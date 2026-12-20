@@ -1,6 +1,6 @@
 # Kế Hoạch Tính Năng: AI Chuyển Ngữ Giữ Chất Truyện
 
-> **Trạng thái:** Đề xuất  
+> **Trạng thái:** ✅ Đã hoàn tất triển khai MVP  
 > **Phạm vi MVP:** Chuyển ngữ truyện tiếng Anh sang tiếng Việt có kiểm duyệt, giữ riêng bản gốc và bản dịch.  
 > **Ước lượng:** Khoảng 3–4 ngày công, chưa tính thời gian chờ duyệt nội dung và đánh giá chất lượng.
 

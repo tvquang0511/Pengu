@@ -31,6 +31,28 @@ const CollectFromRedditSchema = z.object({
   sourceName: z.string().max(150).optional(),
 });
 
+const CollectFromYoutubeCommentsSchema = z.object({
+  videoUrlOrId: z.string().min(3).max(1000).optional(),
+  videoUrls: z.array(z.string().min(3).max(500)).max(10).optional(),
+  minLikes: z.coerce.number().int().min(0).optional().default(20),
+  minLength: z.coerce.number().int().min(40).optional().default(120),
+  maxResults: z.coerce.number().int().min(10).max(100).optional().default(100),
+  autoScore: z.boolean().optional().default(true),
+  language: z.string().max(10).optional().default("vi"),
+  category: z.string().max(80).optional().default("tinh-yeu"),
+  sourceName: z.string().max(150).optional(),
+});
+
+const CollectFromYoutubeTranscriptSchema = z.object({
+  videoUrlOrId: z.string().min(3).max(1000).optional(),
+  videoUrls: z.array(z.string().min(3).max(500)).max(5).optional(),
+  preferredLanguage: z.string().max(10).optional().default("vi"),
+  maxChars: z.coerce.number().int().min(1000).max(24000).optional().default(12000),
+  autoScore: z.boolean().optional().default(true),
+  category: z.string().max(80).optional().default("tinh-yeu"),
+  sourceName: z.string().max(150).optional(),
+});
+
 const GenerateFromSeedsSchema = z.object({
   count: z.coerce.number().int().min(1).max(5).optional().default(1),
   characterPairId: z.string().optional(),
@@ -167,6 +189,103 @@ export class DiscoveryService {
 
     return this.ingestService.ingestCollectedItems(items, {
       autoScore: dto.autoScore,
+    });
+  }
+
+  async collectFromYoutubeComments(rawBody: unknown) {
+    const parsed = CollectFromYoutubeCommentsSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid YouTube comments collection request",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const dto = parsed.data;
+    if (!dto.videoUrlOrId && (!dto.videoUrls || dto.videoUrls.length === 0)) {
+      throw new BadRequestException(
+        "Cần truyền videoUrlOrId hoặc danh sách videoUrls của MV YouTube.",
+      );
+    }
+
+    const registry = new CollectorRegistry();
+    let items: CollectedItem[];
+    try {
+      items = await registry.collect("YOUTUBE_COMMENTS", {
+        videoUrlOrId: dto.videoUrlOrId,
+        videoUrls: dto.videoUrls,
+        minLikes: dto.minLikes,
+        minLength: dto.minLength,
+        maxResults: dto.maxResults,
+        language: dto.language,
+        category: dto.category,
+        sourceName: dto.sourceName,
+      });
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error
+          ? error.message
+          : "Không thể quét bình luận YouTube",
+      );
+    }
+
+    if (items.length === 0) {
+      throw new BadRequestException(
+        "Không tìm thấy bình luận kể chuyện nào đạt ngưỡng Like và độ dài yêu cầu trên MV này (hãy thử giảm Min Likes hoặc Min ký tự).",
+      );
+    }
+
+    return this.ingestService.ingestCollectedItems(items, {
+      autoScore: dto.autoScore,
+      preFilter: { minContentLength: dto.minLength },
+    });
+  }
+
+  async collectFromYoutubeTranscript(rawBody: unknown) {
+    const parsed = CollectFromYoutubeTranscriptSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Invalid YouTube transcript collection request",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const dto = parsed.data;
+    if (!dto.videoUrlOrId && (!dto.videoUrls || dto.videoUrls.length === 0)) {
+      throw new BadRequestException(
+        "Cần truyền videoUrlOrId hoặc danh sách videoUrls của video Radio / Podcast YouTube.",
+      );
+    }
+
+    const registry = new CollectorRegistry();
+    let items: CollectedItem[];
+    try {
+      items = await registry.collect("YOUTUBE_TRANSCRIPT", {
+        videoUrlOrId: dto.videoUrlOrId,
+        videoUrls: dto.videoUrls,
+        preferredLanguage: dto.preferredLanguage,
+        maxChars: dto.maxChars,
+        category: dto.category,
+        sourceName: dto.sourceName,
+      });
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error
+          ? error.message
+          : "Không thể bóc phụ đề YouTube Radio",
+      );
+    }
+
+    if (items.length === 0) {
+      throw new BadRequestException(
+        "Không bóc được phụ đề hợp lệ từ video YouTube đã nhập.",
+      );
+    }
+
+    return this.ingestService.ingestCollectedItems(items, {
+      autoScore: dto.autoScore,
+      skipSavedSettings: true,
+      preFilter: { minContentLength: 80, maxContentLength: 24000 },
     });
   }
 
@@ -316,6 +435,18 @@ export class DiscoveryService {
 
   reExtractCandidate(storyId: string, forceJina = false) {
     return this.candidatesService.reExtractCandidate(storyId, forceJina);
+  }
+
+  getCandidateLocalizationPrompt(storyId: string) {
+    return this.candidatesService.getLocalizationPrompt(storyId);
+  }
+
+  localizeCandidate(storyId: string, rawBody: unknown) {
+    return this.candidatesService.localizeCandidate(storyId, rawBody);
+  }
+
+  updateCandidateLocalization(storyId: string, rawBody: unknown) {
+    return this.candidatesService.updateCandidateLocalization(storyId, rawBody);
   }
 
   bulkAction(rawBody: unknown) {

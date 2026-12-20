@@ -17,6 +17,11 @@ import type {
   ViralTrendSynthesisPromptInput,
 } from "./llm-provider.interface.js";
 import { buildStoryAdaptationPrompt } from "./prompts/story-adaptation.prompt.js";
+import {
+  buildStoryLocalizationPrompt,
+  MAX_LOCALIZATION_TOTAL_CHARS,
+  splitStoryIntoTranslationChunks,
+} from "./prompts/story-localization.prompt.js";
 import { buildStorySeedPrompt } from "./prompts/story-seed.prompt.js";
 import { buildStoryboardPrompt } from "./prompts/storyboard.prompt.js";
 import { buildTrendStoryRemixPrompt } from "./prompts/trend-story-remix.prompt.js";
@@ -116,6 +121,11 @@ export class AiService {
     return `${systemInstruction}\n\n---\n\n${userPrompt}`;
   }
 
+  buildManualLocalizationPrompt(input: StoryLocalizationPromptInput): string {
+    const { systemInstruction, userPrompt } = buildStoryLocalizationPrompt(input);
+    return `${systemInstruction}\n\n---\n\n${userPrompt}`;
+  }
+
   private buildProviderChain(
     requested: RequestedLlmProvider = "auto",
   ): LlmProvider[] {
@@ -201,12 +211,88 @@ export class AiService {
   async localizeStory(
     input: StoryLocalizationPromptInput,
     requestedProvider: RequestedLlmProvider = "auto",
+    options?: { rejectFallback?: boolean },
   ): Promise<LlmLocalizationOutput> {
-    return this.runWithFallback(
-      requestedProvider,
-      `Localizing story "${input.title}"`,
-      (provider) => provider.localizeStory(input),
-    );
+    if (input.originalText.length > MAX_LOCALIZATION_TOTAL_CHARS) {
+      throw new Error(
+        `Nội dung gốc quá dài (${input.originalText.length.toLocaleString("vi-VN")} ký tự, tối đa ${MAX_LOCALIZATION_TOTAL_CHARS.toLocaleString("vi-VN")} ký tự). Vui lòng tách hoặc rút gọn trước khi chuyển ngữ.`,
+      );
+    }
+
+    const chunks = splitStoryIntoTranslationChunks(input.originalText);
+    if (chunks.length <= 1) {
+      const out = await this.runWithFallback(
+        requestedProvider,
+        `Localizing story "${input.title}"`,
+        (provider) => provider.localizeStory(input),
+      );
+      if (
+        options?.rejectFallback &&
+        requestedProvider !== "fallback" &&
+        out.telemetry.provider === "fallback"
+      ) {
+        throw new Error(
+          "Không có AI provider khả dụng để chuyển ngữ (tất cả provider đều lỗi hoặc chưa cấu hình API key).",
+        );
+      }
+      return out;
+    }
+
+    const translatedParts: string[] = [];
+    const notes: string[] = [];
+    let finalTitle = input.title;
+    let firstTelemetry: LlmLocalizationOutput["telemetry"] | null = null;
+    let totalLatency = 0;
+
+    for (let idx = 0; idx < chunks.length; idx++) {
+      const partOut = await this.runWithFallback(
+        requestedProvider,
+        `Localizing story "${input.title}" (part ${idx + 1}/${chunks.length})`,
+        (provider) =>
+          provider.localizeStory({
+            ...input,
+            originalText: chunks[idx],
+            chunkIndex: idx,
+            totalChunks: chunks.length,
+          }),
+      );
+      if (
+        options?.rejectFallback &&
+        requestedProvider !== "fallback" &&
+        partOut.telemetry.provider === "fallback"
+      ) {
+        throw new Error(
+          `AI provider thất bại ở đoạn ${idx + 1}/${chunks.length}. Không lưu bản dịch thiếu để tránh mất nội dung.`,
+        );
+      }
+      if (idx === 0) {
+        finalTitle = partOut.result.title;
+        firstTelemetry = partOut.telemetry;
+      }
+      totalLatency += partOut.telemetry.latencyMs;
+      translatedParts.push(partOut.result.localizedText.trim());
+      if (partOut.result.culturalNotes?.trim()) {
+        notes.push(partOut.result.culturalNotes.trim());
+      }
+    }
+
+    return {
+      result: {
+        title: finalTitle,
+        localizedText: translatedParts.join("\n\n"),
+        culturalNotes:
+          notes.length > 0 ? Array.from(new Set(notes)).join(" · ").slice(0, 600) : undefined,
+      },
+      telemetry: {
+        ...(firstTelemetry ?? {
+          provider: "auto",
+          model: "unknown",
+          promptVersion: "story-localization-v2.0",
+          latencyMs: totalLatency,
+        }),
+        latencyMs: totalLatency,
+      },
+    };
   }
 
   async generateStoryFromSeed(

@@ -104,6 +104,10 @@ export class StoryScoringProcessor extends WorkerHost {
         provider,
       );
 
+      const existingLoc = currentDiscovery.localization as
+        | Record<string, unknown>
+        | undefined;
+
       await this.prisma.story.update({
         where: { id: storyId },
         data: {
@@ -115,6 +119,14 @@ export class StoryScoringProcessor extends WorkerHost {
             discovery: {
               ...currentDiscovery,
               ...localizationPatch,
+              ...(existingLoc
+                ? {
+                    localization: {
+                      ...existingLoc,
+                      scoreStale: false,
+                    },
+                  }
+                : {}),
               scoringStatus: "COMPLETED",
               score: result,
               llmTelemetry: telemetry,
