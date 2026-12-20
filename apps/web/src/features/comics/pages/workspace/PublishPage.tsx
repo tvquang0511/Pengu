@@ -21,6 +21,7 @@ export default function ComicPublishPage() {
   const toast = useToast();
 
   const [pkg, setPkg] = useState<PublishPackageResponse | null>(null);
+  const [captionDraft, setCaptionDraft] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
@@ -34,6 +35,7 @@ export default function ComicPublishPage() {
         activeVersion?.id,
       );
       setPkg(data);
+      setCaptionDraft(data.caption ?? "");
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : "Không tải được gói xuất bản";
@@ -50,8 +52,19 @@ export default function ComicPublishPage() {
 
   async function handleCopyCaption() {
     if (!pkg) return;
-    await navigator.clipboard.writeText(pkg.caption);
-    toast.success("Đã sao chép Caption & Hashtags TikTok.");
+    await navigator.clipboard.writeText(captionDraft || pkg.caption);
+    toast.success("Đã sao chép Caption & Hashtags.");
+  }
+
+  async function handleCopyHashtagsOnly() {
+    const source = captionDraft || pkg?.caption || "";
+    const tags = source.match(/#[\p{L}\p{N}_]+/gu) ?? [];
+    if (tags.length === 0) {
+      toast.warning("Không tìm thấy hashtag nào trong caption hiện tại.");
+      return;
+    }
+    await navigator.clipboard.writeText(tags.join(" "));
+    toast.success(`Đã sao chép riêng ${tags.length} hashtags.`);
   }
 
   async function handleApproveComic() {
@@ -130,28 +143,48 @@ export default function ComicPublishPage() {
 
         <div className="grid gap-2">
           <label className="grid gap-2">
-            <span>Caption &amp; Hashtags</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>Caption &amp; Hashtags (chỉnh sửa trực tiếp trước khi đăng)</span>
+              <span className="font-mono text-xs text-ink-secondary">
+                {captionDraft.length.toLocaleString("vi-VN")} KÝ TỰ
+              </span>
+            </div>
             <textarea
-              readOnly
               rows={4}
-              value={pkg.caption}
+              value={captionDraft}
+              onChange={(e) => setCaptionDraft(e.target.value)}
               className="w-full"
             />
           </label>
-          <StudioButton
-            variant="secondary"
-            className="justify-self-start"
-            onClick={() => void handleCopyCaption()}
-          >
-            Copy nhanh
-          </StudioButton>
+          <div className="flex flex-wrap gap-2">
+            <StudioButton
+              variant="secondary"
+              onClick={() => void handleCopyCaption()}
+            >
+              Copy tất cả
+            </StudioButton>
+            <StudioButton
+              variant="secondary"
+              onClick={() => void handleCopyHashtagsOnly()}
+            >
+              Copy riêng Hashtags
+            </StudioButton>
+            {captionDraft !== pkg.caption && (
+              <StudioButton
+                variant="secondary"
+                onClick={() => setCaptionDraft(pkg.caption)}
+              >
+                Khôi phục mặc định
+              </StudioButton>
+            )}
+          </div>
         </div>
       </div>
 
       <ComicAutoPublishPanel
         comicId={comicId}
         versionId={activeVersion?.id ?? pkg.comicVersionId}
-        defaultCaption={pkg.caption}
+        defaultCaption={captionDraft || pkg.caption}
         totalPages={pkg.pages.length}
       />
 

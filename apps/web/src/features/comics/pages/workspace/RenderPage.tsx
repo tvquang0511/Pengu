@@ -13,8 +13,28 @@ import { apiClient, type PanelAssetDetail } from "@/lib/api";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 
 export default function ComicRenderPage() {
-  const { comicId, activeVersion, refreshComic } = useComicWorkspace();
+  const { comicId, comic, activeVersion, refreshComic } = useComicWorkspace();
   const toast = useToast();
+
+  const isSymbolicMode =
+    (comic?.artStyle?.visualRules as Record<string, unknown> | undefined)
+      ?.visualMode === "SYMBOLIC_ABSTRACT";
+
+  const readiness = useMemo(() => {
+    const panels = activeVersion?.panels ?? [];
+    const withImage = panels.filter((p) =>
+      p.assets?.some((a) => a.type === "PANEL_IMAGE"),
+    ).length;
+    const longNarrations = panels.filter(
+      (p) => (p.narration?.trim().length ?? 0) > 95,
+    ).length;
+    return {
+      total: panels.length,
+      withImage,
+      missingImage: Math.max(0, panels.length - withImage),
+      longNarrations,
+    };
+  }, [activeVersion]);
 
   const [layoutMode, setLayoutMode] = useState<
     "CAROUSEL" | "VERTICAL" | "GRID"
@@ -131,6 +151,39 @@ export default function ComicRenderPage() {
             </Link>
           )}
         </div>
+      </div>
+
+      {/* Pre-Render Checklist Strip */}
+      <div className="sc-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-3 font-mono">
+          <span className="border border-hairline bg-canvas px-2.5 py-1 text-ink">
+            {isSymbolicMode
+              ? "CHẾ ĐỘ: DOODLE KHÔNG KHUNG (PATRICK HAND)"
+              : `PHONG CÁCH: ${comic?.artStyle?.name ?? "MẶC ĐỊNH"}`}
+          </span>
+          <span
+            className={
+              readiness.missingImage === 0
+                ? "text-[var(--status-ok)]"
+                : "text-[var(--status-warn)]"
+            }
+          >
+            TRANH GỐC: {readiness.withImage}/{readiness.total} KHUNG
+          </span>
+          {readiness.longNarrations > 0 && !skipTextOverlay && (
+            <span className="text-[var(--status-warn)]">
+              LỜI DẪN DÀI (&gt;95 KÝ TỰ): {readiness.longNarrations} KHUNG
+            </span>
+          )}
+        </div>
+        {readiness.missingImage > 0 && (
+          <Link
+            href={`/comics/${comicId}/artwork`}
+            className="font-mono text-xs text-vermilion underline"
+          >
+            ← Quay lại Vẽ tranh bổ sung {readiness.missingImage} khung thiếu
+          </Link>
+        )}
       </div>
 
       {renderedPages.length === 0 ? (

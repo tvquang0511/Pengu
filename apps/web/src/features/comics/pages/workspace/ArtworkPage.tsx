@@ -35,16 +35,59 @@ export default function ComicArtworkPage() {
   const [regenPanelId, setRegenPanelId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 
+  const panels = useMemo(() => activeVersion?.panels ?? [], [activeVersion]);
+
+  const previewableSlides = useMemo(() => {
+    const items: LightboxState[] = [];
+    for (const p of panels) {
+      const panelAssets = (p.assets ?? []).filter(
+        (a) => a.type === "PANEL_IMAGE",
+      );
+      const selected = panelAssets.find((a) => a.isSelected) ?? panelAssets[0];
+      if (selected) {
+        items.push({
+          panelNumber: p.panelNumber,
+          assetId: selected.id,
+          caption: p.narration || p.sceneDescription || "",
+        });
+      }
+    }
+    return items;
+  }, [panels]);
+
+  const missingPanelNumbers = useMemo(
+    () =>
+      panels
+        .filter((p) => !p.assets?.some((a) => a.type === "PANEL_IMAGE"))
+        .map((p) => p.panelNumber),
+    [panels],
+  );
+
   useEffect(() => {
     if (!lightbox) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setLightbox(null);
+      if (e.key === "Escape") {
+        setLightbox(null);
+        return;
+      }
+      if (
+        (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+        previewableSlides.length > 1
+      ) {
+        const curIdx = previewableSlides.findIndex(
+          (s) => s.panelNumber === lightbox?.panelNumber,
+        );
+        if (curIdx === -1) return;
+        const delta = e.key === "ArrowRight" ? 1 : -1;
+        const nextIdx =
+          (curIdx + delta + previewableSlides.length) %
+          previewableSlides.length;
+        setLightbox(previewableSlides[nextIdx]);
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [lightbox]);
-
-  const panels = useMemo(() => activeVersion?.panels ?? [], [activeVersion]);
+  }, [lightbox, previewableSlides]);
 
   const filteredPanels = useMemo(() => {
     if (filterMode === "ALL") return panels;
@@ -303,6 +346,58 @@ export default function ComicArtworkPage() {
         </div>
       )}
 
+      {/* Readiness Progress Strip */}
+      {panels.length > 0 && (
+        <div className="sc-panel mb-5 p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-mono uppercase tracking-[0.1em] text-ink">
+              TIẾN ĐỘ TRANH VẼ:{" "}
+              <strong className="text-vermilion">
+                {generatedCount}/{panels.length}
+              </strong>{" "}
+              KHUNG HOÀN TẤT
+            </span>
+            {missingPanelNumbers.length === 0 ? (
+              <span className="font-mono text-[var(--status-ok)]">
+                ĐỦ 100% TRANH · SẴN SÀNG RENDER
+              </span>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-ink-secondary">Nhảy tới khung thiếu:</span>
+                {missingPanelNumbers.map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => {
+                      setFilterMode("ALL");
+                      setTimeout(() => {
+                        document
+                          .getElementById(`artwork-panel-${num}`)
+                          ?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "center",
+                          });
+                      }, 40);
+                    }}
+                    className="border border-hairline bg-canvas px-2 py-0.5 font-mono text-[11px] text-ink hover:border-vermilion hover:text-vermilion"
+                  >
+                    #{String(num).padStart(2, "0")}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="mt-2.5 h-1.5 w-full bg-canvas">
+            <div
+              className="h-full bg-vermilion transition-all"
+              style={{
+                width: `${Math.round((generatedCount / panels.length) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Section Head + Filter */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
@@ -341,26 +436,27 @@ export default function ComicArtworkPage() {
       {/* 3-Column Artwork Contact Sheet */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {filteredPanels.map((panel) => (
-          <PanelArtworkCard
-            key={panel.id}
-            panel={panel}
-            regenerating={regenPanelId === panel.id}
-            onRegenerate={handleRegeneratePanel}
-            onSelectAsset={handleSelectAsset}
-            onSaveNarration={handleSaveNarration}
-            onUploaded={handleArtworkUploaded}
-            onPreview={(assetId) =>
-              setLightbox({
-                panelNumber: panel.panelNumber,
-                assetId,
-                caption: panel.narration || panel.sceneDescription || "",
-              })
-            }
-          />
+          <div key={panel.id} id={`artwork-panel-${panel.panelNumber}`}>
+            <PanelArtworkCard
+              panel={panel}
+              regenerating={regenPanelId === panel.id}
+              onRegenerate={handleRegeneratePanel}
+              onSelectAsset={handleSelectAsset}
+              onSaveNarration={handleSaveNarration}
+              onUploaded={handleArtworkUploaded}
+              onPreview={(assetId) =>
+                setLightbox({
+                  panelNumber: panel.panelNumber,
+                  assetId,
+                  caption: panel.narration || panel.sceneDescription || "",
+                })
+              }
+            />
+          </div>
         ))}
       </div>
 
-      {/* Lightbox Modal matching prototype */}
+      {/* Lightbox Modal with Arrow Navigation */}
       {lightbox && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
@@ -370,14 +466,49 @@ export default function ComicArtworkPage() {
             className="sc-panel max-h-[90dvh] w-[min(92vw,580px)] overflow-auto p-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2>Ảnh khung #{String(lightbox.panelNumber).padStart(2, "0")}</h2>
-              <StudioButton
-                variant="secondary"
-                onClick={() => setLightbox(null)}
-              >
-                Đóng
-              </StudioButton>
+              <div className="flex items-center gap-1.5">
+                {previewableSlides.length > 1 && (
+                  <>
+                    <StudioButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const cur = previewableSlides.findIndex(
+                          (s) => s.panelNumber === lightbox.panelNumber,
+                        );
+                        const next =
+                          (cur - 1 + previewableSlides.length) %
+                          previewableSlides.length;
+                        setLightbox(previewableSlides[next]);
+                      }}
+                    >
+                      ← Trước
+                    </StudioButton>
+                    <StudioButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const cur = previewableSlides.findIndex(
+                          (s) => s.panelNumber === lightbox.panelNumber,
+                        );
+                        const next = (cur + 1) % previewableSlides.length;
+                        setLightbox(previewableSlides[next]);
+                      }}
+                    >
+                      Tiếp →
+                    </StudioButton>
+                  </>
+                )}
+                <StudioButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setLightbox(null)}
+                >
+                  Đóng
+                </StudioButton>
+              </div>
             </div>
             <PrintMatFrame
               frameCode={`PANEL #${String(lightbox.panelNumber).padStart(2, "0")}`}

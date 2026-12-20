@@ -41,6 +41,7 @@ export default function ComicStoryboardPage() {
       : 10,
   );
   const [drafts, setDrafts] = useState<EditablePanel[]>([]);
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [approving, setApproving] = useState(false);
   const [creatingVersion, setCreatingVersion] = useState(false);
@@ -52,11 +53,13 @@ export default function ComicStoryboardPage() {
   useEffect(() => {
     if (!activeVersion) {
       setDrafts([]);
+      setIsDirty(false);
       return;
     }
     if (activeVersion.totalPanels > 0) {
       setTargetPanelCount(activeVersion.totalPanels);
     }
+    setIsDirty(false);
     setDrafts(
       activeVersion.panels.map((p: ComicPanelDetail) => ({
         id: p.id,
@@ -86,8 +89,56 @@ export default function ComicStoryboardPage() {
     field: keyof EditablePanel,
     value: string,
   ) {
+    setIsDirty(true);
     setDrafts((prev) =>
       prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item)),
+    );
+  }
+
+  function moveDraft(idx: number, direction: -1 | 1) {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= drafts.length) return;
+    setIsDirty(true);
+    setDrafts((prev) => {
+      const copy = [...prev];
+      const [picked] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, picked);
+      return copy.map((p, i) => ({ ...p, panelNumber: i + 1 }));
+    });
+  }
+
+  function insertDraftAfter(idx: number) {
+    if (drafts.length >= 20) {
+      toast.warning("Tối đa 20 khung cho một phiên bản Storyboard.");
+      return;
+    }
+    setIsDirty(true);
+    setDrafts((prev) => {
+      const copy = [...prev];
+      copy.splice(idx + 1, 0, {
+        id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        panelNumber: idx + 2,
+        narration: "",
+        sceneDescription: "",
+        actionDescription: "",
+        expressionDescription: "",
+        cameraAngle: isSymbolicMode ? "TEXT_TOP" : "MEDIUM_SHOT",
+        background: "",
+      });
+      return copy.map((p, i) => ({ ...p, panelNumber: i + 1 }));
+    });
+  }
+
+  function removeDraftAt(idx: number) {
+    if (drafts.length <= 4) {
+      toast.warning("Storyboard cần tối thiểu 4 khung tranh.");
+      return;
+    }
+    setIsDirty(true);
+    setDrafts((prev) =>
+      prev
+        .filter((_, i) => i !== idx)
+        .map((p, i) => ({ ...p, panelNumber: i + 1 })),
     );
   }
 
@@ -120,6 +171,7 @@ export default function ComicStoryboardPage() {
         })),
       });
       toast.success("Đã lưu Storyboard.");
+      setIsDirty(false);
       await refreshComic();
     } catch (error) {
       toast.fromError(error, "Lưu Storyboard thất bại");
@@ -132,6 +184,33 @@ export default function ComicStoryboardPage() {
     if (!activeVersion) return;
     setApproving(true);
     try {
+      if (isDirty) {
+        if (
+          hasGeneratedImages &&
+          !window.confirm(
+            "Bạn có thay đổi Storyboard chưa lưu trên Version đã có ảnh. Lưu thay đổi trước khi sang Vẽ tranh sẽ bỏ liên kết ảnh cũ. Tiếp tục lưu & duyệt?",
+          )
+        ) {
+          setApproving(false);
+          return;
+        }
+        await apiClient.updateVersionPanels(comicId, activeVersion.id, {
+          layoutType:
+            (activeVersion.layoutType as "VERTICAL" | "GRID" | "CAROUSEL") ||
+            "VERTICAL",
+          panels: drafts.map((d, idx) => ({
+            panelNumber: idx + 1,
+            narration: d.narration.trim() || null,
+            sceneDescription: d.sceneDescription.trim() || `Cảnh ${idx + 1}`,
+            actionDescription: d.actionDescription.trim(),
+            expressionDescription: d.expressionDescription.trim(),
+            cameraAngle: d.cameraAngle,
+            background: d.background.trim(),
+            dialogue: [],
+          })),
+        });
+        setIsDirty(false);
+      }
       await apiClient.approveStoryboardVersion(comicId, activeVersion.id);
       toast.success("Đã duyệt Storyboard. Chuyển sang bước vẽ tranh.");
       await refreshComic();
@@ -421,6 +500,11 @@ export default function ComicStoryboardPage() {
               ? "CHẾ ĐỘ: DOODLE BIỂU TƯỢNG"
               : "CHẾ ĐỘ: KHÓA NHÂN VẬT"}
           </span>
+          {isDirty && (
+            <span className="border border-[var(--status-warn)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--status-warn)]">
+              CHƯA LƯU ({drafts.length} KHUNG)
+            </span>
+          )}
         </div>
         <StudioButton
           variant="secondary"
@@ -475,55 +559,95 @@ export default function ComicStoryboardPage() {
 
           return (
             <article key={panel.id} className="p-4 sm:p-5">
-              <div className="mb-4 flex items-center gap-4">
-                <strong className="font-mono text-ink">
-                  #{String(panel.panelNumber).padStart(2, "0")}
-                </strong>
-                <select
-                  aria-label={
-                    isSymbolicMode
-                      ? `Bố cục chữ khung ${panel.panelNumber}`
-                      : `Góc máy khung ${panel.panelNumber}`
-                  }
-                  value={
-                    isSymbolicMode
-                      ? SYMBOLIC_PLACEMENTS.has(panel.cameraAngle)
-                        ? panel.cameraAngle
-                        : "TEXT_TOP"
-                      : panel.cameraAngle
-                  }
-                  onChange={(e) =>
-                    updateDraft(idx, "cameraAngle", e.target.value)
-                  }
-                >
-                  {isSymbolicMode ? (
-                    <>
-                      <option value="TEXT_TOP">
-                        TEXT_TOP (Chữ ở trên · Hình bên dưới)
-                      </option>
-                      <option value="TEXT_CENTER">
-                        TEXT_CENTER (Chữ chính giữa · Hình tối giản ở đáy)
-                      </option>
-                      <option value="TEXT_BOTTOM">
-                        TEXT_BOTTOM (Hình ở trên · Chữ chốt bên dưới)
-                      </option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="WIDE_SHOT">WIDE_SHOT (Toàn cảnh)</option>
-                      <option value="MEDIUM_SHOT">
-                        MEDIUM_SHOT (Trung cảnh)
-                      </option>
-                      <option value="CLOSE_UP">CLOSE_UP (Cận mặt)</option>
-                      <option value="OVER_SHOULDER">
-                        OVER_SHOULDER (Qua vai)
-                      </option>
-                      <option value="TOP_DOWN">
-                        TOP_DOWN (Từ trên xuống)
-                      </option>
-                    </>
-                  )}
-                </select>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-4">
+                  <strong className="font-mono text-ink">
+                    #{String(panel.panelNumber).padStart(2, "0")}
+                  </strong>
+                  <select
+                    aria-label={
+                      isSymbolicMode
+                        ? `Bố cục chữ khung ${panel.panelNumber}`
+                        : `Góc máy khung ${panel.panelNumber}`
+                    }
+                    value={
+                      isSymbolicMode
+                        ? SYMBOLIC_PLACEMENTS.has(panel.cameraAngle)
+                          ? panel.cameraAngle
+                          : "TEXT_TOP"
+                        : panel.cameraAngle
+                    }
+                    onChange={(e) =>
+                      updateDraft(idx, "cameraAngle", e.target.value)
+                    }
+                  >
+                    {isSymbolicMode ? (
+                      <>
+                        <option value="TEXT_TOP">
+                          TEXT_TOP (Chữ ở trên · Hình bên dưới)
+                        </option>
+                        <option value="TEXT_CENTER">
+                          TEXT_CENTER (Chữ chính giữa · Hình tối giản ở đáy)
+                        </option>
+                        <option value="TEXT_BOTTOM">
+                          TEXT_BOTTOM (Hình ở trên · Chữ chốt bên dưới)
+                        </option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="WIDE_SHOT">WIDE_SHOT (Toàn cảnh)</option>
+                        <option value="MEDIUM_SHOT">
+                          MEDIUM_SHOT (Trung cảnh)
+                        </option>
+                        <option value="CLOSE_UP">CLOSE_UP (Cận mặt)</option>
+                        <option value="OVER_SHOULDER">
+                          OVER_SHOULDER (Qua vai)
+                        </option>
+                        <option value="TOP_DOWN">
+                          TOP_DOWN (Từ trên xuống)
+                        </option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveDraft(idx, -1)}
+                    title="Đẩy khung này lên trên"
+                    className="min-h-9 border border-hairline px-2.5 text-ink-secondary transition hover:border-vermilion hover:text-ink disabled:opacity-40"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === drafts.length - 1}
+                    onClick={() => moveDraft(idx, 1)}
+                    title="Đẩy khung này xuống dưới"
+                    className="min-h-9 border border-hairline px-2.5 text-ink-secondary transition hover:border-vermilion hover:text-ink disabled:opacity-40"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertDraftAfter(idx)}
+                    title="Chèn thêm 1 khung mới ngay bên dưới"
+                    className="min-h-9 border border-hairline px-2.5 text-ink-secondary transition hover:border-vermilion hover:text-ink"
+                  >
+                    + Chèn khung
+                  </button>
+                  <button
+                    type="button"
+                    disabled={drafts.length <= 4}
+                    onClick={() => removeDraftAt(idx)}
+                    title="Xóa khung này"
+                    className="min-h-9 border border-hairline px-2.5 text-ink-secondary transition hover:border-[var(--status-danger)] hover:text-[var(--status-danger)] disabled:opacity-40"
+                  >
+                    Xóa
+                  </button>
+                </div>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
