@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
+import {
+  STORY_DIRECTIONS,
+  type StoryDirectionId,
+} from "@/features/comics/config/story-directions";
 import { StudioButton } from "@/shared/ui/primitives";
 import type { ArtStyleResponseDto } from "@/features/art-styles/types";
 
@@ -40,13 +44,22 @@ export function ArtStyleFormModal({
   const [negativePrompt, setNegativePrompt] = useState(
     artStyle?.negativePrompt ?? "",
   );
-  const [visualMode, setVisualMode] = useState<
-    "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT"
-  >(
-    artStyle?.visualRules?.visualMode === "SYMBOLIC_ABSTRACT"
-      ? "SYMBOLIC_ABSTRACT"
-      : "CHARACTER_COMIC",
-  );
+  const initialSupportedDirections: StoryDirectionId[] = Array.isArray(
+    artStyle?.visualRules?.supportedDirections,
+  )
+    ? (artStyle.visualRules.supportedDirections as StoryDirectionId[])
+    : artStyle?.visualRules?.visualMode === "SYMBOLIC_ABSTRACT"
+      ? [
+          "SYMBOLIC_ABSTRACT",
+          "SINGLE_OBJECT_TIMELINE",
+          "TEXT_MESSAGE_DIARY",
+          "LISTICLE_HEALING",
+        ]
+      : ["CHARACTER_COMIC", "POV_FIRST_PERSON"];
+
+  const [supportedDirections, setSupportedDirections] = useState<
+    StoryDirectionId[]
+  >(initialSupportedDirections);
   const [accentColorName, setAccentColorName] = useState(
     String(artStyle?.visualRules?.accentColorName ?? "crimson red marker"),
   );
@@ -65,19 +78,13 @@ export function ArtStyleFormModal({
   const [isDefault, setIsDefault] = useState(Boolean(artStyle?.isDefault));
   const [saving, setSaving] = useState(false);
 
-  function handleVisualModeChange(
-    nextMode: "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT",
-  ) {
-    setVisualMode(nextMode);
-    if (nextMode === "SYMBOLIC_ABSTRACT") {
-      setBorderStyle("none");
-      setBoxStyle("none");
-      setFontSize(44);
-    } else if (boxStyle === "none") {
-      setBorderStyle("sketchy-ink");
-      setBoxStyle("sketchy-rect");
-      setFontSize(32);
-    }
+  function toggleSupportedDirection(dirId: StoryDirectionId) {
+    setSupportedDirections((prev) => {
+      if (prev.includes(dirId)) {
+        return prev.length > 1 ? prev.filter((d) => d !== dirId) : prev;
+      }
+      return [...prev, dirId];
+    });
   }
 
   function handleNameChange(value: string) {
@@ -97,18 +104,28 @@ export function ArtStyleFormModal({
       return;
     }
 
+    const supportsSymbolic = supportedDirections.some(
+      (d) =>
+        d === "SYMBOLIC_ABSTRACT" ||
+        d === "SINGLE_OBJECT_TIMELINE" ||
+        d === "LISTICLE_HEALING",
+    );
     const nextVisualRules: Record<string, unknown> = {
       ...(artStyle?.visualRules ?? {}),
-      visualMode,
+      supportedDirections,
+      visualMode:
+        supportedDirections.length === 1 &&
+        supportedDirections[0] === "SYMBOLIC_ABSTRACT"
+          ? "SYMBOLIC_ABSTRACT"
+          : "CHARACTER_COMIC",
       borderStyle,
       boxStyle,
       narrationPosition,
       fontSize: Number.isFinite(fontSize) ? fontSize : 32,
       preserveWhitespace:
-        visualMode === "SYMBOLIC_ABSTRACT"
-          ? true
-          : Boolean(artStyle?.visualRules?.preserveWhitespace ?? false),
-      ...(visualMode === "SYMBOLIC_ABSTRACT"
+        boxStyle === "none" ||
+        Boolean(artStyle?.visualRules?.preserveWhitespace ?? false),
+      ...(supportsSymbolic
         ? {
             accentColorName:
               accentColorName.trim() || "crimson red marker",
@@ -226,38 +243,39 @@ export function ArtStyleFormModal({
             />
           </label>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-2">
-              <span>Chế độ kể chuyện</span>
-              <select
-                value={visualMode}
-                onChange={(e) =>
-                  handleVisualModeChange(
-                    e.target.value as "CHARACTER_COMIC" | "SYMBOLIC_ABSTRACT",
-                  )
-                }
-              >
-                <option value="CHARACTER_COMIC">
-                  Truyện khóa nhân vật (Character Comic)
-                </option>
-                <option value="SYMBOLIC_ABSTRACT">
-                  Doodle biểu tượng / Trừu tượng (Symbolic Abstract)
-                </option>
-              </select>
+          <div className="grid gap-2 border border-hairline bg-canvas p-3">
+            <span className="font-mono text-xs uppercase tracking-[0.08em] text-ink">
+              Tương thích với các Hướng đi kể chuyện
+            </span>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {STORY_DIRECTIONS.map((dir) => {
+                const checked = supportedDirections.includes(dir.id);
+                return (
+                  <label
+                    key={dir.id}
+                    className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleSupportedDirection(dir.id)}
+                      className="accent-[var(--accent)]"
+                    />
+                    <span>{dir.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <label className="mt-1 grid gap-1 text-xs text-ink-secondary">
+              <span>Màu điểm nhấn mặc định (dùng cho hướng tối giản)</span>
+              <input
+                type="text"
+                value={accentColorName}
+                onChange={(e) => setAccentColorName(e.target.value)}
+                placeholder="crimson red marker"
+                className="w-full font-mono"
+              />
             </label>
-
-            {visualMode === "SYMBOLIC_ABSTRACT" && (
-              <label className="grid gap-2">
-                <span>Màu điểm nhấn mặc định</span>
-                <input
-                  type="text"
-                  value={accentColorName}
-                  onChange={(e) => setAccentColorName(e.target.value)}
-                  placeholder="crimson red marker"
-                  className="w-full font-mono"
-                />
-              </label>
-            )}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4">

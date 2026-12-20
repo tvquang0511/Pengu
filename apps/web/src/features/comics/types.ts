@@ -46,6 +46,7 @@ export interface UpdateStoryboardPanelsDto {
 export interface CreateComicDto {
   storyId: string;
   artStyleId?: string;
+  direction?: string;
   title?: string;
   targetPanelCount?: number;
   autoGenerateStoryboard?: boolean;
@@ -61,6 +62,7 @@ export interface ComicResponseDto {
   id: string;
   storyId: string;
   artStyleId: string;
+  direction?: string;
   title: string;
   status: ComicStatus | string;
   createdAt: string;
@@ -109,6 +111,7 @@ export interface ComicLibraryItemDto {
     | "id"
     | "storyId"
     | "artStyleId"
+    | "direction"
     | "title"
     | "status"
     | "createdAt"

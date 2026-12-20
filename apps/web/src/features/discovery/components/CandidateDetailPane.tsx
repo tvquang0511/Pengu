@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { getStoryDirectionMeta } from "@/features/comics/config/story-directions";
 import { AiScoreBadge } from "@/shared/ui/AiScoreBadge";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 import type { StoryResponseDto } from "@/shared/types/story";
@@ -360,6 +361,52 @@ export function CandidateDetailPane({
       {disc?.score?.reasoning && (
         <p className="my-3 text-ink-secondary">{disc.score.reasoning}</p>
       )}
+
+      {/* Advisory Direction Recommendations (purely suggestive, creator always chooses) */}
+      {(() => {
+        const recs =
+          story.metadata?.directionRecommendations ??
+          disc?.score?.directionRecommendations ??
+          [];
+        if (!Array.isArray(recs) || recs.length === 0) return null;
+        return (
+          <div className="my-3 border border-hairline bg-canvas p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-vermilion">
+                GỢI Ý HƯỚNG ĐI KỂ CHUYỆN
+              </span>
+              <span className="font-mono text-[10px] text-ink-muted">
+                CHỈ THAM KHẢO · BẠN TỰ CHỌN KHI TẠO COMIC
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {recs.slice(0, 2).map((rec, idx) => {
+                const meta = getStoryDirectionMeta(rec.direction);
+                return (
+                  <div
+                    key={`${rec.direction}-${idx}`}
+                    className="border border-hairline bg-paper p-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-xs text-ink">{meta.name}</strong>
+                      <span
+                        className={`font-mono text-xs font-semibold ${
+                          idx === 0 ? "text-vermilion" : "text-ink-secondary"
+                        }`}
+                      >
+                        {rec.fitScore}%
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">
+                      {rec.reason}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="my-3 flex flex-wrap items-center gap-2">
         <span className="sc-tag">

@@ -1,5 +1,17 @@
 export type StoryStatus = "DRAFT" | "READY" | "ARCHIVED";
 
+export interface DirectionRecommendationItemDto {
+  direction:
+    | "CHARACTER_COMIC"
+    | "SYMBOLIC_ABSTRACT"
+    | "POV_FIRST_PERSON"
+    | "SINGLE_OBJECT_TIMELINE"
+    | "TEXT_MESSAGE_DIARY"
+    | "LISTICLE_HEALING";
+  fitScore: number;
+  reason: string;
+}
+
 export interface StoryScoreResultDto {
   overallScore: number;
   hookScore: number;
@@ -9,6 +21,7 @@ export interface StoryScoreResultDto {
   tags: string[];
   reasoning: string;
   recommendedTone?: string;
+  directionRecommendations?: DirectionRecommendationItemDto[];
 }
 
 export interface CandidateLocalizationMetadataDto {
@@ -101,6 +114,7 @@ export interface LlmTelemetryDto {
 
 export interface StoryAdaptationMetadataDto {
   adaptationStatus: "IDLE" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+  targetDirection?: string;
   openingHook?: string;
   tone?: string;
   recommendedPanelCount?: number;
@@ -124,6 +138,7 @@ export interface StoryResponseDto {
   metadata?: {
     adaptation?: StoryAdaptationMetadataDto;
     discovery?: StoryDiscoveryMetadataDto;
+    directionRecommendations?: DirectionRecommendationItemDto[];
     [key: string]: unknown;
   };
   characters?: CharacterDraftDto[];

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { penguReact } from "@/brand/events/pengu-bus";
+import { getStoryDirectionMeta } from "@/features/comics/config/story-directions";
 import { useComicWorkspace } from "@/features/comics/context/ComicWorkspaceContext";
 import { useToast } from "@/providers/ToastProvider";
 import {
@@ -16,9 +17,13 @@ export default function ComicRenderPage() {
   const { comicId, comic, activeVersion, refreshComic } = useComicWorkspace();
   const toast = useToast();
 
-  const isSymbolicMode =
-    (comic?.artStyle?.visualRules as Record<string, unknown> | undefined)
-      ?.visualMode === "SYMBOLIC_ABSTRACT";
+  const directionMeta = getStoryDirectionMeta(
+    comic?.direction ??
+      ((comic?.artStyle?.visualRules as Record<string, unknown> | undefined)
+        ?.visualMode === "SYMBOLIC_ABSTRACT"
+        ? "SYMBOLIC_ABSTRACT"
+        : "CHARACTER_COMIC"),
+  );
 
   const readiness = useMemo(() => {
     const panels = activeVersion?.panels ?? [];
@@ -157,9 +162,8 @@ export default function ComicRenderPage() {
       <div className="sc-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
         <div className="flex flex-wrap items-center gap-3 font-mono">
           <span className="border border-hairline bg-canvas px-2.5 py-1 text-ink">
-            {isSymbolicMode
-              ? "CHẾ ĐỘ: DOODLE KHÔNG KHUNG (PATRICK HAND)"
-              : `PHONG CÁCH: ${comic?.artStyle?.name ?? "MẶC ĐỊNH"}`}
+            HƯỚNG ĐI: {directionMeta.shortLabel.toUpperCase()} ·{" "}
+            {comic?.artStyle?.name ?? "MẶC ĐỊNH"}
           </span>
           <span
             className={

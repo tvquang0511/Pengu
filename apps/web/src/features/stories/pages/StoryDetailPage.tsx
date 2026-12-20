@@ -11,6 +11,12 @@ import {
   StatusPill,
   StudioButton,
 } from "@/shared/ui/primitives";
+import {
+  getStoryDirectionMeta,
+  isArtStyleCompatibleWithDirection,
+  STORY_DIRECTIONS,
+  type StoryDirectionId,
+} from "@/features/comics/config/story-directions";
 import type { ArtStyleResponseDto } from "@/features/art-styles/types";
 import type { CharacterDraftDto, StoryResponseDto } from "@/features/stories/types";
 
@@ -40,6 +46,10 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
   const [jsonDraft, setJsonDraft] = useState("");
   const [importingJson, setImportingJson] = useState(false);
 
+  const [selectedDirection, setSelectedDirection] =
+    useState<StoryDirectionId>("CHARACTER_COMIC");
+  const [directionTouched, setDirectionTouched] = useState(false);
+  const [showAllStyles, setShowAllStyles] = useState(false);
   const [selectedArtStyleId, setSelectedArtStyleId] = useState("");
   const [targetPanelCount, setTargetPanelCount] = useState(10);
   const [comicTitle, setComicTitle] = useState("");
@@ -61,7 +71,24 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
       setCharacters(storyData.characters ?? []);
       setComicTitle((prev) => prev || storyData.title);
 
-      if (!selectedArtStyleId && stylesData.length > 0) {
+      const savedDir = storyData.metadata?.adaptation?.targetDirection as
+        | StoryDirectionId
+        | undefined;
+      const topRecDir =
+        storyData.metadata?.directionRecommendations?.[0]?.direction ??
+        storyData.metadata?.discovery?.score?.directionRecommendations?.[0]
+          ?.direction;
+
+      if (!directionTouched && (savedDir || topRecDir)) {
+        const initDir = (savedDir || topRecDir) as StoryDirectionId;
+        setSelectedDirection(initDir);
+        const compatible = stylesData.filter((s) =>
+          isArtStyleCompatibleWithDirection(s, initDir),
+        );
+        if (!selectedArtStyleId && compatible.length > 0) {
+          setSelectedArtStyleId(compatible[0].id);
+        }
+      } else if (!selectedArtStyleId && stylesData.length > 0) {
         const def = stylesData.find((s) => s.isDefault) ?? stylesData[0];
         setSelectedArtStyleId(def.id);
       }
@@ -70,7 +97,7 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [storyId, selectedArtStyleId, toast]);
+  }, [storyId, selectedArtStyleId, directionTouched, toast]);
 
   useEffect(() => {
     void loadData();
@@ -93,14 +120,31 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
     setCharacters((prev) => prev.map((c, i) => (i === index ? updater(c) : c)));
   }
 
+  function handleSelectDirection(nextDir: StoryDirectionId) {
+    setDirectionTouched(true);
+    setSelectedDirection(nextDir);
+    const compatible = artStyles.filter((s) =>
+      isArtStyleCompatibleWithDirection(s, nextDir),
+    );
+    if (
+      compatible.length > 0 &&
+      !compatible.some((s) => s.id === selectedArtStyleId)
+    ) {
+      setSelectedArtStyleId(compatible[0].id);
+    }
+  }
+
   async function handleRunAdaptation() {
     setAdapting(true);
     try {
       await apiClient.adaptStory(storyId, {
         provider: "auto",
         targetPanelCount,
+        direction: selectedDirection,
       });
-      toast.info("Đã xếp hàng chuyển thể kịch bản bằng AI...");
+      toast.info(
+        `Đã xếp hàng chuyển thể kịch bản theo hướng "${getStoryDirectionMeta(selectedDirection).name}"...`,
+      );
       await loadData();
     } catch (error) {
       toast.fromError(error, "Chạy chuyển thể thất bại");
@@ -114,9 +158,12 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
       const res = await apiClient.getAdaptationPrompt(
         storyId,
         targetPanelCount,
+        selectedDirection,
       );
       await navigator.clipboard.writeText(res.prompt);
-      toast.success("Đã copy prompt chuyển thể vào clipboard.");
+      toast.success(
+        `Đã copy prompt chuyển thể (${getStoryDirectionMeta(selectedDirection).shortLabel}) vào clipboard.`,
+      );
     } catch (error) {
       toast.fromError(error, "Không copy được prompt");
     }
@@ -189,6 +236,7 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
         coreConflict: coreConflict.trim() || "Xung đột chính",
         ending: ending.trim() || "Cái kết",
         tone: story.metadata?.adaptation?.tone ?? "dramatic",
+        targetDirection: selectedDirection,
         recommendedPanelCount: targetPanelCount,
         emotionalBeats: story.metadata?.adaptation?.emotionalBeats ?? [],
         characters: characters.filter((c) => c.name.trim().length > 0),
@@ -211,6 +259,7 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
       const res = await apiClient.createComic({
         storyId,
         artStyleId: selectedArtStyleId || undefined,
+        direction: selectedDirection,
         title: comicTitle.trim() || story?.title,
         targetPanelCount,
         autoGenerateStoryboard: false,
@@ -229,10 +278,21 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
     }
   }
 
-  const selectedArtStyle = artStyles.find((s) => s.id === selectedArtStyleId);
-  const isSymbolicArtStyle =
-    (selectedArtStyle?.visualRules as Record<string, unknown> | undefined)
-      ?.visualMode === "SYMBOLIC_ABSTRACT";
+  const directionRecommendations =
+    story?.metadata?.directionRecommendations ??
+    story?.metadata?.discovery?.score?.directionRecommendations ??
+    [];
+  const recommendationMap = new Map(
+    directionRecommendations.map((r) => [r.direction, r]),
+  );
+  const activeDirectionMeta = getStoryDirectionMeta(selectedDirection);
+  const compatibleArtStyles = artStyles.filter((s) =>
+    isArtStyleCompatibleWithDirection(s, selectedDirection),
+  );
+  const visibleArtStyles =
+    showAllStyles || compatibleArtStyles.length === 0
+      ? artStyles
+      : compatibleArtStyles;
 
   if (loading) {
     return (
@@ -442,9 +502,17 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
 
             {/* Inline Cast Editor */}
             <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[20px] font-bold tracking-[-0.04em] text-ink">
-                Nhân vật ({characters.length})
-              </h2>
+              <div>
+                <h2 className="text-[20px] font-bold tracking-[-0.04em] text-ink">
+                  Nhân vật ({characters.length})
+                </h2>
+                {!activeDirectionMeta.requiresCharacters && (
+                  <p className="text-xs text-ink-secondary">
+                    Hướng đi <strong>{activeDirectionMeta.name}</strong> không
+                    bắt buộc khóa nhân vật cố định (có thể để trống).
+                  </p>
+                )}
+              </div>
               <StudioButton
                 variant="secondary"
                 size="sm"
@@ -596,6 +664,53 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
                 />
               </label>
 
+              {/* Step 1: Choose Story Direction (with advisory fitScore badges) */}
+              <div className="grid gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink">
+                    Bước 1 · Chọn hướng đi kể chuyện
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted">
+                    AI CHỈ ĐỀ XUẤT · BẠN TOÀN QUYỀN CHỌN
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {STORY_DIRECTIONS.map((dir) => {
+                    const selected = selectedDirection === dir.id;
+                    const rec = recommendationMap.get(dir.id);
+                    return (
+                      <button
+                        key={dir.id}
+                        type="button"
+                        onClick={() => handleSelectDirection(dir.id)}
+                        className={`flex flex-col justify-between border p-3 text-left transition ${
+                          selected
+                            ? "border-vermilion bg-canvas"
+                            : "border-hairline bg-paper hover:border-ink-secondary"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <strong className="text-xs font-bold text-ink">
+                              {dir.name}
+                            </strong>
+                            {rec && (
+                              <span className="shrink-0 border border-vermilion/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-vermilion">
+                                GỢI Ý {rec.fitScore}%
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">
+                            {rec ? rec.reason : dir.tagline}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 2: Choose ArtStyle filtered by Direction + Panel Count */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="grid gap-1.5 text-sm text-ink-secondary">
                   <span>Số khung</span>
@@ -612,13 +727,26 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
                 </label>
 
                 <label className="grid gap-1.5 text-sm text-ink-secondary">
-                  <span>Phong cách</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>
+                      Bước 2 · Phong cách vẽ ({visibleArtStyles.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAllStyles((v) => !v)}
+                      className="font-mono text-[10px] uppercase text-vermilion hover:underline"
+                    >
+                      {showAllStyles
+                        ? "Chỉ hiện hợp hướng đi"
+                        : "Hiện mọi phong cách"}
+                    </button>
+                  </div>
                   <select
                     value={selectedArtStyleId}
                     onChange={(e) => setSelectedArtStyleId(e.target.value)}
                     className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
                   >
-                    {artStyles.map((st) => (
+                    {visibleArtStyles.map((st) => (
                       <option key={st.id} value={st.id}>
                         {st.name} {st.isDefault ? "(Mặc định)" : ""}
                       </option>
@@ -627,16 +755,12 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
                 </label>
               </div>
 
-              {isSymbolicArtStyle && (
-                <div className="border border-vermilion/40 bg-canvas px-3.5 py-2.5 text-xs leading-relaxed text-ink-secondary">
-                  <span className="mr-2 font-mono font-semibold uppercase tracking-[0.1em] text-vermilion">
-                    CHẾ ĐỘ DOODLE BIỂU TƯỢNG
-                  </span>
-                  Không khóa nhân vật chi tiết — mỗi khung vẽ ẩn dụ thị giác tối
-                  giản trên nền trắng thuần khiết với 1 màu điểm nhấn và chữ viết
-                  tay không khung.
-                </div>
-              )}
+              <div className="border border-hairline bg-canvas px-3.5 py-2.5 text-xs leading-relaxed text-ink-secondary">
+                <span className="mr-2 font-mono font-semibold uppercase tracking-[0.1em] text-vermilion">
+                  {activeDirectionMeta.shortLabel}
+                </span>
+                {activeDirectionMeta.bestFor}
+              </div>
 
               <StudioButton
                 type="submit"

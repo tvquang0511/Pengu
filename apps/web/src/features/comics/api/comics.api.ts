@@ -22,6 +22,7 @@ export const comicsApi = {
     status?: ComicStatus;
     stage?: ComicLibraryStageDto;
     artStyleId?: string;
+    direction?: string;
     createdFrom?: string;
     createdTo?: string;
     sort?: "updatedAt_desc" | "createdAt_desc" | "createdAt_asc" | "title_asc";
@@ -34,6 +35,7 @@ export const comicsApi = {
     if (params.status) query.set("status", params.status);
     if (params.stage) query.set("stage", params.stage);
     if (params.artStyleId) query.set("artStyleId", params.artStyleId);
+    if (params.direction) query.set("direction", params.direction);
     if (params.createdFrom) query.set("createdFrom", params.createdFrom);
     if (params.createdTo) query.set("createdTo", params.createdTo);
     if (params.sort) query.set("sort", params.sort);
@@ -112,6 +114,12 @@ export const comicsApi = {
     request<ComicDetailResponse>(`/comics/${comicId}/art-style`, {
       method: "PATCH",
       body: JSON.stringify({ artStyleId }),
+    }),
+
+  updateComicDirection: (comicId: string, direction: string) =>
+    request<ComicDetailResponse>(`/comics/${comicId}/direction`, {
+      method: "PATCH",
+      body: JSON.stringify({ direction }),
     }),
 
   deleteComicVersion: (comicId: string, versionId: string) =>

@@ -33,10 +33,19 @@ export const storiesApi = {
       body: JSON.stringify(payload ?? {}),
     }),
 
-  getAdaptationPrompt: (id: string, targetPanelCount = 12) =>
-    request<{ storyId: string; prompt: string }>(
-      `/stories/${id}/adaptation-prompt?targetPanelCount=${targetPanelCount}`,
-    ),
+  getAdaptationPrompt: (
+    id: string,
+    targetPanelCount = 12,
+    direction?: string,
+  ) => {
+    const query = new URLSearchParams({
+      targetPanelCount: String(targetPanelCount),
+    });
+    if (direction) query.set("direction", direction);
+    return request<{ storyId: string; prompt: string }>(
+      `/stories/${id}/adaptation-prompt?${query.toString()}`,
+    );
+  },
 
   updateAdaptation: (id: string, payload: UpdateStoryAdaptationDto) =>
     request<StoryResponseDto>(`/stories/${id}/adaptation`, {

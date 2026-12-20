@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { penguReact } from "@/brand/events/pengu-bus";
+import { getStoryDirectionMeta } from "@/features/comics/config/story-directions";
 import { useComicWorkspace } from "@/features/comics/context/ComicWorkspaceContext";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
@@ -21,13 +22,18 @@ interface EditablePanel {
 
 const NARRATION_RECOMMENDED_LIMIT = 90;
 const NARRATION_WARN_LIMIT = 95;
-const SYMBOLIC_PLACEMENTS = new Set(["TEXT_TOP", "TEXT_CENTER", "TEXT_BOTTOM"]);
 
 export default function ComicStoryboardPage() {
   const { comicId, comic, activeVersion, refreshComic } = useComicWorkspace();
-  const isSymbolicMode =
-    (comic?.artStyle?.visualRules as Record<string, unknown> | undefined)
-      ?.visualMode === "SYMBOLIC_ABSTRACT";
+  const directionMeta = getStoryDirectionMeta(
+    comic?.direction ??
+      ((comic?.artStyle?.visualRules as Record<string, unknown> | undefined)
+        ?.visualMode === "SYMBOLIC_ABSTRACT"
+        ? "SYMBOLIC_ABSTRACT"
+        : "CHARACTER_COMIC"),
+  );
+  const validSlotSet = new Set(directionMeta.slotOptions.map((o) => o.value));
+  const isNonCharacterDirection = !directionMeta.requiresCharacters;
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
@@ -68,15 +74,13 @@ export default function ComicStoryboardPage() {
         sceneDescription: p.sceneDescription ?? "",
         actionDescription: p.actionDescription ?? "",
         expressionDescription: p.expressionDescription ?? "",
-        cameraAngle: isSymbolicMode
-          ? SYMBOLIC_PLACEMENTS.has(p.cameraAngle ?? "")
-            ? (p.cameraAngle as string)
-            : "TEXT_TOP"
-          : (p.cameraAngle ?? "MEDIUM_SHOT"),
+        cameraAngle: validSlotSet.has(p.cameraAngle ?? "")
+          ? (p.cameraAngle as string)
+          : directionMeta.defaultSlotValue,
         background: p.background ?? "",
       })),
     );
-  }, [activeVersion, isSymbolicMode]);
+  }, [activeVersion, directionMeta.id]);
 
   const hasGeneratedImages = Boolean(
     activeVersion?.panels.some((p) =>
@@ -122,7 +126,7 @@ export default function ComicStoryboardPage() {
         sceneDescription: "",
         actionDescription: "",
         expressionDescription: "",
-        cameraAngle: isSymbolicMode ? "TEXT_TOP" : "MEDIUM_SHOT",
+        cameraAngle: directionMeta.defaultSlotValue,
         background: "",
       });
       return copy.map((p, i) => ({ ...p, panelNumber: i + 1 }));
@@ -412,14 +416,12 @@ export default function ComicStoryboardPage() {
             <EyebrowLabel index="01">CHỌN CÁCH TẠO STORYBOARD</EyebrowLabel>
             <span
               className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.1em] ${
-                isSymbolicMode
+                isNonCharacterDirection
                   ? "border-vermilion/50 text-vermilion"
                   : "border-hairline text-ink-secondary"
               }`}
             >
-              {isSymbolicMode
-                ? "CHẾ ĐỘ: DOODLE BIỂU TƯỢNG"
-                : "CHẾ ĐỘ: KHÓA NHÂN VẬT"}
+              HƯỚNG ĐI: {directionMeta.shortLabel}
             </span>
           </div>
           <h2 className="mt-2">
@@ -491,14 +493,12 @@ export default function ComicStoryboardPage() {
           <h2>Kịch bản khung</h2>
           <span
             className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.1em] ${
-              isSymbolicMode
+              isNonCharacterDirection
                 ? "border-vermilion/50 text-vermilion"
                 : "border-hairline text-ink-secondary"
             }`}
           >
-            {isSymbolicMode
-              ? "CHẾ ĐỘ: DOODLE BIỂU TƯỢNG"
-              : "CHẾ ĐỘ: KHÓA NHÂN VẬT"}
+            HƯỚNG ĐI: {directionMeta.shortLabel}
           </span>
           {isDirty && (
             <span className="border border-[var(--status-warn)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--status-warn)]">
@@ -565,49 +565,21 @@ export default function ComicStoryboardPage() {
                     #{String(panel.panelNumber).padStart(2, "0")}
                   </strong>
                   <select
-                    aria-label={
-                      isSymbolicMode
-                        ? `Bố cục chữ khung ${panel.panelNumber}`
-                        : `Góc máy khung ${panel.panelNumber}`
-                    }
+                    aria-label={`Bố cục khung ${panel.panelNumber}`}
                     value={
-                      isSymbolicMode
-                        ? SYMBOLIC_PLACEMENTS.has(panel.cameraAngle)
-                          ? panel.cameraAngle
-                          : "TEXT_TOP"
-                        : panel.cameraAngle
+                      validSlotSet.has(panel.cameraAngle)
+                        ? panel.cameraAngle
+                        : directionMeta.defaultSlotValue
                     }
                     onChange={(e) =>
                       updateDraft(idx, "cameraAngle", e.target.value)
                     }
                   >
-                    {isSymbolicMode ? (
-                      <>
-                        <option value="TEXT_TOP">
-                          TEXT_TOP (Chữ ở trên · Hình bên dưới)
-                        </option>
-                        <option value="TEXT_CENTER">
-                          TEXT_CENTER (Chữ chính giữa · Hình tối giản ở đáy)
-                        </option>
-                        <option value="TEXT_BOTTOM">
-                          TEXT_BOTTOM (Hình ở trên · Chữ chốt bên dưới)
-                        </option>
-                      </>
-                    ) : (
-                      <>
-                        <option value="WIDE_SHOT">WIDE_SHOT (Toàn cảnh)</option>
-                        <option value="MEDIUM_SHOT">
-                          MEDIUM_SHOT (Trung cảnh)
-                        </option>
-                        <option value="CLOSE_UP">CLOSE_UP (Cận mặt)</option>
-                        <option value="OVER_SHOULDER">
-                          OVER_SHOULDER (Qua vai)
-                        </option>
-                        <option value="TOP_DOWN">
-                          TOP_DOWN (Từ trên xuống)
-                        </option>
-                      </>
-                    )}
+                    {directionMeta.slotOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

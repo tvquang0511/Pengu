@@ -15,6 +15,10 @@ import { PenguMascot } from "@/brand/components/PenguMascot";
 import { useToast } from "@/providers/ToastProvider";
 import { StyleReferenceModal } from "@/features/art-styles";
 import {
+  getStoryDirectionMeta,
+  STORY_DIRECTIONS,
+} from "@/features/comics/config/story-directions";
+import {
   apiClient,
   type ComicDetailResponse,
   type ComicVersionDetail,
@@ -251,6 +255,22 @@ export function ComicWorkspaceProvider({
     activeArtStyle?.visualRules?.styleReferenceStorageKey,
   );
 
+  async function handleChangeDirection(nextDirection: string) {
+    if (!comic || nextDirection === comic.direction) return;
+    setChangingStyle(true);
+    try {
+      await apiClient.updateComicDirection(comicId, nextDirection);
+      toast.success(
+        `Đã đổi hướng đi kể chuyện sang "${getStoryDirectionMeta(nextDirection).name}".`,
+      );
+      await refreshComic();
+    } catch (error) {
+      toast.fromError(error, "Đổi hướng đi kể chuyện thất bại");
+    } finally {
+      setChangingStyle(false);
+    }
+  }
+
   return (
     <ComicWorkspaceContext.Provider
       value={{
@@ -306,6 +326,23 @@ export function ComicWorkspaceProvider({
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
+            {comic && (
+              <label className="grid gap-1.5 text-xs text-ink-secondary">
+                <span>Hướng đi</span>
+                <select
+                  value={comic.direction ?? "CHARACTER_COMIC"}
+                  disabled={changingStyle}
+                  onChange={(e) => void handleChangeDirection(e.target.value)}
+                  className="min-h-11 border border-hairline bg-canvas pl-3 pr-9 text-sm text-ink outline-none focus:border-vermilion disabled:opacity-50"
+                >
+                  {STORY_DIRECTIONS.map((dir) => (
+                    <option key={dir.id} value={dir.id}>
+                      {dir.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {artStyles.length > 0 && comic && (
               <>
                 <label className="grid gap-1.5 text-xs text-ink-secondary">
@@ -381,7 +418,23 @@ export function ComicWorkspaceProvider({
         >
           {steps.map((step) => {
             const active = pathname === step.href;
-            return (
+            async function handleChangeDirection(nextDirection: string) {
+    if (!comic || nextDirection === comic.direction) return;
+    setChangingStyle(true);
+    try {
+      await apiClient.updateComicDirection(comicId, nextDirection);
+      toast.success(
+        `Đã đổi hướng đi kể chuyện sang "${getStoryDirectionMeta(nextDirection).name}".`,
+      );
+      await refreshComic();
+    } catch (error) {
+      toast.fromError(error, "Đổi hướng đi kể chuyện thất bại");
+    } finally {
+      setChangingStyle(false);
+    }
+  }
+
+  return (
               <Link
                 key={step.href}
                 href={step.href}

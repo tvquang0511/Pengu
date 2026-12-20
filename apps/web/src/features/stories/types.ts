@@ -29,6 +29,7 @@ export interface AdaptStoryRequestDto {
   provider?: "auto" | "gemini" | "openai" | "fallback";
   tone?: string;
   targetPanelCount?: number;
+  direction?: string;
 }
 
 export interface UpdateStoryAdaptationDto {
@@ -37,6 +38,7 @@ export interface UpdateStoryAdaptationDto {
   coreConflict: string;
   ending: string;
   tone?: string;
+  targetDirection?: string;
   recommendedPanelCount?: number;
   emotionalBeats: EmotionalBeatDto[];
   characters: CharacterDraftDto[];

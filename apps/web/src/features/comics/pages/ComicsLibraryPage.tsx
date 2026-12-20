@@ -13,6 +13,10 @@ import {
   StudioButton,
 } from "@/shared/ui/primitives";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
+import {
+  getStoryDirectionMeta,
+  STORY_DIRECTIONS,
+} from "@/features/comics/config/story-directions";
 import type { ArtStyleResponseDto } from "@/features/art-styles/types";
 import type {
   ComicLibraryItemDto,
@@ -96,6 +100,7 @@ export default function ComicsLibraryPage() {
   const [status, setStatus] = useState<ComicStatus | "ALL">("ALL");
   const [stage, setStage] = useState<ComicLibraryStageDto | "ALL">("ALL");
   const [artStyleId, setArtStyleId] = useState("ALL");
+  const [direction, setDirection] = useState("ALL");
   const [timeRange, setTimeRange] = useState<TimeRange>("ALL");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -128,6 +133,7 @@ export default function ComicsLibraryPage() {
         status: status === "ALL" ? undefined : status,
         stage: stage === "ALL" ? undefined : stage,
         artStyleId: artStyleId === "ALL" ? undefined : artStyleId,
+        direction: direction === "ALL" ? undefined : direction,
         createdFrom: createdAtRange.createdFrom,
         createdTo: createdAtRange.createdTo,
         sort,
@@ -144,6 +150,7 @@ export default function ComicsLibraryPage() {
     }
   }, [
     artStyleId,
+    direction,
     createdAtRange,
     page,
     pageSize,
@@ -262,6 +269,25 @@ export default function ComicsLibraryPage() {
               {STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="grid gap-1.5 text-xs text-ink-secondary">
+            <span>Hướng đi</span>
+            <select
+              value={direction}
+              onChange={(event) => {
+                setDirection(event.target.value);
+                setPage(1);
+              }}
+              className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+            >
+              <option value="ALL">Mọi hướng đi</option>
+              {STORY_DIRECTIONS.map((dir) => (
+                <option key={dir.id} value={dir.id}>
+                  {dir.name}
                 </option>
               ))}
             </select>
@@ -468,7 +494,8 @@ export default function ComicsLibraryPage() {
                   <div className="flex items-center justify-between gap-2 px-4 py-3">
                     <span className="font-mono text-xs text-ink-secondary">
                       ISSUE{" "}
-                      {String((page - 1) * pageSize + idx + 1).padStart(2, "0")}
+                      {String((page - 1) * pageSize + idx + 1).padStart(2, "0")}{" "}
+                      · {getStoryDirectionMeta(comic.direction).shortLabel}
                     </span>
                     <StatusPill tone={statusTone}>{comic.status}</StatusPill>
                   </div>
