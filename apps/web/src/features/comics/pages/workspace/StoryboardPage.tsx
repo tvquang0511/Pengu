@@ -7,6 +7,7 @@ import { getStoryDirectionMeta } from "@/features/comics/config/story-directions
 import { useComicWorkspace } from "@/features/comics/context/ComicWorkspaceContext";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
+import { parseLenientAiJson } from "@/shared/utils/json-extract";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 
 interface EditablePanel {
@@ -293,12 +294,7 @@ export default function ComicStoryboardPage() {
 
     setImportingJson(true);
     try {
-      const cleaned = jsonDraft
-        .trim()
-        .replace(/^```(?:json)?\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-      const rawParsed = JSON.parse(cleaned) as unknown;
+      const rawParsed = parseLenientAiJson<unknown>(jsonDraft);
       const payload = Array.isArray(rawParsed)
         ? { layoutType: "CAROUSEL", panels: rawParsed }
         : rawParsed;

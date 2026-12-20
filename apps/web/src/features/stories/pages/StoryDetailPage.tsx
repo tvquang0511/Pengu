@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { penguReact } from "@/brand/events/pengu-bus";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { parseLenientAiJson } from "@/shared/utils/json-extract";
 import {
   EyebrowLabel,
   StatusPill,
@@ -48,7 +49,8 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
 
   const [selectedDirection, setSelectedDirection] =
     useState<StoryDirectionId>("CHARACTER_COMIC");
-  const [directionTouched, setDirectionTouched] = useState(false);
+  const directionTouchedRef = useRef(false);
+  const selectedArtStyleIdRef = useRef("");
   const [showAllStyles, setShowAllStyles] = useState(false);
   const [selectedArtStyleId, setSelectedArtStyleId] = useState("");
   const [targetPanelCount, setTargetPanelCount] = useState(10);
@@ -79,17 +81,19 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
         storyData.metadata?.discovery?.score?.directionRecommendations?.[0]
           ?.direction;
 
-      if (!directionTouched && (savedDir || topRecDir)) {
+      if (!directionTouchedRef.current && (savedDir || topRecDir)) {
         const initDir = (savedDir || topRecDir) as StoryDirectionId;
         setSelectedDirection(initDir);
         const compatible = stylesData.filter((s) =>
           isArtStyleCompatibleWithDirection(s, initDir),
         );
-        if (!selectedArtStyleId && compatible.length > 0) {
+        if (!selectedArtStyleIdRef.current && compatible.length > 0) {
+          selectedArtStyleIdRef.current = compatible[0].id;
           setSelectedArtStyleId(compatible[0].id);
         }
-      } else if (!selectedArtStyleId && stylesData.length > 0) {
+      } else if (!selectedArtStyleIdRef.current && stylesData.length > 0) {
         const def = stylesData.find((s) => s.isDefault) ?? stylesData[0];
+        selectedArtStyleIdRef.current = def.id;
         setSelectedArtStyleId(def.id);
       }
     } catch (error) {
@@ -97,7 +101,7 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [storyId, selectedArtStyleId, directionTouched, toast]);
+  }, [storyId, toast]);
 
   useEffect(() => {
     void loadData();
@@ -121,7 +125,7 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
   }
 
   function handleSelectDirection(nextDir: StoryDirectionId) {
-    setDirectionTouched(true);
+    directionTouchedRef.current = true;
     setSelectedDirection(nextDir);
     const compatible = artStyles.filter((s) =>
       isArtStyleCompatibleWithDirection(s, nextDir),
@@ -130,6 +134,7 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
       compatible.length > 0 &&
       !compatible.some((s) => s.id === selectedArtStyleId)
     ) {
+      selectedArtStyleIdRef.current = compatible[0].id;
       setSelectedArtStyleId(compatible[0].id);
     }
   }
@@ -190,15 +195,13 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
     }
     setImportingJson(true);
     try {
-      const cleaned = jsonDraft
-        .trim()
-        .replace(/^```(?:json)?\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-      const parsed = JSON.parse(cleaned) as Parameters<
-        typeof apiClient.updateAdaptation
-      >[1];
-      const updated = await apiClient.updateAdaptation(storyId, parsed);
+      const parsed = parseLenientAiJson<
+        Parameters<typeof apiClient.updateAdaptation>[1]
+      >(jsonDraft);
+      const updated = await apiClient.updateAdaptation(storyId, {
+        ...parsed,
+        targetDirection: selectedDirection,
+      });
       setStory(updated);
       setSummary(updated.summary ?? "");
       setOpeningHook(updated.metadata?.adaptation?.openingHook ?? "");
@@ -743,7 +746,10 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
                   </div>
                   <select
                     value={selectedArtStyleId}
-                    onChange={(e) => setSelectedArtStyleId(e.target.value)}
+                    onChange={(e) => {
+                      selectedArtStyleIdRef.current = e.target.value;
+                      setSelectedArtStyleId(e.target.value);
+                    }}
                     className="min-h-11 w-full border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
                   >
                     {visibleArtStyles.map((st) => (

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { parseLenientAiJson } from "@/shared/utils/json-extract";
 import { getStoryDirectionMeta } from "@/features/comics/config/story-directions";
 import { AiScoreBadge } from "@/shared/ui/AiScoreBadge";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
@@ -251,17 +252,13 @@ export function CandidateDetailPane({
     let nextNotes = transNotesDraft.trim();
 
     // Auto-detect if user pasted raw JSON output from ChatGPT/Gemini Web!
-    if (rawText.startsWith("{") || rawText.startsWith("```")) {
+    if (rawText.includes("{") && rawText.includes("localizedText")) {
       try {
-        const cleaned = rawText
-          .replace(/^```(?:json)?\s*/i, "")
-          .replace(/\s*```$/i, "")
-          .trim();
-        const parsed = JSON.parse(cleaned) as {
+        const parsed = parseLenientAiJson<{
           title?: string;
           localizedText?: string;
           culturalNotes?: string;
-        };
+        }>(rawText);
         if (parsed.localizedText) {
           nextTitle = parsed.title?.trim() || nextTitle;
           nextBody = parsed.localizedText.trim();
