@@ -9,6 +9,7 @@ export interface DirectionRecommendationItemDto {
     | "TEXT_MESSAGE_DIARY"
     | "LISTICLE_HEALING";
   fitScore: number;
+  recommendedPanels?: number;
   reason: string;
 }
 

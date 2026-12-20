@@ -13,6 +13,7 @@ import {
   StudioButton,
 } from "@/shared/ui/primitives";
 import {
+  estimateRecommendedPanels,
   getStoryDirectionMeta,
   isArtStyleCompatibleWithDirection,
   STORY_DIRECTIONS,
@@ -50,6 +51,7 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
   const [selectedDirection, setSelectedDirection] =
     useState<StoryDirectionId>("CHARACTER_COMIC");
   const directionTouchedRef = useRef(false);
+  const panelCountTouchedRef = useRef(false);
   const selectedArtStyleIdRef = useRef("");
   const [showAllStyles, setShowAllStyles] = useState(false);
   const [selectedArtStyleId, setSelectedArtStyleId] = useState("");
@@ -76,16 +78,20 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
       const savedDir = storyData.metadata?.adaptation?.targetDirection as
         | StoryDirectionId
         | undefined;
-      const topRecDir =
-        storyData.metadata?.directionRecommendations?.[0]?.direction ??
-        storyData.metadata?.discovery?.score?.directionRecommendations?.[0]
-          ?.direction;
+      const recs =
+        storyData.metadata?.directionRecommendations ??
+        storyData.metadata?.discovery?.score?.directionRecommendations ??
+        [];
+      const topRec = recs[0];
 
-      if (!directionTouchedRef.current && (savedDir || topRecDir)) {
-        const initDir = (savedDir || topRecDir) as StoryDirectionId;
-        setSelectedDirection(initDir);
+      const resolvedInitDir = (savedDir ||
+        topRec?.direction ||
+        "CHARACTER_COMIC") as StoryDirectionId;
+
+      if (!directionTouchedRef.current && (savedDir || topRec?.direction)) {
+        setSelectedDirection(resolvedInitDir);
         const compatible = stylesData.filter((s) =>
-          isArtStyleCompatibleWithDirection(s, initDir),
+          isArtStyleCompatibleWithDirection(s, resolvedInitDir),
         );
         if (!selectedArtStyleIdRef.current && compatible.length > 0) {
           selectedArtStyleIdRef.current = compatible[0].id;
@@ -95,6 +101,17 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
         const def = stylesData.find((s) => s.isDefault) ?? stylesData[0];
         selectedArtStyleIdRef.current = def.id;
         setSelectedArtStyleId(def.id);
+      }
+
+      if (!panelCountTouchedRef.current) {
+        const matchedRec = recs.find((r) => r.direction === resolvedInitDir);
+        const suggestedPanels =
+          storyData.metadata?.adaptation?.recommendedPanelCount ??
+          matchedRec?.recommendedPanels ??
+          estimateRecommendedPanels(storyData.originalText, resolvedInitDir);
+        setTargetPanelCount(
+          Math.max(4, Math.min(20, Number(suggestedPanels) || 10)),
+        );
       }
     } catch (error) {
       toast.fromError(error, "Không tải được chi tiết truyện");
@@ -136,6 +153,13 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
     ) {
       selectedArtStyleIdRef.current = compatible[0].id;
       setSelectedArtStyleId(compatible[0].id);
+    }
+    if (!panelCountTouchedRef.current) {
+      const recForDir = recommendationMap.get(nextDir);
+      const suggested =
+        recForDir?.recommendedPanels ??
+        estimateRecommendedPanels(story?.originalText, nextDir);
+      setTargetPanelCount(Math.max(4, Math.min(20, suggested)));
     }
   }
 
@@ -289,6 +313,9 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
     directionRecommendations.map((r) => [r.direction, r]),
   );
   const activeDirectionMeta = getStoryDirectionMeta(selectedDirection);
+  const recommendedPanelCountForSelected =
+    recommendationMap.get(selectedDirection)?.recommendedPanels ??
+    estimateRecommendedPanels(story?.originalText, selectedDirection);
   const compatibleArtStyles = artStyles.filter((s) =>
     isArtStyleCompatibleWithDirection(s, selectedDirection),
   );
@@ -681,6 +708,9 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
                   {STORY_DIRECTIONS.map((dir) => {
                     const selected = selectedDirection === dir.id;
                     const rec = recommendationMap.get(dir.id);
+                    const dirPanels =
+                      rec?.recommendedPanels ??
+                      estimateRecommendedPanels(story.originalText, dir.id);
                     return (
                       <button
                         key={dir.id}
@@ -697,9 +727,13 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
                             <strong className="text-xs font-bold text-ink">
                               {dir.name}
                             </strong>
-                            {rec && (
+                            {rec ? (
                               <span className="shrink-0 border border-vermilion/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-vermilion">
-                                GỢI Ý {rec.fitScore}%
+                                GỢI Ý {rec.fitScore}% · {dirPanels} Ô
+                              </span>
+                            ) : (
+                              <span className="shrink-0 font-mono text-[10px] text-ink-muted">
+                                ~{dirPanels} ô
                               </span>
                             )}
                           </div>
@@ -716,15 +750,28 @@ export default function StoryDetailPage({ storyId }: { storyId: string }) {
               {/* Step 2: Choose ArtStyle filtered by Direction + Panel Count */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="grid gap-1.5 text-sm text-ink-secondary">
-                  <span>Số khung</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Số khung</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        panelCountTouchedRef.current = false;
+                        setTargetPanelCount(recommendedPanelCountForSelected);
+                      }}
+                      className="font-mono text-[10px] uppercase text-vermilion hover:underline"
+                    >
+                      Đề xuất: {recommendedPanelCountForSelected} khung
+                    </button>
+                  </div>
                   <input
                     type="number"
                     min={4}
                     max={20}
                     value={targetPanelCount}
-                    onChange={(e) =>
-                      setTargetPanelCount(Number(e.target.value) || 10)
-                    }
+                    onChange={(e) => {
+                      panelCountTouchedRef.current = true;
+                      setTargetPanelCount(Number(e.target.value) || 10);
+                    }}
                     className="min-h-11 w-full border border-hairline bg-canvas px-3 font-mono text-sm text-ink outline-none focus:border-vermilion"
                   />
                 </label>

@@ -22,6 +22,7 @@ Trả về DUY NHẤT một JSON object hợp lệ (không bọc trong markdown 
     {
       "direction": "CHARACTER_COMIC | SYMBOLIC_ABSTRACT | POV_FIRST_PERSON | SINGLE_OBJECT_TIMELINE | TEXT_MESSAGE_DIARY | LISTICLE_HEALING",
       "fitScore": 92,
+      "recommendedPanels": 10,
       "reason": "1 câu giải thích ngắn gọn vì sao hướng đi này hợp với bản thảo."
     }
   ]
@@ -31,7 +32,7 @@ Tiêu chí chấm điểm (0 - 100):
 - visualScore: Có tình huống, hình ảnh, vật kỷ niệm hoặc ẩn dụ rõ ràng để minh họa không?
 - emotionScore: Có yếu tố bất ngờ, đồng cảm hoặc cảm động để người xem muốn chia sẻ/lưu lại không?
 - safetyPassed: false nếu vi phạm bạo lực nặng, thù ghét, nhạy cảm 18+ hoặc quảng cáo rác; true nếu an toàn.
-Tiêu chí gợi ý hướng đi (chọn đúng 2 hướng có fitScore cao nhất, sắp xếp giảm dần):
+Tiêu chí gợi ý hướng đi & số ô tranh (chọn đúng 2 hướng có fitScore cao nhất, sắp xếp giảm dần; recommendedPanels từ 6 đến 16 phù hợp độ dài câu chuyện và nhịp của hướng đi đó):
 - CHARACTER_COMIC: Nhiều nhân vật, đối thoại, hành động và xung đột rõ ràng.
 - SYMBOLIC_ABSTRACT: Độc thoại nội tâm, tản văn buồn, chiêm nghiệm, giàu biểu tượng & khoảng trắng.
 - POV_FIRST_PERSON: Tự sự ngôi thứ nhất ("Tôi..."), hồi ức hẹn hò/chia ly nhìn từ đôi mắt & đôi tay.

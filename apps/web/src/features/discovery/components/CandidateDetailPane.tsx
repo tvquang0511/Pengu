@@ -6,7 +6,10 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
 import { parseLenientAiJson } from "@/shared/utils/json-extract";
-import { getStoryDirectionMeta } from "@/features/comics/config/story-directions";
+import {
+  estimateRecommendedPanels,
+  getStoryDirectionMeta,
+} from "@/features/comics/config/story-directions";
 import { AiScoreBadge } from "@/shared/ui/AiScoreBadge";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
 import type { StoryResponseDto } from "@/shared/types/story";
@@ -379,6 +382,9 @@ export function CandidateDetailPane({
             <div className="grid gap-2 sm:grid-cols-2">
               {recs.slice(0, 2).map((rec, idx) => {
                 const meta = getStoryDirectionMeta(rec.direction);
+                const suggestedPanels =
+                  rec.recommendedPanels ??
+                  estimateRecommendedPanels(story.originalText, rec.direction);
                 return (
                   <div
                     key={`${rec.direction}-${idx}`}
@@ -391,7 +397,7 @@ export function CandidateDetailPane({
                           idx === 0 ? "text-vermilion" : "text-ink-secondary"
                         }`}
                       >
-                        {rec.fitScore}%
+                        {rec.fitScore}% · {suggestedPanels} khung
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">

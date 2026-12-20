@@ -162,3 +162,21 @@ export function isArtStyleCompatibleWithDirection(
   }
   return direction === "CHARACTER_COMIC" || direction === "POV_FIRST_PERSON";
 }
+
+export function estimateRecommendedPanels(
+  originalText: string | null | undefined,
+  direction: StoryDirectionId,
+): number {
+  const len = (originalText ?? "").trim().length;
+  const isCompact =
+    direction === "SYMBOLIC_ABSTRACT" ||
+    direction === "TEXT_MESSAGE_DIARY" ||
+    direction === "LISTICLE_HEALING" ||
+    direction === "SINGLE_OBJECT_TIMELINE";
+
+  if (len <= 350) return isCompact ? 6 : 8;
+  if (len <= 700) return isCompact ? 8 : 10;
+  if (len <= 1300) return isCompact ? 10 : 12;
+  if (len <= 2200) return isCompact ? 10 : 14;
+  return isCompact ? 12 : 16;
+}

@@ -8,6 +8,29 @@ function countMatches(text: string, regex: RegExp): number {
 }
 
 /**
+ * Estimate an optimal TikTok/IG Carousel panel count (4-20) based on story length
+ * and the chosen storytelling direction's pacing.
+ */
+export function computeRecommendedPanelCount(
+  originalText: string | null | undefined,
+  direction: StoryDirectionId,
+): number {
+  const len = (originalText ?? "").trim().length;
+
+  const isCompactDirection =
+    direction === "SYMBOLIC_ABSTRACT" ||
+    direction === "TEXT_MESSAGE_DIARY" ||
+    direction === "LISTICLE_HEALING" ||
+    direction === "SINGLE_OBJECT_TIMELINE";
+
+  if (len <= 350) return isCompactDirection ? 6 : 8;
+  if (len <= 700) return isCompactDirection ? 8 : 10;
+  if (len <= 1300) return isCompactDirection ? 10 : 12;
+  if (len <= 2200) return isCompactDirection ? 10 : 14;
+  return isCompactDirection ? 12 : 16;
+}
+
+/**
  * Deterministic 0ms heuristic direction recommender used when a story does not
  * yet have LLM-generated directionRecommendations (e.g. legacy scored stories
  * or freshly pasted drafts). Purely advisory — the creator always chooses.
@@ -125,6 +148,7 @@ export function computeHeuristicDirectionRecommendations(input: {
     .map(([direction, entry]) => ({
       direction,
       fitScore: Math.max(40, Math.min(96, Math.round(entry.score))),
+      recommendedPanels: computeRecommendedPanelCount(body, direction),
       reason: entry.reason,
     }))
     .sort((a, b) => b.fitScore - a.fitScore)

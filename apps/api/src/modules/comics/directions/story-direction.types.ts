@@ -13,7 +13,8 @@ export type StoryDirectionId = z.infer<typeof StoryDirectionEnum>;
 
 export const DirectionRecommendationItemSchema = z.object({
   direction: StoryDirectionEnum,
-  fitScore: z.number().int().min(0).max(100),
+  fitScore: z.coerce.number().int().min(0).max(100),
+  recommendedPanels: z.coerce.number().int().min(4).max(20).optional(),
   reason: z.string().min(1).max(260),
 });
 
