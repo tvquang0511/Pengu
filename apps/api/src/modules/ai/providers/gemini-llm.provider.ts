@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { AiCredentialsService } from "../ai-credentials.service.js";
 import {
   StoryAdaptationResultSchema,
   StoryScoreResultSchema,
@@ -67,11 +68,19 @@ function extractJsonObject(rawText: string): unknown {
 export class GeminiLlmProvider implements LlmProvider {
   readonly name = "gemini" as const;
 
+  constructor(
+    @Optional() private readonly credentials?: AiCredentialsService,
+  ) {}
+
   private getApiKey(): string {
+    const byok = this.credentials?.getCachedCredential("LLM", "gemini");
+    if (byok?.apiKey) return byok.apiKey;
     return (process.env.GEMINI_API_KEY ?? "").trim();
   }
 
-  private getModel(): string {
+  getModel(): string {
+    const byok = this.credentials?.getCachedCredential("LLM", "gemini");
+    if (byok?.model) return byok.model;
     return (process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite").trim();
   }
 

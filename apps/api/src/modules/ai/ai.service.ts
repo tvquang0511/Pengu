@@ -1,4 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
+import { AiCredentialsService } from "./ai-credentials.service.js";
 import type {
   LlmAdaptationOutput,
   LlmLocalizationOutput,
@@ -39,22 +40,31 @@ export class AiService {
     private readonly geminiProvider: GeminiLlmProvider,
     private readonly openAiProvider: OpenAiLlmProvider,
     private readonly fallbackProvider: FallbackLlmProvider,
+    @Optional() private readonly credentials?: AiCredentialsService,
   ) {}
 
   getProviderStatus() {
     const active = this.resolveProvider("auto");
+    const preferredByok = this.credentials?.getPreferredCachedCredential("LLM");
     const envPreferred = (process.env.LLM_PROVIDER ?? "").trim().toLowerCase();
     const defaultPriority =
-      envPreferred === "openai"
+      preferredByok?.provider === "openai" || (!preferredByok && envPreferred === "openai")
         ? ["openai", "gemini", "fallback"]
         : ["gemini", "openai", "fallback"];
 
+    const activeByok =
+      active.name === "openai" || active.name === "gemini"
+        ? this.credentials?.getCachedCredential("LLM", active.name)
+        : undefined;
+
     return {
       activeProvider: active.name,
+      activeKeySource: activeByok ? "BYOK" : "SYSTEM_ENV",
+      activeCredentialLabel: activeByok?.label ?? null,
       defaultPriority,
       models: {
         openai: this.openAiProvider.getModel(),
-        gemini: (process.env.GEMINI_MODEL ?? "gemini-2.5-flash").trim(),
+        gemini: this.geminiProvider.getModel(),
       },
       openaiBaseUrl: this.openAiProvider.getBaseUrl(),
       configured: {
@@ -66,15 +76,18 @@ export class AiService {
   }
 
   resolveProvider(requested: RequestedLlmProvider = "auto"): LlmProvider {
+    const preferredByok = this.credentials?.getPreferredCachedCredential("LLM");
     const envPreferred = (process.env.LLM_PROVIDER ?? "").trim().toLowerCase();
     const target =
       requested !== "auto"
         ? requested
-        : envPreferred === "gemini" ||
-            envPreferred === "openai" ||
-            envPreferred === "fallback"
-          ? envPreferred
-          : "auto";
+        : preferredByok?.provider === "openai" || preferredByok?.provider === "gemini"
+          ? preferredByok.provider
+          : envPreferred === "gemini" ||
+              envPreferred === "openai" ||
+              envPreferred === "fallback"
+            ? envPreferred
+            : "auto";
 
     if (target === "gemini") {
       return this.geminiProvider.isConfigured()

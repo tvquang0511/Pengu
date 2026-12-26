@@ -1,4 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
+import { AiCredentialsService } from "../../ai/ai-credentials.service.js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type {
@@ -16,11 +17,19 @@ export class TogetherImageProvider implements ImageGenerationProvider {
   readonly name = "together" as const;
   private readonly logger = new Logger(TogetherImageProvider.name);
 
+  constructor(
+    @Optional() private readonly credentials?: AiCredentialsService,
+  ) {}
+
   private get apiKey(): string {
+    const byok = this.credentials?.getCachedCredential("IMAGE", "together");
+    if (byok?.apiKey) return byok.apiKey;
     return (process.env.TOGETHER_API_KEY ?? "").trim();
   }
 
   private get modelName(): string {
+    const byok = this.credentials?.getCachedCredential("IMAGE", "together");
+    if (byok?.model) return byok.model;
     return (
       process.env.TOGETHER_IMAGE_MODEL ??
       "black-forest-labs/FLUX.1-schnell-Free"

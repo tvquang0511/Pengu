@@ -1,4 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
+import { AiCredentialsService } from "../../ai/ai-credentials.service.js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type {
@@ -16,11 +17,19 @@ export class HuggingFaceImageProvider implements ImageGenerationProvider {
   readonly name = "huggingface" as const;
   private readonly logger = new Logger(HuggingFaceImageProvider.name);
 
+  constructor(
+    @Optional() private readonly credentials?: AiCredentialsService,
+  ) {}
+
   private get apiToken(): string {
+    const byok = this.credentials?.getCachedCredential("IMAGE", "huggingface");
+    if (byok?.apiKey) return byok.apiKey;
     return (process.env.HUGGINGFACE_API_TOKEN ?? "").trim();
   }
 
   private get modelName(): string {
+    const byok = this.credentials?.getCachedCredential("IMAGE", "huggingface");
+    if (byok?.model) return byok.model;
     return (
       process.env.HUGGINGFACE_IMAGE_MODEL ?? "black-forest-labs/FLUX.1-schnell"
     ).trim();

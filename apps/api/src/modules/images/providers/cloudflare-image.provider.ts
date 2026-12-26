@@ -1,4 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
+import { AiCredentialsService } from "../../ai/ai-credentials.service.js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type {
@@ -12,15 +13,26 @@ export class CloudflareImageProvider implements ImageGenerationProvider {
   readonly name = "cloudflare" as const;
   private readonly logger = new Logger(CloudflareImageProvider.name);
 
+  constructor(
+    @Optional() private readonly credentials?: AiCredentialsService,
+  ) {}
+
   private get accountId(): string {
+    const byok = this.credentials?.getCachedCredential("IMAGE", "cloudflare");
+    const extraId = String(byok?.extraConfig?.accountId ?? "").trim();
+    if (extraId) return extraId;
     return (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").trim();
   }
 
   private get apiToken(): string {
+    const byok = this.credentials?.getCachedCredential("IMAGE", "cloudflare");
+    if (byok?.apiKey) return byok.apiKey;
     return (process.env.CLOUDFLARE_API_TOKEN ?? "").trim();
   }
 
   private get modelName(): string {
+    const byok = this.credentials?.getCachedCredential("IMAGE", "cloudflare");
+    if (byok?.model) return byok.model;
     return (
       process.env.CLOUDFLARE_IMAGE_MODEL ??
       "@cf/black-forest-labs/flux-1-schnell"
