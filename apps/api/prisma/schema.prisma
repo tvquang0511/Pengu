@@ -338,6 +338,55 @@ model ViralTrendBrief {
   @@map("viral_trend_briefs")
 }
 
+model ApifyRunAudit {
+  id             String    @id @default(uuid()) @db.Uuid
+  sourceId       String?   @db.Uuid
+  runId          String    @unique @db.VarChar(100)
+  datasetId      String?   @db.VarChar(100)
+  actorId        String    @db.VarChar(150)
+  actorTier      String    @default("BUDGET") @db.VarChar(20)
+  platform       String    @db.VarChar(30)
+  stage          String    @default("SCOUT") @db.VarChar(20)
+  status         String    @default("RUNNING") @db.VarChar(20)
+  itemsCollected Int       @default(0)
+  trendsCreated  Int       @default(0)
+  usageTotalUsd  Float     @default(0)
+  errorMessage   String?   @db.Text
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([sourceId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("apify_run_audits")
+}
+
+model AiCredential {
+  id              String    @id @default(uuid()) @db.Uuid
+  ownerId         String    @default("default") @db.VarChar(100)
+  label           String    @db.VarChar(120)
+  category        String    @default("LLM") @db.VarChar(20)
+  provider        String    @db.VarChar(40)
+  encryptedApiKey String    @db.Text
+  maskedKey       String    @db.VarChar(40)
+  baseUrl         String?   @db.VarChar(300)
+  model           String?   @db.VarChar(150)
+  extraConfig     Json      @default("{}")
+  isEnabled       Boolean   @default(true)
+  isDefault       Boolean   @default(false)
+  lastTestedAt    DateTime?
+  lastTestStatus  String?   @db.VarChar(20)
+  lastTestError   String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([ownerId, category, isEnabled])
+  @@index([ownerId, provider, isEnabled])
+  @@map("ai_credentials")
+}
+
 enum SocialPlatform {
   FACEBOOK
   INSTAGRAM

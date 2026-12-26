@@ -11,6 +11,23 @@ import { DiscoveryIngestService } from "../discovery-ingest.service.js";
 import { cleanUrl, type CollectedItem } from "../engine/index.js";
 import { ApifyClientService } from "./apify.client.js";
 import {
+  APIFY_ACTOR_CATALOG,
+  findActorByIdOrKey,
+  getDefaultActorForPlatform,
+  getEnrichCommentActor,
+  type ApifyActorSpec,
+  type ApifyPlatform,
+} from "./apify-actor.registry.js";
+import { ApifyCostGuardService } from "./apify-cost-guard.service.js";
+import {
+  classifyHookArchetype,
+  computeCompositeViralScore,
+  computeEmotionalResonanceIndex,
+  computeVelocityScore,
+  detectMadOutliers,
+  matchCrossPlatformCluster,
+} from "./analytics/viral-intelligence.util.js";
+import {
   detectCompetitorOutliers,
   normalizeAndFilterViralPosts,
   type ApifySocialPlatform,
@@ -21,6 +38,10 @@ const DEFAULT_ACTORS: Record<ApifySocialPlatform, string> = {
   FACEBOOK: "apify~facebook-posts-scraper",
   TIKTOK: "a8lETyMNCF1YNLmWZ",
   INSTAGRAM: "apify~instagram-scraper",
+  THREADS: "apidojo~threads-scraper",
+  TWITTER: "apidojo~tweet-scraper",
+  GOOGLE_TRENDS: "apify~google-trends-scraper",
+  WEB: "apify~website-content-crawler",
 };
 
 function parseStringList(raw: unknown): string[] {
@@ -56,17 +77,21 @@ export class ApifyDiscoveryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly apifyClient: ApifyClientService,
+    private readonly costGuard: ApifyCostGuardService,
     private readonly ingestService: DiscoveryIngestService,
     private readonly aiService: AiService,
   ) {}
 
-  getStatus() {
+  async getStatus() {
     const publicWebhook = this.apifyClient.getPublicWebhookUrl();
+    const budget = await this.costGuard.getBudgetSummary();
     return {
       configured: this.apifyClient.isConfigured(),
       hasWebhookSecret: this.apifyClient.getWebhookSecret().length > 0,
       webhookUrl: publicWebhook,
       supportedActors: DEFAULT_ACTORS,
+      actorCatalog: APIFY_ACTOR_CATALOG,
+      budget,
     };
   }
 
@@ -78,40 +103,138 @@ export class ApifyDiscoveryService {
     const raw = String(config.platform ?? "TIKTOK")
       .trim()
       .toUpperCase();
-    if (raw === "INSTAGRAM") return "INSTAGRAM";
-    if (raw === "FACEBOOK") return "FACEBOOK";
+    if (
+      raw === "INSTAGRAM" ||
+      raw === "FACEBOOK" ||
+      raw === "THREADS" ||
+      raw === "TWITTER" ||
+      raw === "GOOGLE_TRENDS" ||
+      raw === "WEB"
+    ) {
+      return raw;
+    }
     return "TIKTOK";
   }
 
   private buildActorRequest(
     sourceType: string,
     config: Record<string, unknown>,
-  ): { actorId: string; platform: ApifySocialPlatform; input: Record<string, unknown> } {
+  ): {
+    actor: ApifyActorSpec;
+    actorId: string;
+    platform: ApifySocialPlatform;
+    input: Record<string, unknown>;
+  } {
     const platform = this.resolvePlatform(sourceType, config);
     const rawActorId =
       typeof config.actorId === "string" && config.actorId.trim()
         ? config.actorId.trim()
         : "";
-    const customActorId =
-      !rawActorId || rawActorId === "clockworks~free-tiktok-scraper"
-        ? DEFAULT_ACTORS[platform]
-        : rawActorId;
+    const resolvedActor =
+      (rawActorId && rawActorId !== "clockworks~free-tiktok-scraper"
+        ? findActorByIdOrKey(rawActorId)
+        : undefined) ?? getDefaultActorForPlatform(platform as ApifyPlatform, "SCOUT");
 
-    const limit = Math.min(Math.max(Number(config.limit) || 15, 5), 30);
+    const customActorId = resolvedActor.actorId;
+    const requestedLimit = Number(
+      config.maxItems ?? config.maxPosts ?? config.limit ?? resolvedActor.defaultMaxItems,
+    );
+    const limit = Math.min(
+      Math.max(Number.isFinite(requestedLimit) ? requestedLimit : resolvedActor.defaultMaxItems, 5),
+      resolvedActor.maxSafeItems,
+    );
 
     if (platform === "FACEBOOK") {
       const pageUrls = parseStringList(config.pageUrls ?? config.urls);
       if (pageUrls.length === 0) {
         throw new BadRequestException(
-          "Nguồn Apify Facebook cần ít nhất 1 URL Page Confession (config.pageUrls).",
+          "Nguồn Apify Facebook cần ít nhất 1 URL Page hoặc Group công khai (config.pageUrls).",
         );
       }
       return {
+        actor: resolvedActor,
         actorId: customActorId,
         platform,
         input: {
           startUrls: pageUrls.map((url) => ({ url })),
           resultsLimit: limit,
+        },
+      };
+    }
+
+    if (platform === "THREADS") {
+      const targets = parseStringList(
+        config.hashtags ?? config.searchQueries ?? config.urls,
+      );
+      if (targets.length === 0) {
+        throw new BadRequestException(
+          "Nguồn Apify Threads cần ít nhất 1 từ khóa tìm kiếm hoặc @username.",
+        );
+      }
+      return {
+        actor: resolvedActor,
+        actorId: customActorId,
+        platform,
+        input: {
+          searchTerms: targets.map((t) => t.replace(/^#/, "")),
+          maxItems: limit,
+        },
+      };
+    }
+
+    if (platform === "TWITTER") {
+      const queries = parseStringList(
+        config.hashtags ?? config.searchQueries ?? config.queries,
+      );
+      if (queries.length === 0) {
+        throw new BadRequestException(
+          "Nguồn Apify X/Twitter cần ít nhất 1 từ khóa hoặc hashtag.",
+        );
+      }
+      return {
+        actor: resolvedActor,
+        actorId: customActorId,
+        platform,
+        input: {
+          searchTerms: queries,
+          maxItems: limit,
+          sort: "Top",
+        },
+      };
+    }
+
+    if (platform === "GOOGLE_TRENDS") {
+      const terms = parseStringList(
+        config.hashtags ?? config.searchQueries ?? config.queries,
+      );
+      return {
+        actor: resolvedActor,
+        actorId: customActorId,
+        platform,
+        input: {
+          searchTerms: terms.length > 0 ? terms : ["tâm sự", "chữa lành"],
+          geo: "VN",
+          timeRange: "now 7-d",
+          maxItems: limit,
+        },
+      };
+    }
+
+    if (platform === "WEB") {
+      const urls = parseStringList(config.urls ?? config.pageUrls);
+      if (urls.length === 0) {
+        throw new BadRequestException(
+          "Nguồn Anti-Bot Web Crawler cần ít nhất 1 URL mục tiêu.",
+        );
+      }
+      return {
+        actor: resolvedActor,
+        actorId: customActorId,
+        platform,
+        input: {
+          startUrls: urls.map((url) => ({ url })),
+          maxCrawlPages: limit,
+          crawlerType: "playwright:adaptive",
         },
       };
     }
@@ -143,6 +266,7 @@ export class ApifyDiscoveryService {
               (tag) => `https://www.instagram.com/explore/tags/${encodeURIComponent(tag)}/`,
             );
       return {
+        actor: resolvedActor,
         actorId: customActorId,
         platform,
         input: {
@@ -153,7 +277,7 @@ export class ApifyDiscoveryService {
       };
     }
 
-    // TIKTOK (default: cheap TikTok Search Scraper a8lETyMNCF1YNLmWZ @ $0.40/1k)
+    // TIKTOK
     const searchQueries = parseStringList(
       config.searchQueries ?? config.hashtags ?? config.queries,
     ).map((h) => h.replace(/^#/, ""));
@@ -181,6 +305,7 @@ export class ApifyDiscoveryService {
 
     if (customActorId === "a8lETyMNCF1YNLmWZ") {
       return {
+        actor: resolvedActor,
         actorId: customActorId,
         platform,
         input: {
@@ -195,6 +320,7 @@ export class ApifyDiscoveryService {
     }
 
     return {
+      actor: resolvedActor,
       actorId: customActorId,
       platform,
       input: {
@@ -216,22 +342,39 @@ export class ApifyDiscoveryService {
     }
 
     const config = (source.config as Record<string, unknown> | null) ?? {};
-    const { actorId, platform, input } = this.buildActorRequest(
+    const { actor, actorId, platform, input } = this.buildActorRequest(
       source.type,
       config,
     );
 
+    const { maxTotalChargeUsd } = await this.costGuard.assertCanRun(
+      actor.tier,
+      Boolean(config.allowBudgetOverride),
+    );
+
     const run = await this.apifyClient.startActorRun(actorId, input, {
       sourceId: source.id,
+      maxTotalChargeUsd,
+    });
+
+    await this.costGuard.recordRunStarted({
+      sourceId: source.id,
+      runId: run.runId,
+      datasetId: run.defaultDatasetId,
+      actorId: run.actorId,
+      actorTier: actor.tier,
+      platform,
+      stage: "SCOUT",
     });
 
     const updatedConfig = {
       ...config,
       platform,
       actorId: run.actorId,
+      actorTier: actor.tier,
       lastApifyRunId: run.runId,
       lastDatasetId: run.defaultDatasetId,
-      apifyRunStatus: run.status,
+      apifyRunStatus: "RUNNING",
       lastTriggeredAt: new Date().toISOString(),
     };
 
@@ -302,6 +445,12 @@ export class ApifyDiscoveryService {
       }
 
       if (runDetails.status !== "SUCCEEDED") {
+        await this.costGuard.recordRunFinished({
+          runId,
+          status: "FAILED",
+          usageTotalUsd: runDetails.usageTotalUsd,
+          errorMessage: `Apify status: ${runDetails.status}`,
+        });
         await this.prisma.discoverySource.update({
           where: { id: source.id },
           data: {
@@ -315,6 +464,22 @@ export class ApifyDiscoveryService {
       }
 
       datasetId = runDetails.defaultDatasetId;
+      const result = await this.ingestDatasetForSource(source.id, {
+        runId: runId || `manual-${datasetId}`,
+        datasetId,
+        forceReprocess: Boolean(override?.datasetId),
+      });
+      await this.costGuard.recordRunFinished({
+        runId: runId || `manual-${datasetId}`,
+        status: "SYNCED",
+        itemsCollected: Number((result as any).collectedCount ?? 0),
+        trendsCreated: Number((result as any).trendsCreated ?? 0),
+        usageTotalUsd: runDetails.usageTotalUsd,
+      });
+      return {
+        ...result,
+        usageTotalUsd: runDetails.usageTotalUsd ?? 0,
+      };
     }
 
     return this.ingestDatasetForSource(source.id, {
@@ -599,8 +764,55 @@ export class ApifyDiscoveryService {
         outlierRatio: p.outlierRatio,
       }));
 
+      const madAnalysis = detectMadOutliers(allPosts, minMultiplier);
+      const topMad = madAnalysis.outliers[0];
+      const topVelocity = computeVelocityScore(
+        topOutliers[0]?.metrics.views ?? 0,
+        topOutliers[0]?.publishedAt,
+      );
+      const avgEri = Number(
+        (
+          topOutliers.reduce(
+            (sum, p) => sum + computeEmotionalResonanceIndex(p.metrics),
+            0,
+          ) / Math.max(1, topOutliers.length)
+        ).toFixed(1),
+      );
+      const recentTrends = await this.prisma.viralTrendBrief.findMany({
+        where: {
+          createdAt: { gte: new Date(Date.now() - 7 * 24 * 3_600_000) },
+        },
+        select: {
+          platform: true,
+          topicTitle: true,
+          hashtags: true,
+          viralMetrics: true,
+        },
+        take: 40,
+      });
+
       const createdTrends = [];
       for (const item of synthesis.result.trends) {
+        const hookInfo = classifyHookArchetype(
+          `${item.topicTitle} ${(item.hookTemplates ?? []).join(" ")}`,
+        );
+        const cluster = matchCrossPlatformCluster(
+          item.topicTitle,
+          item.hashtags ?? [],
+          platform,
+          recentTrends.map((t) => ({
+            ...t,
+            viralMetrics: t.viralMetrics as Record<string, unknown> | null,
+          })),
+        );
+        const outlierTier = topMad?.tier ?? "A";
+        const compositeViralScore = computeCompositeViralScore({
+          velocityScore: topVelocity.velocityScore,
+          resonanceIndex: avgEri,
+          outlierTier,
+          crossPlatformMultiplier: cluster.crossPlatformMultiplier,
+        });
+
         const created = await this.prisma.viralTrendBrief.create({
           data: {
             sourceId: source.id,
@@ -617,6 +829,17 @@ export class ApifyDiscoveryService {
               maxOutlierRatio,
               baselineMedianViews: medianViews,
               outlierCount: outliers.length,
+              outlierTier,
+              madZScore: topMad?.madZScore ?? 0,
+              velocityScore: topVelocity.velocityScore,
+              velocityTier: topVelocity.velocityTier,
+              resonanceIndex: avgEri,
+              compositeViralScore,
+              clusterKey: cluster.clusterKey,
+              crossPlatforms: cluster.crossPlatforms,
+              crossPlatformMultiplier: cluster.crossPlatformMultiplier,
+              hookArchetype: hookInfo.hookArchetype,
+              recommendedDirection: hookInfo.recommendedDirection,
               sampleCount: allPosts.length,
               avgViews: Math.round(totalOutlierViews / topOutliers.length),
               maxViews,
@@ -725,8 +948,56 @@ export class ApifyDiscoveryService {
       shares: p.metrics.shares,
     }));
 
+    const topVelocity = computeVelocityScore(
+      topPosts[0]?.metrics.views ?? 0,
+      topPosts[0]?.publishedAt,
+    );
+    const avgEri = Number(
+      (
+        topPosts.reduce(
+          (sum, p) => sum + computeEmotionalResonanceIndex(p.metrics),
+          0,
+        ) / Math.max(1, topPosts.length)
+      ).toFixed(1),
+    );
+    const photoModeSlideCount = topPosts.reduce(
+      (max, p) => Math.max(max, p.slideImages?.length ?? 0),
+      0,
+    );
+    const recentTrends = await this.prisma.viralTrendBrief.findMany({
+      where: {
+        createdAt: { gte: new Date(Date.now() - 7 * 24 * 3_600_000) },
+      },
+      select: {
+        platform: true,
+        topicTitle: true,
+        hashtags: true,
+        viralMetrics: true,
+      },
+      take: 40,
+    });
+
     const createdTrends = [];
     for (const item of synthesis.result.trends) {
+      const hookInfo = classifyHookArchetype(
+        `${item.topicTitle} ${(item.hookTemplates ?? []).join(" ")}`,
+      );
+      const cluster = matchCrossPlatformCluster(
+        item.topicTitle,
+        item.hashtags ?? [],
+        platform,
+        recentTrends.map((t) => ({
+          ...t,
+          viralMetrics: t.viralMetrics as Record<string, unknown> | null,
+        })),
+      );
+      const compositeViralScore = computeCompositeViralScore({
+        velocityScore: topVelocity.velocityScore,
+        resonanceIndex: avgEri,
+        outlierTier: null,
+        crossPlatformMultiplier: cluster.crossPlatformMultiplier,
+      });
+
       const created = await this.prisma.viralTrendBrief.create({
         data: {
           sourceId: source.id,
@@ -743,6 +1014,16 @@ export class ApifyDiscoveryService {
             avgViews: Math.round(totalViews / topPosts.length),
             maxViews,
             topShareCount,
+            velocityScore: topVelocity.velocityScore,
+            velocityTier: topVelocity.velocityTier,
+            resonanceIndex: avgEri,
+            compositeViralScore,
+            clusterKey: cluster.clusterKey,
+            crossPlatforms: cluster.crossPlatforms,
+            crossPlatformMultiplier: cluster.crossPlatformMultiplier,
+            hookArchetype: hookInfo.hookArchetype,
+            recommendedDirection: hookInfo.recommendedDirection,
+            ...(photoModeSlideCount > 0 ? { photoModeSlideCount } : {}),
             samplePosts,
             aiModel: synthesis.telemetry.model,
           } as any,
@@ -899,6 +1180,165 @@ export class ApifyDiscoveryService {
       collectedCount: ingestResult.collectedCount,
       story: ingestResult.items[0] ?? null,
       suggestedHook: remix.result.suggestedHook,
+    };
+  }
+
+  async syncAllPendingRuns() {
+    const apifySources = await this.prisma.discoverySource.findMany({
+      where: {
+        type: {
+          in: ["APIFY_FB_CONFESSION", "APIFY_TREND_RADAR", "APIFY_COMPETITOR"],
+        },
+      },
+    });
+
+    const pending = apifySources.filter((s) => {
+      const cfg = (s.config as Record<string, unknown> | null) ?? {};
+      return (
+        Boolean(cfg.lastApifyRunId) &&
+        (cfg.apifyRunStatus === "RUNNING" || cfg.apifyRunStatus === "READY")
+      );
+    });
+
+    let syncedCount = 0;
+    let stillRunningCount = 0;
+    let failedCount = 0;
+    let totalCollected = 0;
+    let totalTrendsCreated = 0;
+    const details: Array<{
+      sourceId: string;
+      sourceName: string;
+      status: string;
+      collectedCount: number;
+      trendsCreated: number;
+      message?: string;
+    }> = [];
+
+    for (const src of pending) {
+      try {
+        const res = await this.syncSourceRun(src.id);
+        if (res.status === "RUNNING" || res.status === "READY") {
+          stillRunningCount++;
+        } else {
+          syncedCount++;
+        }
+        totalCollected += Number((res as any).collectedCount ?? 0);
+        totalTrendsCreated += Number((res as any).trendsCreated ?? 0);
+        details.push({
+          sourceId: src.id,
+          sourceName: src.name,
+          status: res.status,
+          collectedCount: Number((res as any).collectedCount ?? 0),
+          trendsCreated: Number((res as any).trendsCreated ?? 0),
+          message: (res as any).message,
+        });
+      } catch (err) {
+        failedCount++;
+        details.push({
+          sourceId: src.id,
+          sourceName: src.name,
+          status: "FAILED",
+          collectedCount: 0,
+          trendsCreated: 0,
+          message: err instanceof Error ? err.message : "Sync thất bại",
+        });
+      }
+    }
+
+    return {
+      checkedCount: pending.length,
+      syncedCount,
+      stillRunningCount,
+      failedCount,
+      totalCollected,
+      totalTrendsCreated,
+      details,
+    };
+  }
+
+  async enrichTrendPostComments(
+    trendId: string,
+    body: { postUrl?: string; maxComments?: number },
+  ) {
+    const trend = await this.prisma.viralTrendBrief.findUnique({
+      where: { id: trendId },
+    });
+    if (!trend) {
+      throw new NotFoundException(`ViralTrendBrief "${trendId}" not found`);
+    }
+
+    const metrics = (trend.viralMetrics as Record<string, unknown> | null) ?? {};
+    const samplePosts = Array.isArray(metrics.samplePosts)
+      ? (metrics.samplePosts as Array<{ url?: string | null }>)
+      : [];
+    const targetUrl =
+      (body.postUrl ?? "").trim() ||
+      samplePosts.find((p) => typeof p.url === "string" && p.url)?.url ||
+      "";
+
+    if (!targetUrl) {
+      throw new BadRequestException(
+        "Trend này không có URL bài mẫu hợp lệ để đào bình luận Stage 2.",
+      );
+    }
+
+    const actor = getEnrichCommentActor(trend.platform);
+    if (!actor) {
+      throw new BadRequestException(
+        `Nền tảng ${trend.platform} chưa hỗ trợ Actor đào bình luận Stage 2.`,
+      );
+    }
+
+    const { maxTotalChargeUsd } = await this.costGuard.assertCanRun(actor.tier);
+    const maxComments = Math.min(
+      Math.max(Number(body.maxComments ?? actor.defaultMaxItems), 10),
+      actor.maxSafeItems,
+    );
+
+    const input: Record<string, unknown> =
+      actor.platform === "TIKTOK"
+        ? { postURLs: [targetUrl], commentsPerPost: maxComments }
+        : actor.platform === "INSTAGRAM"
+          ? { directUrls: [targetUrl], resultsLimit: maxComments }
+          : { startUrls: [{ url: targetUrl }], resultsLimit: maxComments };
+
+    const run = await this.apifyClient.startActorRun(actor.actorId, input, {
+      sourceId: trend.sourceId ?? undefined,
+      maxTotalChargeUsd,
+    });
+
+    await this.costGuard.recordRunStarted({
+      sourceId: trend.sourceId ?? undefined,
+      runId: run.runId,
+      datasetId: run.defaultDatasetId,
+      actorId: run.actorId,
+      actorTier: actor.tier,
+      platform: actor.platform,
+      stage: "ENRICH",
+    });
+
+    await this.prisma.viralTrendBrief.update({
+      where: { id: trend.id },
+      data: {
+        viralMetrics: {
+          ...metrics,
+          stage2EnrichRunId: run.runId,
+          stage2EnrichActorId: run.actorId,
+          stage2EnrichTargetUrl: targetUrl,
+          stage2EnrichTriggeredAt: new Date().toISOString(),
+        } as any,
+      },
+    });
+
+    return {
+      trendId: trend.id,
+      runId: run.runId,
+      actorId: run.actorId,
+      actorLabel: actor.label,
+      tier: actor.tier,
+      estimatedCostPer1k: actor.estimatedCostPer1k,
+      maxTotalChargeUsd,
+      message: `Đã kích hoạt Stage 2 (${actor.label}) đào tối đa ${maxComments} bình luận cho bài mẫu.`,
     };
   }
 }

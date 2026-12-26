@@ -58,6 +58,28 @@ export class ApifyController {
     return this.apifyDiscovery.syncSourceRun(id, body);
   }
 
+  @Post("apify/sync-pending")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Đồng bộ tất cả các Apify Run đang ở trạng thái chờ (RUNNING)",
+  })
+  syncAllPendingApifyRuns() {
+    return this.apifyDiscovery.syncAllPendingRuns();
+  }
+
+  @Post("trends/:id/enrich-comments")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Stage 2 Deep Enrich: Kích hoạt Actor đào top bình luận tâm sự cho 1 bài mẫu viral",
+  })
+  enrichTrendComments(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body() body: { postUrl?: string; maxComments?: number },
+  ) {
+    return this.apifyDiscovery.enrichTrendPostComments(id, body ?? {});
+  }
+
   @Get("trends")
   @ApiOperation({
     summary: "Lấy danh sách Bản tin Xu hướng Viral (Viral Trend Briefs)",

@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { QueueModule } from "../../queue/queue.module.js";
 import { AiModule } from "../ai/ai.module.js";
 import { ApifyClientService } from "./apify/apify.client.js";
+import { ApifyCostGuardService } from "./apify/apify-cost-guard.service.js";
 import { ApifyController } from "./apify/apify.controller.js";
 import { ApifyDiscoveryService } from "./apify/apify-discovery.service.js";
 import { CollectorSettingsService } from "./collector-settings.service.js";
@@ -22,6 +23,7 @@ import { DiscoverySourcesService } from "./discovery-sources.service.js";
     DiscoveryExternalIngestService,
     DiscoveryCandidatesService,
     ApifyClientService,
+    ApifyCostGuardService,
     ApifyDiscoveryService,
     DiscoverySourcesService,
     DiscoveryService,
@@ -34,6 +36,7 @@ import { DiscoverySourcesService } from "./discovery-sources.service.js";
     DiscoveryCandidatesService,
     DiscoverySourcesService,
     ApifyClientService,
+    ApifyCostGuardService,
     ApifyDiscoveryService,
   ],
 })

@@ -13,6 +13,7 @@ export interface ApifyRunDetails {
   defaultDatasetId: string;
   startedAt?: string;
   finishedAt?: string;
+  usageTotalUsd?: number;
 }
 
 export interface ApifyWebhookSpec {
@@ -70,6 +71,7 @@ export class ApifyClientService {
     input: Record<string, unknown>,
     options?: {
       sourceId?: string;
+      maxTotalChargeUsd?: number;
       fetchImpl?: typeof fetch;
     },
   ): Promise<ApifyActorRunResponse> {
@@ -83,6 +85,12 @@ export class ApifyClientService {
     const fetchFn = options?.fetchImpl ?? fetch;
     const normalizedActorId = actorId.trim().replace(/\//g, "~");
     const params = new URLSearchParams({ waitForFinish: "0" });
+    if (
+      typeof options?.maxTotalChargeUsd === "number" &&
+      options.maxTotalChargeUsd > 0
+    ) {
+      params.set("maxTotalChargeUsd", options.maxTotalChargeUsd.toFixed(3));
+    }
 
     const webhookUrl = this.getPublicWebhookUrl(options?.sourceId);
     if (webhookUrl) {

@@ -30,7 +30,7 @@ export type ViralTrendSynthesisResultDto = z.infer<
 >;
 
 export interface ViralTrendSynthesisPromptInput {
-  platform: "FACEBOOK" | "TIKTOK" | "INSTAGRAM";
+  platform: string;
   sourceName: string;
   category?: string;
   maxTrends?: number;

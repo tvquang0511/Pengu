@@ -1,4 +1,11 @@
-export type ApifySocialPlatform = "FACEBOOK" | "TIKTOK" | "INSTAGRAM";
+export type ApifySocialPlatform =
+  | "FACEBOOK"
+  | "TIKTOK"
+  | "INSTAGRAM"
+  | "THREADS"
+  | "TWITTER"
+  | "GOOGLE_TRENDS"
+  | "WEB";
 
 export interface NormalizedSocialPost {
   platform: ApifySocialPlatform;
@@ -8,11 +15,13 @@ export interface NormalizedSocialPost {
   text: string;
   topComments: string[];
   hashtags: string[];
+  slideImages?: string[];
   metrics: {
     views: number;
     likes: number;
     comments: number;
     shares: number;
+    saves: number;
   };
   engagementScore: number;
   publishedAt?: string;
@@ -116,6 +125,8 @@ export function normalizeApifyDatasetItem(
   if (!platformHint && url) {
     if (/tiktok\.com/i.test(url)) platform = "TIKTOK";
     else if (/instagram\.com/i.test(url)) platform = "INSTAGRAM";
+    else if (/threads\.net|threads\.com/i.test(url)) platform = "THREADS";
+    else if (/twitter\.com|x\.com/i.test(url)) platform = "TWITTER";
     else if (/facebook\.com|fb\.com/i.test(url)) platform = "FACEBOOK";
   } else if (!platformHint) {
     if (
@@ -173,13 +184,42 @@ export function normalizeApifyDatasetItem(
       item.comments,
   );
   const shares = toNum(
-    item.shareCount ?? stats.shareCount ?? item.sharesCount ?? item.shares,
+    item.shareCount ??
+      stats.shareCount ??
+      item.sharesCount ??
+      item.shares ??
+      item.retweetCount ??
+      item.repostCount,
+  );
+  const saves = toNum(
+    item.collectCount ??
+      stats.collectCount ??
+      item.bookmarkCount ??
+      item.savesCount ??
+      item.saves,
   );
 
+  const rawSlideImages: string[] = [];
+  const imagePost = item.imagePost as { images?: Array<{ imageURL?: { urlList?: string[] } }> } | undefined;
+  if (Array.isArray(imagePost?.images)) {
+    for (const img of imagePost.images) {
+      const u = img?.imageURL?.urlList?.[0];
+      if (typeof u === "string" && u) rawSlideImages.push(u);
+    }
+  } else if (Array.isArray(item.images)) {
+    for (const img of item.images) {
+      if (typeof img === "string" && img.startsWith("http")) {
+        rawSlideImages.push(img);
+      }
+    }
+  }
+
   const engagementScore =
-    platform === "FACEBOOK"
-      ? likes + comments * 2 + shares * 4
-      : Math.round(views * 0.02 + likes + comments * 3 + shares * 5);
+    platform === "FACEBOOK" || platform === "THREADS" || platform === "TWITTER"
+      ? likes + comments * 2 + shares * 4 + saves * 4
+      : Math.round(
+          views * 0.02 + likes + comments * 3 + shares * 5 + saves * 4,
+        );
 
   const authorMeta = item.authorMeta as Record<string, unknown> | undefined;
   const authorObj =
@@ -232,7 +272,8 @@ export function normalizeApifyDatasetItem(
     text: rawText,
     topComments,
     hashtags: extractHashtags(rawText, item.hashtags),
-    metrics: { views, likes, comments, shares },
+    ...(rawSlideImages.length > 0 ? { slideImages: rawSlideImages.slice(0, 12) } : {}),
+    metrics: { views, likes, comments, shares, saves },
     engagementScore,
     publishedAt,
   };
