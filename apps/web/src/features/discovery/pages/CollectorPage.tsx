@@ -2,19 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CollectorInbox } from "@/features/discovery/components/CollectorInbox";
-import { CollectorSettingsPanel } from "@/features/discovery/components/CollectorSettingsPanel";
-import { QuickCollectBar } from "@/features/discovery/components/QuickCollectBar";
 import { SeedStudioPanel } from "@/features/discovery/components/SeedStudioPanel";
-import { SourcesManager } from "@/features/discovery/components/SourcesManager";
 import { ViralTrendRadarPanel } from "@/features/discovery/components/ViralTrendRadarPanel";
+import { UniversalQuickCaptureDrawer } from "@/features/discovery/components/capture/UniversalQuickCaptureDrawer";
+import { ChannelsHubLayout } from "@/features/discovery/components/channels/ChannelsHubLayout";
+import {
+  RunActivityDrawer,
+  type DiscoveryRunLogEntry,
+} from "@/features/discovery/components/header/RunActivityDrawer";
+import { NoiseFilterDrawer } from "@/features/discovery/components/settings/NoiseFilterDrawer";
 import { apiClient } from "@/lib/api";
 import { useToast } from "@/providers/ToastProvider";
 import type { StoryResponseDto } from "@/shared/types/story";
-import { EditorialHeader } from "@/shared/ui/primitives";
+import { EditorialHeader, StudioButton } from "@/shared/ui/primitives";
 
-type CollectorTab = "inbox" | "sources" | "trends" | "studio";
+type CollectorTab = "inbox" | "channels" | "trends" | "studio";
 
-const VALID_TABS: CollectorTab[] = ["inbox", "sources", "trends", "studio"];
+const VALID_TABS: CollectorTab[] = ["inbox", "channels", "trends", "studio"];
 
 export default function CollectorPage() {
   const toast = useToast();
@@ -22,18 +26,43 @@ export default function CollectorPage() {
   const [candidates, setCandidates] = useState<StoryResponseDto[]>([]);
   const [sourcesCount, setSourcesCount] = useState<number>(0);
   const [newTrendsCount, setNewTrendsCount] = useState<number>(0);
+  const [readyChannels, setReadyChannels] = useState<{ ready: number; total: number }>({
+    ready: 2,
+    total: 5,
+  });
   const [loading, setLoading] = useState(true);
-  const [showFilters, setShowFilters] = useState(false);
   const [trendsRefreshSignal, setTrendsRefreshSignal] = useState(0);
 
-  // Sync tab from URL query on first mount
+  // Global Slide-over Drawers
+  const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
+  const [noiseFilterOpen, setNoiseFilterOpen] = useState(false);
+  const [activityLogOpen, setActivityLogOpen] = useState(false);
+  const [runLogs, setRunLogs] = useState<DiscoveryRunLogEntry[]>([]);
+
+  const appendRunLog = useCallback(
+    (entry: Omit<DiscoveryRunLogEntry, "id" | "timestamp">) => {
+      setRunLogs((prev) =>
+        [
+          {
+            ...entry,
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            timestamp: new Date().toISOString(),
+          },
+          ...prev,
+        ].slice(0, 30),
+      );
+    },
+    [],
+  );
+
+  // Sync tab from URL query on first mount (also support legacy ?tab=sources)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const param = new URLSearchParams(window.location.search).get(
-      "tab",
-    ) as CollectorTab | null;
-    if (param && VALID_TABS.includes(param)) {
-      setActiveTab(param);
+    const raw = new URLSearchParams(window.location.search).get("tab");
+    if (raw === "sources") {
+      setActiveTab("channels");
+    } else if (raw && VALID_TABS.includes(raw as CollectorTab)) {
+      setActiveTab(raw as CollectorTab);
     }
   }, []);
 
@@ -62,12 +91,20 @@ export default function CollectorPage() {
   }, [toast]);
 
   const loadTabBadges = useCallback(async () => {
-    const [sources, trends] = await Promise.all([
+    const [sources, trends, apify, integ] = await Promise.all([
       apiClient.getDiscoverySources().catch(() => []),
       apiClient.getViralTrends({ platform: "ALL" }).catch(() => []),
+      apiClient.getApifyStatus().catch(() => null),
+      apiClient.getDiscoveryIntegrationsStatus().catch(() => null),
     ]);
     setSourcesCount(sources.length);
     setNewTrendsCount(trends.filter((t) => t.status === "NEW").length);
+
+    let ready = 2; // RSS & Reddit are always ready
+    if (integ?.youtube.configured) ready++;
+    if (apify?.configured) ready++;
+    if (integ?.telegramBot.configured || integ?.ingestWebhook.configured) ready++;
+    setReadyChannels({ ready, total: 5 });
   }, []);
 
   useEffect(() => {
@@ -101,11 +138,7 @@ export default function CollectorPage() {
       if (disc?.decision === "APPROVED") approved++;
       else if (!disc?.decision || disc.decision === "PENDING") pending++;
     }
-    return {
-      total: candidates.length,
-      pending,
-      approved,
-    };
+    return { pending, approved };
   }, [candidates]);
 
   const handleCollected = async () => {
@@ -124,83 +157,121 @@ export default function CollectorPage() {
     badge?: number;
   }> = [
     { id: "inbox", code: "01", label: "Hộp duyệt", badge: stats.pending },
-    { id: "sources", code: "02", label: "Kho nguồn", badge: sourcesCount },
+    { id: "channels", code: "02", label: "Kênh săn truyện", badge: sourcesCount },
     {
       id: "trends",
       code: "03",
       label: "Trend Radar",
       badge: newTrendsCount > 0 ? newTrendsCount : undefined,
     },
-    { id: "studio", code: "04", label: "Sáng tạo & Nhập nhanh" },
+    { id: "studio", code: "04", label: "Seed Studio" },
   ];
 
+  const errorLogCount = runLogs.filter((l) => l.status === "ERROR").length;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <EditorialHeader
         eyebrow="CONTENT COLLECTOR"
         eyebrowIndex="02"
         title="Săn truyện"
-        serifSubtitle="Đãi cát tìm câu chuyện đáng vẽ thành tranh."
+        serifSubtitle="Tách rõ từng kênh thu thập — hội tụ về một bàn duyệt duy nhất."
         actions={
-          <button
-            type="button"
-            role="switch"
-            aria-checked={showFilters}
-            onClick={() => setShowFilters((v) => !v)}
-            className="inline-flex min-h-11 items-center gap-2.5 border border-hairline px-3.5 text-sm font-semibold text-ink transition hover:bg-surface"
-          >
-            <span
-              className="sc-switch"
-              data-checked={showFilters ? "true" : "false"}
-            />
-            <span>Bộ lọc rác</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <StudioButton
+              size="sm"
+              onClick={() => setQuickCaptureOpen(true)}
+            >
+              Nhập nhanh
+            </StudioButton>
+            <StudioButton
+              variant="secondary"
+              size="sm"
+              onClick={() => setNoiseFilterOpen(true)}
+            >
+              Bộ lọc rác
+            </StudioButton>
+            <StudioButton
+              variant="secondary"
+              size="sm"
+              onClick={() => setActivityLogOpen(true)}
+            >
+              <span>Nhật ký</span>
+              {runLogs.length > 0 && (
+                <span
+                  className={`ml-1 font-mono text-[11px] ${
+                    errorLogCount > 0 ? "text-[var(--status-danger)]" : "text-vermilion"
+                  }`}
+                >
+                  ({runLogs.length})
+                </span>
+              )}
+            </StudioButton>
+          </div>
         }
       />
 
-      {/* 4-column Architectural Stat Strip */}
+      {/* COMPACT ARCHITECTURAL STAT BAR */}
       <section className="grid grid-cols-2 border border-hairline bg-surface sm:grid-cols-4">
-        {[
-          { label: "TỔNG BÀI", value: stats.total, color: "text-ink" },
-          {
-            label: "CHỜ DUYỆT",
-            value: stats.pending,
-            color: "text-[var(--status-warn)]",
-          },
-          {
-            label: "ĐÃ DUYỆT",
-            value: stats.approved,
-            color: "text-[var(--status-ok)]",
-          },
-          {
-            label: "TREND MỚI",
-            value: newTrendsCount,
-            color: newTrendsCount > 0 ? "text-vermilion" : "text-ink",
-          },
-        ].map((item, i) => (
-          <div
-            key={item.label}
-            className={`px-5 py-4 ${
-              i > 0 ? "sm:border-l sm:border-hairline" : ""
-            } ${i >= 2 ? "border-t border-hairline sm:border-t-0" : ""} ${
-              i % 2 === 1 ? "border-l border-hairline sm:border-l" : ""
+        <button
+          type="button"
+          onClick={() => switchTab("inbox")}
+          className="flex items-baseline justify-between px-4 py-3 text-left transition hover:bg-elevated/40"
+        >
+          <span className="font-mono text-[11px] text-ink-secondary">
+            CHỜ DUYỆT
+          </span>
+          <strong className="font-mono text-2xl font-semibold tabular-nums text-[var(--status-warn)]">
+            {stats.pending}
+          </strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchTab("inbox")}
+          className="flex items-baseline justify-between border-l border-hairline px-4 py-3 text-left transition hover:bg-elevated/40"
+        >
+          <span className="font-mono text-[11px] text-ink-secondary">
+            ĐÃ DUYỆT
+          </span>
+          <strong className="font-mono text-2xl font-semibold tabular-nums text-[var(--status-ok)]">
+            {stats.approved}
+          </strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchTab("trends")}
+          className="flex items-baseline justify-between border-t border-hairline px-4 py-3 text-left transition hover:bg-elevated/40 sm:border-l sm:border-t-0"
+        >
+          <span className="font-mono text-[11px] text-ink-secondary">
+            TREND MỚI
+          </span>
+          <strong
+            className={`font-mono text-2xl font-semibold tabular-nums ${
+              newTrendsCount > 0 ? "text-vermilion" : "text-ink"
             }`}
           >
-            <span className="font-mono text-xs text-ink-secondary">
-              {item.label}
-            </span>
-            <strong
-              className={`mt-1 block font-mono text-[38px] leading-tight font-medium tracking-[-0.06em] tabular-nums ${item.color}`}
-            >
-              {item.value}
-            </strong>
-          </div>
-        ))}
+            {newTrendsCount}
+          </strong>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchTab("channels")}
+          className="flex items-baseline justify-between border-l border-t border-hairline px-4 py-3 text-left transition hover:bg-elevated/40 sm:border-t-0"
+        >
+          <span className="font-mono text-[11px] text-ink-secondary">
+            KÊNH SẴN SÀNG
+          </span>
+          <strong className="font-mono text-2xl font-semibold tabular-nums text-ink">
+            {readyChannels.ready}
+            <span className="text-sm text-ink-muted">/{readyChannels.total}</span>
+          </strong>
+        </button>
       </section>
 
-      {showFilters && <CollectorSettingsPanel defaultOpen />}
-
-      {/* 4-Tab Editorial Underline Navigation */}
+      {/* 4-TAB EDITORIAL UNDERLINE NAVIGATION */}
       <nav
         aria-label="Phân khu Săn truyện"
         className="flex flex-wrap gap-x-6 border-b border-hairline"
@@ -230,7 +301,7 @@ export default function CollectorPage() {
               <span>{tab.label}</span>
               {tab.badge !== undefined && (
                 <span
-                  className={`font-mono text-xs ${
+                  className={`font-mono text-xs tabular-nums ${
                     isActive ? "text-vermilion" : "text-ink-muted"
                   }`}
                 >
@@ -242,21 +313,26 @@ export default function CollectorPage() {
         })}
       </nav>
 
-      {/* TAB 01: INBOX */}
+      {/* TAB 01: EDITORIAL TRIAGE DESK */}
       {activeTab === "inbox" && (
         <CollectorInbox
           candidates={candidates}
           loading={loading}
           onRefresh={loadCandidates}
           onActionDone={handleCollected}
+          onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+          onSwitchToChannels={() => switchTab("channels")}
         />
       )}
 
-      {/* TAB 02: SOURCES */}
-      {activeTab === "sources" && (
-        <SourcesManager
+      {/* TAB 02: HUB-AND-SPOKE CHANNELS */}
+      {activeTab === "channels" && (
+        <ChannelsHubLayout
           onCollected={handleCollected}
           onTrendsUpdated={handleTrendsUpdated}
+          onOpenTrendRadar={() => switchTab("trends")}
+          onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+          onLogRun={appendRunLog}
         />
       )}
 
@@ -268,13 +344,30 @@ export default function CollectorPage() {
         />
       )}
 
-      {/* TAB 04: STUDIO & QUICK COLLECT */}
+      {/* TAB 04: SEED STUDIO */}
       {activeTab === "studio" && (
-        <div className="space-y-6">
-          <SeedStudioPanel defaultOpen onGenerated={handleCollected} />
-          <QuickCollectBar onCollected={handleCollected} />
-        </div>
+        <SeedStudioPanel defaultOpen onGenerated={handleCollected} />
       )}
+
+      {/* GLOBAL SLIDE-OVER DRAWERS */}
+      <UniversalQuickCaptureDrawer
+        open={quickCaptureOpen}
+        onClose={() => setQuickCaptureOpen(false)}
+        onCollected={handleCollected}
+        onLogRun={appendRunLog}
+      />
+
+      <NoiseFilterDrawer
+        open={noiseFilterOpen}
+        onClose={() => setNoiseFilterOpen(false)}
+      />
+
+      <RunActivityDrawer
+        open={activityLogOpen}
+        onClose={() => setActivityLogOpen(false)}
+        logs={runLogs}
+        onClear={() => setRunLogs([])}
+      />
     </div>
   );
 }
