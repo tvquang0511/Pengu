@@ -1,13 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { penguReact } from "@/brand/events/pengu-bus";
-import { useToast } from "@/providers/ToastProvider";
+import {
+  estimateRecommendedPanels,
+  getStoryDirectionMeta,
+} from "@/features/comics/config/story-directions";
 import { apiClient } from "@/lib/api";
-import { AiScoreBadge } from "@/shared/ui/AiScoreBadge";
-import { StudioButton } from "@/shared/ui/primitives";
-import { PaginationControls } from "@/shared/ui/PaginationControls";
+import { useToast } from "@/providers/ToastProvider";
 import type { StoryResponseDto } from "@/shared/types/story";
+import { AiScoreBadge } from "@/shared/ui/AiScoreBadge";
+import { PaginationControls } from "@/shared/ui/PaginationControls";
+import { StudioButton } from "@/shared/ui/primitives";
 import { CandidateDetailPane } from "./CandidateDetailPane";
 
 type SortMode =
@@ -15,14 +19,44 @@ type SortMode =
   | "overallScore"
   | "emotionScore"
   | "visualScore"
-  | "longest"
-  | "shortest";
+  | "engagement";
+
+type SmartPreset = "PENDING" | "HIGH_SCORE" | "FOREIGN" | "BOOKMARKED" | "ALL";
 
 interface CollectorInboxProps {
   candidates: StoryResponseDto[];
   loading: boolean;
   onRefresh: () => void | Promise<void>;
   onActionDone: () => void | Promise<void>;
+  onOpenQuickCapture?: () => void;
+  onSwitchToChannels?: () => void;
+}
+
+function getChannelTag(item: StoryResponseDto): string {
+  const disc = (item.metadata as Record<string, any> | undefined)?.discovery;
+  const extractor = String(disc?.extractor ?? "").toLowerCase();
+  const sourceName = String(disc?.sourceName ?? item.sourceTitle ?? "").toLowerCase();
+  if (extractor.includes("youtube-data-api") || sourceName.includes("youtube")) {
+    return extractor.includes("transcript") ? "YT RADIO" : "YT MV";
+  }
+  if (extractor.includes("reddit") || sourceName.includes("reddit")) return "REDDIT";
+  if (extractor.includes("apify")) return "APIFY";
+  if (extractor.includes("seed")) return "SEED";
+  if (extractor.includes("telegram")) return "TELEGRAM";
+  if (extractor.includes("webhook") || extractor.includes("ingest")) return "WEBHOOK";
+  if (extractor.includes("manual")) return "MANUAL";
+  return "RSS";
+}
+
+function formatShortAge(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.max(1, Math.floor(diffMs / 60000));
+  if (mins < 60) return `${mins}p`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d`;
+  return new Date(iso).toLocaleDateString("vi-VN");
 }
 
 export function CollectorInbox({
@@ -30,31 +64,51 @@ export function CollectorInbox({
   loading,
   onRefresh,
   onActionDone,
+  onOpenQuickCapture,
+  onSwitchToChannels,
 }: CollectorInboxProps) {
   const toast = useToast();
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  const [preset, setPreset] = useState<SmartPreset>("PENDING");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [pageSize, setPageSize] = useState(25);
 
   const [search, setSearch] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("ALL");
-  const [decisionFilter, setDecisionFilter] = useState("ALL");
-  const [minScore, setMinScore] = useState(0);
   const [sortBy, setSortBy] = useState<SortMode>("newest");
-  const [minChars, setMinChars] = useState(0);
-  const [extractorFilter, setExtractorFilter] = useState("ALL");
-  const [scoringFilter, setScoringFilter] = useState("ALL");
-  const [dateFilter, setDateFilter] = useState<
-    "ALL" | "today" | "7d" | "30d"
-  >("ALL");
-  const [dateFilterReferenceTime, setDateFilterReferenceTime] = useState(0);
-  const [tagFilter, setTagFilter] = useState("ALL");
-  const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState("ALL");
+  const [decisionOverride, setDecisionOverride] = useState("ALL");
+  const [minScore, setMinScore] = useState(0);
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+
+  const presetCounts = useMemo(() => {
+    let pending = 0;
+    let highScore = 0;
+    let foreign = 0;
+    let bookmarked = 0;
+    for (const c of candidates) {
+      const disc = (c.metadata as Record<string, any> | undefined)?.discovery;
+      const decision = disc?.decision || "PENDING";
+      const overall = Number(disc?.score?.overallScore ?? 0);
+      if (decision === "PENDING") pending++;
+      if (overall >= 75) highScore++;
+      if (c.language !== "vi" && !disc?.localization?.translation?.text) foreign++;
+      if (disc?.isBookmarked) bookmarked++;
+    }
+    return {
+      pending,
+      highScore,
+      foreign,
+      bookmarked,
+      all: candidates.length,
+    };
+  }, [candidates]);
 
   const availableSources = useMemo(() => {
     const names = new Set<string>();
@@ -66,73 +120,26 @@ export function CollectorInbox({
     return Array.from(names).sort();
   }, [candidates]);
 
-  const availableTags = useMemo(() => {
-    const tags = new Set<string>();
-    for (const item of candidates) {
-      const disc = (item.metadata as Record<string, any> | undefined)?.discovery;
-      if (Array.isArray(disc?.score?.tags)) {
-        for (const t of disc.score.tags) {
-          if (typeof t === "string" && t.trim()) tags.add(t.trim());
-        }
-      }
-    }
-    return Array.from(tags).sort();
-  }, [candidates]);
-
-  const resetFilters = () => {
-    setSearch("");
-    setSourceFilter("ALL");
-    setDecisionFilter("ALL");
-    setMinScore(0);
-    setSortBy("newest");
-    setMinChars(0);
-    setExtractorFilter("ALL");
-    setScoringFilter("ALL");
-    setDateFilter("ALL");
-    setDateFilterReferenceTime(0);
-    setTagFilter("ALL");
-    setBookmarkedOnly(false);
-    setPage(1);
-  };
-
   const filtered = useMemo(() => {
-    const now = dateFilterReferenceTime;
     const list = candidates.filter((item) => {
       const disc = (item.metadata as Record<string, any> | undefined)?.discovery;
       const sourceName = disc?.sourceName || item.sourceTitle || "";
       const decision = disc?.decision || "PENDING";
       const overall = Number(disc?.score?.overallScore ?? 0);
-      const charLen = item.originalText?.length ?? 0;
-      const extractor = disc?.extractor || "rss-feed";
-      const scoringStatus = disc?.scoringStatus || "IDLE";
 
+      if (preset === "PENDING" && decision !== "PENDING") return false;
+      if (preset === "HIGH_SCORE" && overall < 75) return false;
+      if (
+        preset === "FOREIGN" &&
+        !(item.language !== "vi" && !disc?.localization?.translation?.text)
+      ) {
+        return false;
+      }
+      if (preset === "BOOKMARKED" && !disc?.isBookmarked) return false;
+
+      if (decisionOverride !== "ALL" && decision !== decisionOverride) return false;
       if (sourceFilter !== "ALL" && sourceName !== sourceFilter) return false;
-      if (decisionFilter !== "ALL" && decision !== decisionFilter) return false;
       if (minScore > 0 && overall < minScore) return false;
-      if (minChars > 0 && charLen < minChars) return false;
-      if (extractorFilter !== "ALL" && extractor !== extractorFilter)
-        return false;
-      if (scoringFilter !== "ALL" && scoringStatus !== scoringFilter)
-        return false;
-      if (bookmarkedOnly && !disc?.isBookmarked) return false;
-
-      if (tagFilter !== "ALL") {
-        const tags: string[] = Array.isArray(disc?.score?.tags)
-          ? disc.score.tags
-          : [];
-        if (!tags.includes(tagFilter)) return false;
-      }
-
-      if (dateFilter !== "ALL") {
-        const createdMs = new Date(item.createdAt).getTime();
-        const maxAgeMs =
-          dateFilter === "today"
-            ? 24 * 60 * 60 * 1000
-            : dateFilter === "7d"
-              ? 7 * 24 * 60 * 60 * 1000
-              : 30 * 24 * 60 * 60 * 1000;
-        if (now - createdMs > maxAgeMs) return false;
-      }
 
       if (search.trim()) {
         const q = search.trim().toLowerCase();
@@ -147,9 +154,10 @@ export function CollectorInbox({
       const discA = (a.metadata as Record<string, any> | undefined)?.discovery;
       const discB = (b.metadata as Record<string, any> | undefined)?.discovery;
 
-      if (sortBy === "newest") {
+      if (sortBy === "overallScore") {
         return (
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          Number(discB?.score?.overallScore ?? -1) -
+          Number(discA?.score?.overallScore ?? -1)
         );
       }
       if (sortBy === "emotionScore") {
@@ -164,56 +172,57 @@ export function CollectorInbox({
           Number(discA?.score?.visualScore ?? -1)
         );
       }
-      if (sortBy === "longest") {
-        return (b.originalText?.length ?? 0) - (a.originalText?.length ?? 0);
+      if (sortBy === "engagement") {
+        return (
+          Number(discB?.engagementScore ?? 0) -
+          Number(discA?.engagementScore ?? 0)
+        );
       }
-      if (sortBy === "shortest") {
-        return (a.originalText?.length ?? 0) - (b.originalText?.length ?? 0);
-      }
-      return (
-        Number(discB?.score?.overallScore ?? -1) -
-        Number(discA?.score?.overallScore ?? -1)
-      );
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
   }, [
     candidates,
-    sourceFilter,
-    decisionFilter,
+    decisionOverride,
     minScore,
-    minChars,
-    extractorFilter,
-    scoringFilter,
-    bookmarkedOnly,
-    tagFilter,
-    dateFilter,
-    dateFilterReferenceTime,
+    preset,
     search,
     sortBy,
+    sourceFilter,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const visibleItems = useMemo(
+  const pageItems = useMemo(
     () =>
-      filtered.slice(
-        (currentPage - 1) * pageSize,
-        currentPage * pageSize,
-      ),
-    [currentPage, filtered, pageSize],
+      filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filtered, currentPage, pageSize],
   );
 
-  const activeStory =
-    visibleItems.find((c) => c.id === selectedId) ?? visibleItems[0] ?? null;
+  // Keep selected item in sync with current filtered list
+  useEffect(() => {
+    if (pageItems.length === 0) {
+      setSelectedId(null);
+      return;
+    }
+    if (!selectedId || !pageItems.some((i) => i.id === selectedId)) {
+      setSelectedId(pageItems[0].id);
+    }
+  }, [pageItems, selectedId]);
+
+  const selectedStory = useMemo(
+    () => filtered.find((c) => c.id === selectedId) ?? pageItems[0] ?? null,
+    [filtered, pageItems, selectedId],
+  );
 
   const handleScore = useCallback(
-    async (storyId: string) => {
-      setBusyId(storyId);
+    async (id: string) => {
+      setBusyId(id);
       try {
-        await apiClient.scoreCandidate(storyId);
-        toast.info("Đã đẩy bài vào hàng đợi AI chấm điểm.");
+        await apiClient.scoreCandidate(id);
+        toast.info("Đã xếp hàng chấm điểm AI");
         await onActionDone();
       } catch (err) {
-        toast.fromError(err, "Không thể đẩy chấm điểm AI");
+        toast.fromError(err, "Chấm điểm AI thất bại");
       } finally {
         setBusyId(null);
       }
@@ -222,52 +231,59 @@ export function CollectorInbox({
   );
 
   const handleDecision = useCallback(
-    async (
-      storyId: string,
-      decision: "APPROVED" | "REJECTED",
-      autoAdapt: boolean,
-    ) => {
-      setBusyId(storyId);
+    async (id: string, decision: "APPROVED" | "REJECTED", autoAdapt: boolean) => {
+      setBusyId(id);
+      const currentIdx = pageItems.findIndex((i) => i.id === id);
+      const nextCandidate =
+        pageItems[currentIdx + 1] ?? pageItems[currentIdx - 1] ?? null;
+
       try {
-        await apiClient.decideCandidate(storyId, { decision, autoAdapt });
+        await apiClient.decideCandidate(id, { decision, autoAdapt });
         if (decision === "APPROVED") {
-          toast.success(
-            "Đã duyệt câu chuyện.",
-            "Đã tự động đẩy sang Kho truyện để chuyển thể.",
-          );
+          toast.success("Đã duyệt truyện sang Kho truyện");
           penguReact("STORY_APPROVED");
         } else {
-          toast.info("Đã bỏ qua bài viết.");
+          toast.info("Đã loại bài khỏi danh sách chờ");
+        }
+        if (preset === "PENDING" && nextCandidate) {
+          setSelectedId(nextCandidate.id);
         }
         await onActionDone();
       } catch (err) {
-        toast.fromError(err, "Không thể cập nhật quyết định");
+        toast.fromError(err, "Cập nhật trạng thái thất bại");
       } finally {
         setBusyId(null);
+      }
+    },
+    [onActionDone, pageItems, preset, toast],
+  );
+
+  const handleToggleBookmark = useCallback(
+    async (story: StoryResponseDto) => {
+      const current = Boolean(
+        (story.metadata as Record<string, any> | undefined)?.discovery
+          ?.isBookmarked,
+      );
+      try {
+        await apiClient.updateCandidate(story.id, { isBookmarked: !current });
+        toast.info(current ? "Đã bỏ đánh dấu" : "Đã đánh dấu bài viết");
+        await onActionDone();
+      } catch (err) {
+        toast.fromError(err, "Không thể đổi trạng thái đánh dấu");
       }
     },
     [onActionDone, toast],
   );
 
   const handleDelete = useCallback(
-    async (storyId: string) => {
-      if (
-        !window.confirm("Xóa vĩnh viễn câu chuyện này khỏi cơ sở dữ liệu?")
-      ) {
-        return;
-      }
-      setBusyId(storyId);
+    async (id: string) => {
+      setBusyId(id);
       try {
-        await apiClient.deleteCandidate(storyId);
-        setCheckedIds((prev) => {
-          const next = new Set(prev);
-          next.delete(storyId);
-          return next;
-        });
-        toast.success("Đã xóa vĩnh viễn câu chuyện.");
+        await apiClient.deleteCandidate(id);
+        toast.success("Đã xóa bài viết");
         await onActionDone();
       } catch (err) {
-        toast.fromError(err, "Không thể xóa câu chuyện này");
+        toast.fromError(err, "Xóa bài thất bại");
       } finally {
         setBusyId(null);
       }
@@ -275,90 +291,16 @@ export function CollectorInbox({
     [onActionDone, toast],
   );
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (!activeStory || visibleItems.length === 0) return;
-
-      const idx = visibleItems.findIndex((c) => c.id === activeStory.id);
-      if (e.key === "ArrowDown" && idx < visibleItems.length - 1) {
-        e.preventDefault();
-        setSelectedId(visibleItems[idx + 1].id);
-      } else if (e.key === "ArrowUp" && idx > 0) {
-        e.preventDefault();
-        setSelectedId(visibleItems[idx - 1].id);
-      } else if (e.key.toLowerCase() === "a") {
-        e.preventDefault();
-        void handleDecision(activeStory.id, "APPROVED", true);
-      } else if (e.key.toLowerCase() === "r") {
-        e.preventDefault();
-        void handleDecision(activeStory.id, "REJECTED", false);
-      } else if (e.key === "Delete") {
-        e.preventDefault();
-        void handleDelete(activeStory.id);
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeStory, visibleItems, handleDecision, handleDelete]);
-
-  const toggleCheck = (id: string) => {
-    setCheckedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleSelectAllFiltered = () => {
-    if (checkedIds.size === filtered.length && filtered.length > 0) {
-      setCheckedIds(new Set());
-    } else {
-      setCheckedIds(new Set(filtered.map((c) => c.id)));
-    }
-  };
-
   const handleBulkAction = async (
     action: "APPROVE" | "REJECT" | "DELETE" | "RESCORE",
   ) => {
     const ids = Array.from(checkedIds);
     if (ids.length === 0) return;
-    if (
-      action === "DELETE" &&
-      !window.confirm(`Xóa vĩnh viễn ${ids.length} câu chuyện đã chọn?`)
-    ) {
-      return;
-    }
-
     setBulkBusy(true);
     try {
-      const res = await apiClient.bulkCandidateAction({
-        ids,
-        action,
-        autoAdapt: action === "APPROVE",
-      });
+      const res = await apiClient.bulkCandidateAction({ ids, action });
+      toast.success(`Đã xử lý ${res.processedCount} bài viết`);
       setCheckedIds(new Set());
-      if (action === "DELETE" && res.skippedLinkedCount) {
-        toast.warning(
-          `Đã xóa ${res.processedCount} câu chuyện`,
-          `Giữ lại ${res.skippedLinkedCount} bài vì đã có Comic liên kết`,
-        );
-      } else {
-        toast.success(
-          `Đã thực hiện ${action} cho ${res.processedCount} câu chuyện.`,
-        );
-      }
       await onActionDone();
     } catch (err) {
       toast.fromError(err, "Thao tác hàng loạt thất bại");
@@ -367,343 +309,482 @@ export function CollectorInbox({
     }
   };
 
+  // Keyboard Triage Shortcuts: J/K navigate, A approve, X reject, B bookmark
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        (e.target as HTMLElement | null)?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (pageItems.length === 0) return;
+
+      const idx = pageItems.findIndex((i) => i.id === selectedStory?.id);
+      const key = e.key.toLowerCase();
+
+      if (key === "j" || key === "arrowdown") {
+        e.preventDefault();
+        const next = pageItems[Math.min(pageItems.length - 1, idx + 1)];
+        if (next) setSelectedId(next.id);
+      } else if (key === "k" || key === "arrowup") {
+        e.preventDefault();
+        const prev = pageItems[Math.max(0, idx - 1)];
+        if (prev) setSelectedId(prev.id);
+      } else if (key === "a" && selectedStory && busyId !== selectedStory.id) {
+        e.preventDefault();
+        void handleDecision(selectedStory.id, "APPROVED", false);
+      } else if (key === "x" && selectedStory && busyId !== selectedStory.id) {
+        e.preventDefault();
+        void handleDecision(selectedStory.id, "REJECTED", false);
+      } else if (key === "b" && selectedStory) {
+        e.preventDefault();
+        void handleToggleBookmark(selectedStory);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    busyId,
+    handleDecision,
+    handleToggleBookmark,
+    pageItems,
+    selectedStory,
+  ]);
+
+  const activeAdvancedCount =
+    (sourceFilter !== "ALL" ? 1 : 0) +
+    (decisionOverride !== "ALL" ? 1 : 0) +
+    (minScore > 0 ? 1 : 0);
+
   return (
-    <section>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2>Hộp thư biên tập</h2>
-        <span className="font-mono text-xs tracking-[0.09em] text-ink-secondary">
-          {String(filtered.length).padStart(2, "0")} BÀI HIỂN THỊ
-        </span>
-      </div>
-
-      <div className="sc-panel">
-        {/* Main Filter & Sort Bar matching prototype Collector.tsx line 63 */}
-        <div className="flex flex-wrap gap-2 border-b border-hairline p-3">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm trong hộp thư…"
-            className="min-w-0 grow basis-48"
-          />
-          <select
-            value={sourceFilter}
-            onChange={(e) => {
-              setSourceFilter(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">Mọi nguồn ({candidates.length})</option>
-            {availableSources.map((src) => (
-              <option key={src} value={src}>
-                {src}
-              </option>
-            ))}
-          </select>
-          <select
-            value={decisionFilter}
-            onChange={(e) => {
-              setDecisionFilter(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">Mọi trạng thái</option>
-            <option value="PENDING">Chờ duyệt</option>
-            <option value="APPROVED">Đã duyệt</option>
-            <option value="REJECTED">Bỏ qua</option>
-          </select>
-          <select
-            value={sortBy}
-            onChange={(e) => {
-              setSortBy(e.target.value as SortMode);
-              setPage(1);
-            }}
-          >
-            <option value="newest">Mới nhất</option>
-            <option value="overallScore">Điểm tổng cao nhất</option>
-            <option value="emotionScore">Điểm cảm xúc</option>
-            <option value="visualScore">Điểm hình ảnh</option>
-            <option value="longest">Dài → Ngắn</option>
-            <option value="shortest">Ngắn → Dài</option>
-          </select>
-          <StudioButton
-            variant="secondary"
-            onClick={() => setShowAdvanced((v) => !v)}
-          >
-            Lọc nâng cao
-          </StudioButton>
-          <StudioButton variant="secondary" onClick={() => void onRefresh()}>
-            Làm mới
-          </StudioButton>
-
-          {showAdvanced && (
-            <div className="flex w-full flex-wrap items-end gap-3 border-t border-hairline pt-3">
-              <select
-                value={minScore}
-                onChange={(e) => {
-                  setMinScore(Number(e.target.value));
-                  setPage(1);
-                }}
-              >
-                <option value={0}>Mọi điểm AI</option>
-                <option value={60}>Điểm &gt;= 60</option>
-                <option value={75}>Điểm &gt;= 75</option>
-                <option value={85}>Điểm &gt;= 85</option>
-              </select>
-              <select
-                value={minChars}
-                onChange={(e) => {
-                  setMinChars(Number(e.target.value));
-                  setPage(1);
-                }}
-              >
-                <option value={0}>Mọi độ dài</option>
-                <option value={400}>&gt;= 400 ký tự</option>
-                <option value={800}>&gt;= 800 ký tự</option>
-                <option value={1500}>&gt;= 1.500 ký tự</option>
-              </select>
-              <select
-                value={extractorFilter}
-                onChange={(e) => {
-                  setExtractorFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="ALL">Mọi bộ bóc bài</option>
-                <option value="readability">Readability</option>
-                <option value="jina-reader">Jina Reader</option>
-                <option value="rss-feed">RSS tóm tắt</option>
-                <option value="manual">Nhập thủ công</option>
-              </select>
-              <select
-                value={scoringFilter}
-                onChange={(e) => {
-                  setScoringFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="ALL">Mọi trạng thái AI</option>
-                <option value="COMPLETED">Đã chấm xong</option>
-                <option value="QUEUED">Đang chờ chấm</option>
-                <option value="FAILED">Chấm lỗi</option>
-                <option value="IDLE">Chưa chấm</option>
-              </select>
-              <select
-                value={dateFilter}
-                onChange={(e) => {
-                  setDateFilter(
-                    e.target.value as "ALL" | "today" | "7d" | "30d",
-                  );
-                  setDateFilterReferenceTime(Date.now());
-                  setPage(1);
-                }}
-              >
-                <option value="ALL">Mọi thời gian</option>
-                <option value="today">24 giờ qua</option>
-                <option value="7d">7 ngày qua</option>
-                <option value="30d">30 ngày qua</option>
-              </select>
-              {availableTags.length > 0 && (
-                <select
-                  value={tagFilter}
-                  onChange={(e) => {
-                    setTagFilter(e.target.value);
+    <div className="space-y-3">
+      {/* SMART PRESET & SEARCH BAR */}
+      <div className="flex flex-col gap-2.5 border border-hairline bg-surface p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "PENDING", label: "Chờ duyệt", count: presetCounts.pending },
+                { id: "HIGH_SCORE", label: "Điểm cao ≥ 75", count: presetCounts.highScore },
+                { id: "FOREIGN", label: "Cần dịch (EN)", count: presetCounts.foreign },
+                { id: "BOOKMARKED", label: "Đã lưu", count: presetCounts.bookmarked },
+                { id: "ALL", label: "Tất cả", count: presetCounts.all },
+              ] as const
+            ).map((p) => {
+              const active = preset === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setPreset(p.id);
                     setPage(1);
                   }}
+                  className={`inline-flex h-8 items-center gap-1.5 border px-3 text-xs font-semibold transition ${
+                    active
+                      ? "border-vermilion bg-vermilion-soft text-vermilion"
+                      : "border-hairline bg-canvas text-ink-secondary hover:border-line-strong hover:text-ink"
+                  }`}
                 >
-                  <option value="ALL">Mọi tag</option>
-                  {availableTags.map((t) => (
-                    <option key={t} value={t}>
-                      #{t}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-hairline px-3 font-semibold">
-                <input
-                  type="checkbox"
-                  checked={bookmarkedOnly}
-                  onChange={(e) => {
-                    setBookmarkedOnly(e.target.checked);
-                    setPage(1);
-                  }}
-                  className="accent-[var(--accent)]"
-                />
-                <span>Chỉ bài gắn sao</span>
-              </label>
-              <StudioButton variant="secondary" onClick={resetFilters}>
-                Reset bộ lọc
-              </StudioButton>
-            </div>
-          )}
+                  <span>{p.label}</span>
+                  <span className="font-mono text-[11px] tabular-nums opacity-80">
+                    {p.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-          {/* Bulk actions + Keyboard hint */}
-          <div className="flex w-full flex-wrap items-center gap-2 pt-1">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-hairline px-3 font-semibold">
-              <input
-                type="checkbox"
-                checked={
-                  filtered.length > 0 && checkedIds.size === filtered.length
-                }
-                onChange={toggleSelectAllFiltered}
-                className="accent-[var(--accent)]"
-              />
-              <span>Chọn tất cả</span>
-            </label>
-            {checkedIds.size > 0 && (
-              <>
-                <span className="font-mono text-ink-secondary">
-                  {checkedIds.size} đã chọn
-                </span>
-                <StudioButton
-                  variant="secondary"
-                  disabled={bulkBusy}
-                  onClick={() => void handleBulkAction("APPROVE")}
-                >
-                  Duyệt nhóm
-                </StudioButton>
-                <StudioButton
-                  variant="secondary"
-                  disabled={bulkBusy}
-                  onClick={() => void handleBulkAction("REJECT")}
-                >
-                  Bỏ qua nhóm
-                </StudioButton>
-                <StudioButton
-                  variant="secondary"
-                  disabled={bulkBusy}
-                  onClick={() => void handleBulkAction("RESCORE")}
-                >
-                  Chấm lại
-                </StudioButton>
-                <StudioButton
-                  variant="secondary"
-                  disabled={bulkBusy}
-                  onClick={() => void handleBulkAction("DELETE")}
-                >
-                  Xóa nhóm
-                </StudioButton>
-              </>
-            )}
-            <span className="ml-auto hidden font-mono text-xs text-ink-secondary sm:inline">
-              ↑/↓ · A duyệt · R bỏ qua · Del xóa
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm tiêu đề, nội dung..."
+              className="h-8 w-48 border border-hairline bg-canvas px-2.5 text-xs text-ink placeholder:text-ink-muted sm:w-56"
+            />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortMode)}
+              className="h-8 border border-hairline bg-canvas px-2 font-mono text-xs text-ink"
+            >
+              <option value="newest">Mới nhất</option>
+              <option value="overallScore">Điểm AI cao nhất</option>
+              <option value="emotionScore">Cảm xúc cao nhất</option>
+              <option value="visualScore">Hình ảnh cao nhất</option>
+              <option value="engagement">Tương tác cao nhất</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className={`inline-flex h-8 items-center gap-1.5 border px-2.5 font-mono text-xs transition ${
+                showAdvanced || activeAdvancedCount > 0
+                  ? "border-vermilion text-vermilion"
+                  : "border-hairline text-ink-secondary hover:text-ink"
+              }`}
+            >
+              <span>Lọc thêm</span>
+              {activeAdvancedCount > 0 && <span>({activeAdvancedCount})</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => void onRefresh()}
+              title="Làm mới danh sách"
+              className="inline-flex h-8 items-center border border-hairline px-2.5 font-mono text-xs text-ink-secondary hover:border-line-strong hover:text-ink"
+            >
+              Làm mới
+            </button>
           </div>
         </div>
 
-        {/* 2-Column Master-Detail matching prototype Collector.tsx line 67 */}
-        {loading ? (
-          <div className="p-10 text-center font-mono text-ink-secondary">
-            Đang tải dữ liệu thu thập...
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-ink-secondary">
-            Không có bài phù hợp. Hãy bấm{" "}
-            <strong className="text-ink">Reset bộ lọc</strong> hoặc{" "}
-            <strong className="text-ink">Quét tất cả nguồn</strong>.
-          </div>
-        ) : (
-          <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            {/* Left Column */}
-            <div className="max-h-[700px] overflow-y-auto border-b border-hairline lg:border-r lg:border-b-0">
-              {visibleItems.map((story) => {
-                const disc = (story.metadata as Record<string, any> | undefined)
-                  ?.discovery;
-                const score = disc?.score?.overallScore;
-                const decision = disc?.decision ?? "PENDING";
-                const isSelected = activeStory?.id === story.id;
-                const charLen = story.originalText?.length ?? 0;
-
-                return (
-                  <div
-                    key={story.id}
-                    onClick={() => setSelectedId(story.id)}
-                    className={`flex cursor-pointer items-start gap-2 border-b border-b-hairline px-2 py-2 transition ${
-                      isSelected
-                        ? "bg-canvas"
-                        : "hover:bg-canvas/50"
-                    }`}
-                  >
-                    <label
-                      className="grid h-11 w-11 shrink-0 place-items-center"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checkedIds.has(story.id)}
-                        onChange={() => toggleCheck(story.id)}
-                        className="accent-[var(--accent)]"
-                      />
-                    </label>
-                    <div className="min-w-0 flex-1 py-1.5 pr-2">
-                      <div className="flex flex-wrap justify-between gap-x-2 font-semibold text-ink">
-                        <span className="line-clamp-2">
-                          {disc?.isBookmarked && (
-                            <span className="mr-1 text-[var(--status-warn)]">
-                              ★
-                            </span>
-                          )}
-                          {story.title}
-                        </span>
-                        {typeof score === "number" ? (
-                          <AiScoreBadge score={score} />
-                        ) : (
-                          <span className="shrink-0 font-mono text-xs text-ink-secondary">
-                            {disc?.scoringStatus ?? "IDLE"}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-ink-secondary">
-                        <span>
-                          {disc?.sourceName ?? story.sourceTitle ?? "Nguồn"} ·{" "}
-                          {charLen.toLocaleString("vi-VN")} ký tự
-                        </span>
-                        <span className="sc-tag rounded-full">{decision}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-
-            </div>
-
-            {/* Right Column */}
-            <div className="max-h-[700px] overflow-y-auto p-4 sm:p-5">
-              {activeStory && (
-                <CandidateDetailPane
-                  story={activeStory}
-                  busy={busyId === activeStory.id}
-                  onScore={handleScore}
-                  onDecision={handleDecision}
-                  onDelete={handleDelete}
-                  onActionDone={onActionDone}
-                />
-              )}
-            </div>
-          </div>
-        )}
-        {!loading && filtered.length > 0 && (
-          <div className="px-3 pb-3">
-            <PaginationControls
-              page={currentPage}
-              pageSize={pageSize}
-              totalItems={filtered.length}
-              totalPages={totalPages}
-              ariaLabel="Phân trang hộp thư biên tập"
-              pageSizeOptions={[20, 40, 80]}
-              onPageChange={setPage}
-              onPageSizeChange={(nextPageSize) => {
-                setPageSize(nextPageSize);
+        {showAdvanced && (
+          <div className="grid gap-2 border-t border-hairline pt-2.5 sm:grid-cols-4">
+            <select
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
                 setPage(1);
               }}
-            />
+              className="h-8 border border-hairline bg-canvas px-2 text-xs text-ink"
+            >
+              <option value="ALL">Mọi nguồn ({availableSources.length})</option>
+              {availableSources.map((src) => (
+                <option key={src} value={src}>
+                  {src}
+                </option>
+              ))}
+            </select>
+            <select
+              value={decisionOverride}
+              onChange={(e) => {
+                setDecisionOverride(e.target.value);
+                setPage(1);
+              }}
+              className="h-8 border border-hairline bg-canvas px-2 text-xs text-ink"
+            >
+              <option value="ALL">Mọi trạng thái duyệt</option>
+              <option value="PENDING">Chỉ Chờ duyệt</option>
+              <option value="APPROVED">Chỉ Đã duyệt</option>
+              <option value="REJECTED">Chỉ Đã loại</option>
+            </select>
+            <div className="flex items-center gap-2 border border-hairline bg-canvas px-2.5">
+              <span className="font-mono text-[11px] text-ink-secondary">
+                Min điểm:
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={minScore}
+                onChange={(e) => {
+                  setMinScore(Number(e.target.value) || 0);
+                  setPage(1);
+                }}
+                className="w-14 bg-transparent font-mono text-xs text-ink focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceFilter("ALL");
+                setDecisionOverride("ALL");
+                setMinScore(0);
+                setSearch("");
+              }}
+              className="h-8 border border-hairline px-2.5 font-mono text-xs text-ink-secondary hover:text-ink"
+            >
+              Đặt lại bộ lọc
+            </button>
           </div>
         )}
       </div>
-    </section>
+
+      {/* VIEWPORT-LOCKED MASTER-DETAIL TRIAGE DESK */}
+      <div className="grid border border-hairline bg-surface lg:h-[calc(100vh-260px)] lg:min-h-[600px] lg:grid-cols-[370px_minmax(0,1fr)] xl:grid-cols-[410px_minmax(0,1fr)]">
+        {/* LEFT COLUMN: CANDIDATE LIST */}
+        <aside
+          className={`flex min-h-0 flex-col border-hairline lg:border-r ${
+            mobileDetailOpen ? "hidden lg:flex" : "flex"
+          }`}
+        >
+          {/* Bulk Bar */}
+          {checkedIds.size > 0 && (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-vermilion/40 bg-vermilion-soft px-3 py-2">
+              <span className="font-mono text-xs font-semibold text-vermilion">
+                Đã chọn {checkedIds.size}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => void handleBulkAction("APPROVE")}
+                  className="border border-vermilion bg-vermilion px-2 py-0.5 font-mono text-[11px] font-semibold text-white"
+                >
+                  Duyệt
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => void handleBulkAction("RESCORE")}
+                  className="border border-hairline bg-surface px-2 py-0.5 font-mono text-[11px] text-ink"
+                >
+                  Chấm AI
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => void handleBulkAction("REJECT")}
+                  className="border border-hairline bg-surface px-2 py-0.5 font-mono text-[11px] text-ink-secondary"
+                >
+                  Loại
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCheckedIds(new Set())}
+                  className="px-1.5 font-mono text-[11px] text-ink-secondary"
+                >
+                  Bỏ chọn
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* List Scroll Area */}
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto divide-y divide-hairline">
+            {loading ? (
+              <div className="space-y-0 divide-y divide-hairline">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div key={idx} className="space-y-2 p-4 animate-pulse">
+                    <div className="h-3 w-28 bg-elevated" />
+                    <div className="h-4 w-full bg-elevated" />
+                    <div className="h-3 w-40 bg-elevated" />
+                  </div>
+                ))}
+              </div>
+            ) : pageItems.length === 0 ? (
+              <div className="px-6 py-14 text-center">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-ink">
+                  {preset === "PENDING"
+                    ? "Hộp duyệt đã sạch!"
+                    : "Không có bài phù hợp bộ lọc"}
+                </p>
+                <p className="mt-2 text-xs text-ink-secondary">
+                  {preset === "PENDING"
+                    ? "Mọi bài mới đã được xử lý. Bạn có thể quét thêm nguồn hoặc nhập nhanh 1 câu chuyện."
+                    : "Thử đổi preset hoặc xóa từ khóa tìm kiếm."}
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {onOpenQuickCapture && (
+                    <StudioButton size="sm" onClick={onOpenQuickCapture}>
+                      Nhập nhanh
+                    </StudioButton>
+                  )}
+                  {onSwitchToChannels && (
+                    <StudioButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={onSwitchToChannels}
+                    >
+                      Mở Kênh săn truyện
+                    </StudioButton>
+                  )}
+                </div>
+              </div>
+            ) : (
+              pageItems.map((item) => {
+                const disc = (item.metadata as Record<string, any> | undefined)
+                  ?.discovery;
+                const isSelected = selectedStory?.id === item.id;
+                const isChecked = checkedIds.has(item.id);
+                const topRec = Array.isArray(disc?.score?.recommendedDirections)
+                  ? disc.score.recommendedDirections[0]
+                  : null;
+                const topDirLabel = topRec
+                  ? getStoryDirectionMeta(topRec.direction).shortLabel
+                  : null;
+                const topPanels = topRec
+                  ? topRec.recommendedPanels ??
+                    estimateRecommendedPanels(
+                      item.originalText ?? "",
+                      topRec.direction,
+                    )
+                  : null;
+                const engagement = Number(disc?.engagementScore ?? 0);
+
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      setSelectedId(item.id);
+                      setMobileDetailOpen(true);
+                    }}
+                    className={`cursor-pointer border-l-2 px-4 py-3 transition ${
+                      isSelected
+                        ? "border-l-vermilion bg-elevated"
+                        : "border-l-transparent hover:bg-elevated/50"
+                    }`}
+                  >
+                    {/* Line 1: Channel tag + age + AI score */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            const next = new Set(checkedIds);
+                            if (e.target.checked) next.add(item.id);
+                            else next.delete(item.id);
+                            setCheckedIds(next);
+                          }}
+                          className="h-3.5 w-3.5 accent-vermilion"
+                        />
+                        <span className="border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink-secondary">
+                          {getChannelTag(item)}
+                        </span>
+                        <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                          {formatShortAge(item.createdAt)}
+                        </span>
+                        {disc?.isBookmarked && (
+                          <span className="font-mono text-[10px] font-semibold text-vermilion">
+                            LƯU
+                          </span>
+                        )}
+                      </div>
+                      {disc?.score?.overallScore !== undefined &&
+                      disc?.score?.overallScore !== null ? (
+                        <AiScoreBadge score={Number(disc.score.overallScore)} />
+                      ) : (
+                        <span className="font-mono text-[10px] text-ink-muted">
+                          {disc?.scoringStatus === "RUNNING" ||
+                          disc?.scoringStatus === "QUEUED"
+                            ? "..."
+                            : "—"}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Line 2: Title (max 2 lines) */}
+                    <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug text-ink">
+                      {item.title}
+                    </p>
+
+                    {/* Line 3: Compact metadata */}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] text-ink-secondary">
+                      {topDirLabel && (
+                        <span className="text-ink">
+                          {topDirLabel}
+                          {topPanels ? ` · ${topPanels}k` : ""}
+                        </span>
+                      )}
+                      <span>
+                        {(item.language || "vi").toUpperCase()}
+                        {disc?.localization?.translation?.text ? "→VI" : ""}
+                      </span>
+                      {engagement > 0 && (
+                        <span>{engagement.toLocaleString()} tương tác</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Pagination */}
+          {filtered.length > pageSize && (
+            <div className="shrink-0 border-t border-hairline bg-canvas/40 px-3 py-2">
+              <PaginationControls
+                page={currentPage}
+                pageSize={pageSize}
+                totalItems={filtered.length}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+              />
+            </div>
+          )}
+        </aside>
+
+        {/* RIGHT COLUMN: READING & TRIAGE PANE */}
+        <section
+          className={`min-h-0 flex-col ${
+            mobileDetailOpen ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          {selectedStory ? (
+            <CandidateDetailPane
+              story={selectedStory}
+              busy={busyId === selectedStory.id}
+              onScore={handleScore}
+              onDecision={handleDecision}
+              onToggleBookmark={handleToggleBookmark}
+              onDelete={handleDelete}
+              onActionDone={onActionDone}
+              onBackMobile={() => setMobileDetailOpen(false)}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center p-10 text-center">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-[0.12em] text-ink-secondary">
+                  Chọn một câu chuyện bên trái để đọc & duyệt
+                </p>
+                <p className="mt-1.5 text-xs text-ink-muted">
+                  Hỗ trợ duyệt nhanh bằng phím tắt J / K / A / X / B
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* KEYBOARD SHORTCUT BAR */}
+      <div className="hidden items-center justify-between border border-hairline bg-elevated/40 px-4 py-1.5 font-mono text-[11px] text-ink-secondary lg:flex">
+        <div className="flex flex-wrap items-center gap-4">
+          <span>
+            <kbd className="border border-hairline bg-surface px-1.5 py-0.5 text-[10px] text-ink">
+              J
+            </kbd>{" "}
+            <kbd className="border border-hairline bg-surface px-1.5 py-0.5 text-[10px] text-ink">
+              K
+            </kbd>{" "}
+            Di chuyển
+          </span>
+          <span>
+            <kbd className="border border-hairline bg-surface px-1.5 py-0.5 text-[10px] text-ink">
+              A
+            </kbd>{" "}
+            Duyệt
+          </span>
+          <span>
+            <kbd className="border border-hairline bg-surface px-1.5 py-0.5 text-[10px] text-ink">
+              X
+            </kbd>{" "}
+            Loại
+          </span>
+          <span>
+            <kbd className="border border-hairline bg-surface px-1.5 py-0.5 text-[10px] text-ink">
+              B
+            </kbd>{" "}
+            Đánh dấu
+          </span>
+        </div>
+        <span>
+          Hiển thị {pageItems.length}/{filtered.length} bài
+        </span>
+      </div>
+    </div>
   );
 }
