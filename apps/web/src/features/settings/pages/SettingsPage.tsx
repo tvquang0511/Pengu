@@ -6,6 +6,7 @@ import { CollectorSettingsPanel } from "@/features/discovery";
 import { SocialAccountsPanel } from "@/features/social";
 import { useToast } from "@/providers/ToastProvider";
 import { AiToolsConfigPanel, useExternalAiTools } from "@/features/comics";
+import { AiCredentialsPanel } from "@/features/settings/components/AiCredentialsPanel";
 import { apiClient } from "@/lib/api";
 import {
   EditorialHeader,
@@ -413,6 +414,8 @@ export default function SettingsPage({ searchParams }: SettingsPageProps) {
       {/* TAB 02: AI PROVIDERS & EXTENSION */}
       {activeTab === "ai" && (
         <div className="space-y-6">
+          <AiCredentialsPanel onChanged={loadSystemData} />
+
           <section className="grid gap-4 sm:grid-cols-2">
             {/* LLM Providers */}
             <article className="sc-panel">
