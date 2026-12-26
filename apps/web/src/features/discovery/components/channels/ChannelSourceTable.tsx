@@ -85,6 +85,15 @@ function isApifyType(type: string): boolean {
   return type.startsWith("APIFY_");
 }
 
+function isApifyPendingSync(source: DiscoverySourceResponseDto): boolean {
+  if (!isApifyType(source.type)) return false;
+  const cfg = source.config ?? {};
+  return (
+    Boolean(cfg.lastApifyRunId) &&
+    (cfg.apifyRunStatus === "RUNNING" || cfg.apifyRunStatus === "READY")
+  );
+}
+
 export function ChannelSourceTable({
   sources,
   runningId,
@@ -122,6 +131,8 @@ export function ChannelSourceTable({
             const isBusy = runningId === src.id;
             const isSyncing = syncingId === src.id;
             const apify = isApifyType(src.type);
+            const pendingSync = isApifyPendingSync(src);
+            const actorTier = String(src.config?.actorTier ?? "");
 
             return (
               <tr
@@ -147,13 +158,23 @@ export function ChannelSourceTable({
                 </td>
 
                 <td className="max-w-[340px] px-3 py-2.5 align-middle">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-semibold text-ink">
                       {src.name}
                     </span>
                     <span className="shrink-0 font-mono text-[10px] text-ink-muted">
                       {src.totalCollected} bài
                     </span>
+                    {actorTier === "EXPENSIVE" && (
+                      <span className="border border-[var(--status-danger)]/50 bg-[var(--status-danger)]/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-[var(--status-danger)]">
+                        EXPENSIVE
+                      </span>
+                    )}
+                    {pendingSync && (
+                      <span className="border border-vermilion/50 bg-vermilion-soft px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-vermilion">
+                        Đang chờ đồng bộ
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 truncate font-mono text-[11px] text-ink-secondary">
                     {summarizeSourceTarget(src)}
@@ -192,22 +213,23 @@ export function ChannelSourceTable({
 
                 <td className="px-3 py-2.5 text-right align-middle">
                   <div className="inline-flex items-center justify-end gap-1.5">
-                    <StudioButton
-                      size="sm"
-                      variant={apify ? "secondary" : "primary"}
-                      disabled={isBusy}
-                      onClick={() => onRun(src)}
-                    >
-                      {isBusy ? "Đang quét..." : "Quét"}
-                    </StudioButton>
-                    {apify && onSyncApify && (
+                    {pendingSync && onSyncApify ? (
                       <StudioButton
                         size="sm"
-                        variant="secondary"
+                        variant="primary"
                         disabled={isSyncing}
                         onClick={() => onSyncApify(src)}
                       >
-                        {isSyncing ? "Sync..." : "Sync"}
+                        {isSyncing ? "Đang đồng bộ..." : "Đồng bộ"}
+                      </StudioButton>
+                    ) : (
+                      <StudioButton
+                        size="sm"
+                        variant={apify ? "secondary" : "primary"}
+                        disabled={isBusy}
+                        onClick={() => onRun(src)}
+                      >
+                        {isBusy ? "Đang quét..." : "Quét"}
                       </StudioButton>
                     )}
                     <button

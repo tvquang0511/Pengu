@@ -57,7 +57,27 @@ export function ViralTrendRadarPanel({
   const [sortBy, setSortBy] = useState<TrendSortMode>("newest");
 
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [enrichingUrl, setEnrichingUrl] = useState<string | null>(null);
+  const [pendingApifyNames, setPendingApifyNames] = useState<string[]>([]);
+  const [syncingPending, setSyncingPending] = useState(false);
   const [customNotes, setCustomNotes] = useState<Record<string, string>>({});
+
+  const loadPendingApify = useCallback(async () => {
+    try {
+      const sources = await apiClient.getDiscoverySources();
+      const pending = sources.filter((s) => {
+        if (!s.type.startsWith("APIFY_")) return false;
+        const cfg = s.config ?? {};
+        return (
+          Boolean(cfg.lastApifyRunId) &&
+          (cfg.apifyRunStatus === "RUNNING" || cfg.apifyRunStatus === "READY")
+        );
+      });
+      setPendingApifyNames(pending.map((s) => s.name));
+    } catch {
+      setPendingApifyNames([]);
+    }
+  }, []);
 
   const loadTrends = useCallback(async () => {
     try {
@@ -75,7 +95,38 @@ export function ViralTrendRadarPanel({
 
   useEffect(() => {
     void loadTrends();
-  }, [loadTrends, refreshSignal]);
+    void loadPendingApify();
+  }, [loadTrends, loadPendingApify, refreshSignal]);
+
+  const handleSyncAllPending = async () => {
+    setSyncingPending(true);
+    try {
+      const res = await apiClient.syncAllPendingApifyRuns();
+      toast.success(
+        `Đã kiểm tra ${res.checkedCount} Run Apify`,
+        `Đồng bộ xong: ${res.syncedCount} · Đang chạy: ${res.stillRunningCount} · +${res.totalTrendsCreated} Trend mới`,
+      );
+      await Promise.all([loadTrends(), loadPendingApify()]);
+      if (onStoryGenerated) await onStoryGenerated();
+    } catch (err) {
+      toast.fromError(err, "Đồng bộ Run Apify thất bại");
+    } finally {
+      setSyncingPending(false);
+    }
+  };
+
+  const handleEnrichComments = async (trendId: string, postUrl: string) => {
+    setEnrichingUrl(postUrl);
+    try {
+      const res = await apiClient.enrichTrendComments(trendId, { postUrl });
+      toast.success("Đã kích hoạt Stage 2 Đào bình luận", res.message);
+      await loadPendingApify();
+    } catch (err) {
+      toast.fromError(err, "Không thể kích hoạt Stage 2 đào bình luận");
+    } finally {
+      setEnrichingUrl(null);
+    }
+  };
 
   const filteredTrends = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -258,6 +309,29 @@ export function ViralTrendRadarPanel({
 
   return (
     <section className="space-y-4">
+      {/* SMART PENDING SYNC STRIP (auto-hidden when 0 pending runs) */}
+      {pendingApifyNames.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-vermilion bg-vermilion-soft/40 px-4 py-3">
+          <div className="min-w-0">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-vermilion">
+              ĐANG CHỜ ĐỒNG BỘ ({pendingApifyNames.length} RUN)
+            </span>
+            <p className="mt-0.5 truncate text-xs text-ink">
+              {pendingApifyNames.join(" · ")}
+            </p>
+          </div>
+          <StudioButton
+            size="sm"
+            disabled={syncingPending}
+            onClick={() => void handleSyncAllPending()}
+          >
+            {syncingPending
+              ? "Đang đồng bộ..."
+              : `Đồng bộ tất cả (${pendingApifyNames.length})`}
+          </StudioButton>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -529,6 +603,48 @@ export function ViralTrendRadarPanel({
                     </div>
                   </div>
 
+                  {/* Apify v2 Intelligence Signals (Velocity / ERI / Outlier Tier / Cross-Platform) */}
+                  {(activeTrend.viralMetrics?.velocityScore !== undefined ||
+                    activeTrend.viralMetrics?.resonanceIndex !== undefined ||
+                    activeTrend.viralMetrics?.outlierTier ||
+                    activeTrend.viralMetrics?.hookArchetype) && (
+                    <div className="flex flex-wrap items-center gap-2 border border-hairline bg-elevated/40 px-3.5 py-2 font-mono text-[11px]">
+                      {activeTrend.viralMetrics?.compositeViralScore !== undefined && (
+                        <span className="border border-vermilion/40 bg-vermilion-soft px-2 py-0.5 font-semibold text-vermilion">
+                          VIRAL SCORE: {activeTrend.viralMetrics.compositeViralScore}/100
+                        </span>
+                      )}
+                      {activeTrend.viralMetrics?.velocityScore !== undefined && (
+                        <span className="border border-hairline bg-surface px-2 py-0.5 text-ink">
+                          VELOCITY: {activeTrend.viralMetrics.velocityScore} (
+                          {activeTrend.viralMetrics.velocityTier ?? "RISING"})
+                        </span>
+                      )}
+                      {activeTrend.viralMetrics?.resonanceIndex !== undefined && (
+                        <span className="border border-hairline bg-surface px-2 py-0.5 text-ink">
+                          CẢM XÚC (ERI): {activeTrend.viralMetrics.resonanceIndex}
+                        </span>
+                      )}
+                      {activeTrend.viralMetrics?.outlierTier && (
+                        <span className="border border-[var(--status-ok)]/50 bg-[var(--status-ok)]/10 px-2 py-0.5 font-semibold text-[var(--status-ok)]">
+                          OUTLIER TIER {activeTrend.viralMetrics.outlierTier}
+                        </span>
+                      )}
+                      {Array.isArray(activeTrend.viralMetrics?.crossPlatforms) &&
+                        activeTrend.viralMetrics.crossPlatforms.length >= 2 && (
+                          <span className="border border-vermilion/40 bg-surface px-2 py-0.5 font-semibold text-vermilion">
+                            ĐA NỀN TẢNG:{" "}
+                            {activeTrend.viralMetrics.crossPlatforms.join(" + ")}
+                          </span>
+                        )}
+                      {activeTrend.viralMetrics?.hookArchetype && (
+                        <span className="border border-hairline bg-surface px-2 py-0.5 text-ink-secondary">
+                          HOOK: {activeTrend.viralMetrics.hookArchetype}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <div>
                     <h3 className="text-xl font-bold leading-snug tracking-[-0.03em] text-ink">
                       {activeTrend.topicTitle}
@@ -627,14 +743,31 @@ export function ViralTrendRadarPanel({
                               </span>
                             </div>
                             {sp.url ? (
-                              <a
-                                href={sp.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-1 block break-words text-sm text-ink underline decoration-hairline hover:text-vermilion"
-                              >
-                                {sp.snippet || sp.url} ↗
-                              </a>
+                              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                                <a
+                                  href={sp.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="min-w-0 flex-1 break-words text-sm text-ink underline decoration-hairline hover:text-vermilion"
+                                >
+                                  {sp.snippet || sp.url}
+                                </a>
+                                <button
+                                  type="button"
+                                  disabled={enrichingUrl === sp.url}
+                                  onClick={() =>
+                                    void handleEnrichComments(
+                                      activeTrend.id,
+                                      sp.url!,
+                                    )
+                                  }
+                                  className="shrink-0 border border-hairline bg-surface px-2 py-0.5 font-mono text-[10px] text-ink-secondary hover:border-vermilion hover:text-vermilion"
+                                >
+                                  {enrichingUrl === sp.url
+                                    ? "Đang đào..."
+                                    : "Đào bình luận (Stage 2)"}
+                                </button>
+                              </div>
                             ) : (
                               <p className="mt-1 break-words text-sm text-ink">
                                 {sp.snippet}

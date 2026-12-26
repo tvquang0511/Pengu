@@ -47,6 +47,7 @@ export function ChannelsHubLayout({
 
   const [runningId, setRunningId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [syncingAllPending, setSyncingAllPending] = useState(false);
   const [batchRunning, setBatchRunning] = useState<
     "free" | "youtube" | "apify" | null
   >(null);
@@ -159,6 +160,31 @@ export function ChannelsHubLayout({
       toast.fromError(err, `Đồng bộ Apify thất bại`);
     } finally {
       setSyncingId(null);
+    }
+  };
+
+  const handleSyncAllPending = async () => {
+    setSyncingAllPending(true);
+    try {
+      const res = await apiClient.syncAllPendingApifyRuns();
+      onLogRun({
+        channel: "APIFY SYNC",
+        sourceName: `Đồng bộ ${res.checkedCount} Run chờ`,
+        status: res.failedCount > 0 && res.syncedCount === 0 ? "ERROR" : "OK",
+        collectedCount: res.totalCollected + res.totalTrendsCreated,
+        skippedDuplicates: 0,
+        message: `Xong: ${res.syncedCount} · Đang chạy: ${res.stillRunningCount}${res.failedCount > 0 ? ` · Lỗi: ${res.failedCount}` : ""}`,
+      });
+      toast.success(
+        `Đã kiểm tra ${res.checkedCount} Run Apify`,
+        `Đồng bộ xong: ${res.syncedCount} · Vẫn đang chạy: ${res.stillRunningCount} · +${res.totalTrendsCreated} Trend / +${res.totalCollected} bài`,
+      );
+      onTrendsUpdated();
+      await Promise.all([loadAll(), onCollected()]);
+    } catch (err) {
+      toast.fromError(err, "Đồng bộ tất cả Run Apify thất bại");
+    } finally {
+      setSyncingAllPending(false);
     }
   };
 
@@ -442,10 +468,12 @@ export function ChannelsHubLayout({
             apifyStatus={apifyStatus}
             runningId={runningId}
             syncingId={syncingId}
+            syncingAllPending={syncingAllPending}
             onRefresh={loadAll}
             onOpenTrendRadar={onOpenTrendRadar}
             onRunSource={(s) => void handleRunSource(s)}
             onSyncApify={(s) => void handleSyncApify(s)}
+            onSyncAllPending={() => void handleSyncAllPending()}
             onToggleSource={(s) => void handleToggleSource(s)}
             onEditSource={setEditingSource}
             onDeleteSource={(s) => void handleDeleteSource(s)}

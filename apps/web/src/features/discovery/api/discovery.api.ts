@@ -375,8 +375,47 @@ export const discoveryApi = {
       collectedCount: number;
       trendsCreated: number;
       skippedDuplicates?: number;
+      usageTotalUsd?: number;
       message?: string;
     }>(`/discovery/sources/${id}/sync-apify`, {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    }),
+
+  syncAllPendingApifyRuns: () =>
+    request<{
+      checkedCount: number;
+      syncedCount: number;
+      stillRunningCount: number;
+      failedCount: number;
+      totalCollected: number;
+      totalTrendsCreated: number;
+      details: Array<{
+        sourceId: string;
+        sourceName: string;
+        status: string;
+        collectedCount: number;
+        trendsCreated: number;
+        message?: string;
+      }>;
+    }>("/discovery/apify/sync-pending", {
+      method: "POST",
+    }),
+
+  enrichTrendComments: (
+    id: string,
+    payload?: { postUrl?: string; maxComments?: number },
+  ) =>
+    request<{
+      trendId: string;
+      runId: string;
+      actorId: string;
+      actorLabel: string;
+      tier: string;
+      estimatedCostPer1k: string;
+      maxTotalChargeUsd: number;
+      message: string;
+    }>(`/discovery/trends/${id}/enrich-comments`, {
       method: "POST",
       body: JSON.stringify(payload ?? {}),
     }),

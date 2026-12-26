@@ -30,6 +30,19 @@ export interface ViralTrendBriefDto {
     maxViews?: number;
     topShareCount?: number;
     aiModel?: string;
+    velocityScore?: number;
+    velocityTier?: "EMERGING" | "RISING" | "EVERGREEN" | string;
+    resonanceIndex?: number;
+    outlierTier?: "S" | "A" | "B" | null;
+    madZScore?: number;
+    compositeViralScore?: number;
+    clusterKey?: string;
+    crossPlatforms?: string[];
+    crossPlatformMultiplier?: number;
+    hookArchetype?: string;
+    recommendedDirection?: string;
+    photoModeSlideCount?: number;
+    stage2EnrichRunId?: string;
     samplePosts?: Array<{
       url?: string | null;
       author?: string | null;
@@ -46,11 +59,45 @@ export interface ViralTrendBriefDto {
   updatedAt: string;
 }
 
+export interface ApifyActorSpecDto {
+  key: string;
+  actorId: string;
+  label: string;
+  platform:
+    | "TIKTOK"
+    | "INSTAGRAM"
+    | "FACEBOOK"
+    | "THREADS"
+    | "TWITTER"
+    | "GOOGLE_TRENDS"
+    | "WEB";
+  tier: "BUDGET" | "PRO" | "EXPENSIVE";
+  stage: "SCOUT" | "ENRICH" | "BOTH";
+  estimatedCostPer1k: string;
+  defaultMaxItems: number;
+  maxSafeItems: number;
+  description: string;
+  costWarning?: string;
+}
+
+export interface ApifyBudgetSummaryDto {
+  monthlyBudgetUsd: number;
+  monthSpentUsd: number;
+  remainingUsd: number;
+  percentUsed: number;
+  isWarning: boolean;
+  isBlocked: boolean;
+  tierMaxUsd: Record<"BUDGET" | "PRO" | "EXPENSIVE", number>;
+  pendingRunsCount: number;
+}
+
 export interface ApifyStatusDto {
   configured: boolean;
   hasWebhookSecret: boolean;
   webhookUrl: string | null;
   supportedActors: Record<string, string>;
+  actorCatalog?: ApifyActorSpecDto[];
+  budget?: ApifyBudgetSummaryDto;
 }
 
 export interface DiscoveryIntegrationsStatusDto {
