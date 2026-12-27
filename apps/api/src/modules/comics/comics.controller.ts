@@ -3,8 +3,10 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
+  Optional,
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
@@ -14,8 +16,13 @@ import {
   Query,
 } from "@nestjs/common";
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from "@nestjs/swagger";
+import {
+  extractIdempotencyKey,
+  IdempotencyService,
+} from "../../core/idempotency/idempotency.service.js";
 import { ComicVersionsService } from "./comic-versions.service.js";
 import { ComicsService } from "./comics.service.js";
+import { StoryboardLinterService } from "./linter/storyboard-linter.service.js";
 import { listStoryDirections } from "./directions/direction-registry.js";
 import {
   CreateComicInputDto,
@@ -28,6 +35,8 @@ export class ComicsController {
   constructor(
     private readonly comicsService: ComicsService,
     private readonly comicVersionsService: ComicVersionsService,
+    @Optional() private readonly idempotency?: IdempotencyService,
+    @Optional() private readonly storyboardLinter?: StoryboardLinterService,
   ) {}
 
   @Post()
@@ -40,7 +49,19 @@ export class ComicsController {
     status: 202,
     description: "Comic queued and workflow started",
   })
-  create(@Body() dto: CreateComicInputDto) {
+  create(
+    @Body() dto: CreateComicInputDto,
+    @Headers() headers?: Record<string, string | string[] | undefined>,
+  ) {
+    const key = extractIdempotencyKey(headers, dto);
+    if (this.idempotency && key) {
+      return this.idempotency.execute({
+        key,
+        scope: "create_comic",
+        payload: dto,
+        handler: () => this.comicsService.create(dto),
+      });
+    }
     return this.comicsService.create(dto);
   }
 
@@ -140,7 +161,17 @@ export class ComicsController {
   createVersion(
     @Param("id", new ParseUUIDPipe()) id: string,
     @Body() dto: CreateComicVersionInputDto,
+    @Headers() headers?: Record<string, string | string[] | undefined>,
   ) {
+    const key = extractIdempotencyKey(headers, dto);
+    if (this.idempotency && key) {
+      return this.idempotency.execute({
+        key,
+        scope: "create_version",
+        payload: { comicId: id, ...dto },
+        handler: () => this.comicVersionsService.createNewVersion(id, dto),
+      });
+    }
     return this.comicVersionsService.createNewVersion(id, dto);
   }
 
@@ -206,6 +237,40 @@ export class ComicsController {
       panelId,
       body,
     );
+  }
+
+  @Post(":id/versions/:versionId/lint")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Kiểm định chất lượng Storyboard (Tầng 1 Rules 0ms + Tầng 2 LLM Critique)",
+  })
+  lintStoryboardVersion(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+    @Body() body?: { mode?: "rules" | "full" },
+  ) {
+    if (!this.storyboardLinter) {
+      throw new Error("StoryboardLinterService is not available");
+    }
+    return this.storyboardLinter.lintVersion(id, versionId, body);
+  }
+
+  @Post(":id/versions/:versionId/auto-fix")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Tự sửa các khung bị lỗi ERROR/WARNING trong Storyboard (tối đa 2 vòng)",
+  })
+  autoFixStoryboardVersion(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Param("versionId", new ParseUUIDPipe()) versionId: string,
+    @Body() body?: { scope?: "auto" | "text_only" | "full" },
+  ) {
+    if (!this.storyboardLinter) {
+      throw new Error("StoryboardLinterService is not available");
+    }
+    return this.storyboardLinter.autoFixVersion(id, versionId, body);
   }
 
   @Post(":id/versions/:versionId/approve")

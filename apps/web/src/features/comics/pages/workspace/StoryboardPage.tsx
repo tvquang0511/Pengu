@@ -4,6 +4,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { penguReact } from "@/brand/events/pengu-bus";
 import { getStoryDirectionMeta } from "@/features/comics/config/story-directions";
+import {
+  StoryboardQualityBar,
+  type StoryboardLintReportDto,
+} from "@/features/comics/components/StoryboardQualityBar";
 import { useComicWorkspace } from "@/features/comics/context/ComicWorkspaceContext";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient, type ComicPanelDetail } from "@/lib/api";
@@ -537,6 +541,26 @@ export default function ComicStoryboardPage() {
       </div>
 
       {jsonImportBox}
+
+      {activeVersion && drafts.length > 0 && (
+        <div className="mb-4">
+          <StoryboardQualityBar
+            key={activeVersion.id}
+            comicId={comicId}
+            versionId={activeVersion.id}
+            initialReport={
+              ((activeVersion as unknown as Record<string, any>).metadata
+                ?.lintReport as StoryboardLintReportDto | undefined) ?? null
+            }
+            initialAutoFixCount={Number(
+              (activeVersion as unknown as Record<string, any>).metadata
+                ?.autoFixCount ?? 0,
+            )}
+            hasGeneratedImages={hasGeneratedImages}
+            onAutoFixed={refreshComic}
+          />
+        </div>
+      )}
 
       {hasGeneratedImages && (
         <div className="mb-4 border border-hairline bg-surface px-4 py-3 text-ink-secondary">

@@ -105,6 +105,35 @@ export const comicsApi = {
       },
     ),
 
+  lintStoryboardVersion: (
+    comicId: string,
+    versionId: string,
+    payload?: { mode?: "rules" | "full" },
+  ) =>
+    request<any>(`/comics/${comicId}/versions/${versionId}/lint`, {
+      method: "POST",
+      body: JSON.stringify(payload ?? { mode: "rules" }),
+    }),
+
+  autoFixStoryboardVersion: (
+    comicId: string,
+    versionId: string,
+    payload?: { scope?: "auto" | "text_only" | "full" },
+  ) =>
+    request<{
+      previousScore: number;
+      newScore: number;
+      passed: boolean;
+      scopeUsed: "text_only" | "full";
+      autoFixCount: number;
+      remainingRounds: number;
+      fixedPanelNumbers: number[];
+      lintReport: any;
+    }>(`/comics/${comicId}/versions/${versionId}/auto-fix`, {
+      method: "POST",
+      body: JSON.stringify(payload ?? { scope: "auto" }),
+    }),
+
   approveComic: (comicId: string) =>
     request<ComicDetailResponse>(`/comics/${comicId}/approve`, {
       method: "POST",
