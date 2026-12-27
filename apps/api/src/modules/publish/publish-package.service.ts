@@ -1,6 +1,16 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { StorageService } from "../../core/storage/storage.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
+import { AiCredentialsService } from "../ai/ai-credentials.service.js";
+import { AiUsageGuardService } from "../ai/ai-usage-guard.service.js";
+import {
+  buildFallbackSmartCaption,
+  buildSmartCaptionPrompt,
+  type CaptionPlatform,
+  type SmartCaptionPromptInput,
+  type SmartCaptionResult,
+} from "../ai/prompts/social-caption.prompt.js";
+import { BrandKitsService } from "../brand-kits/brand-kits.service.js";
 import { buildZipBuffer } from "./zip-builder.util.js";
 
 function slugifyFileName(raw: string, maxLen = 45): string {
@@ -23,9 +33,14 @@ function formatTimestampCompact(date = new Date()): string {
 
 @Injectable()
 export class PublishPackageService {
+  private readonly logger = new Logger(PublishPackageService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    @Optional() private readonly brandKits?: BrandKitsService,
+    @Optional() private readonly credentials?: AiCredentialsService,
+    @Optional() private readonly usageGuard?: AiUsageGuardService,
   ) {}
 
   async getPublishPackage(comicId: string, versionId?: string) {
@@ -99,8 +114,12 @@ export class PublishPackageService {
       ? storyMeta.discovery.score.tags
       : [];
 
+    const defaultKit = await this.brandKits?.getDefault().catch(() => null);
+    const brandHashtags = defaultKit?.hashtagBank ?? [];
+
     const hashtags = Array.from(
       new Set([
+        ...brandHashtags,
         "#truyentranh",
         "#chuyentinhbuon",
         "#tamsu",
@@ -115,7 +134,9 @@ export class PublishPackageService {
               .replace(/[^a-z0-9]/g, "")}`,
         ),
       ]),
-    ).filter((h) => h.length > 1);
+    )
+      .filter((h) => h.length > 1)
+      .slice(0, 10);
 
     const captionParts = [
       openingHook || comic.title,
@@ -169,6 +190,243 @@ export class PublishPackageService {
     return {
       fileName: `${stamp}_${titleSlug}_v${pkg.versionNumber}_${shortId}.zip`,
       buffer: buildZipBuffer(zipEntries),
+    };
+  }
+
+  private async buildCaptionContext(
+    comicId: string,
+    options: {
+      platform?: CaptionPlatform;
+      versionId?: string;
+      brandKitId?: string;
+      customNote?: string;
+    },
+  ): Promise<{
+    input: SmartCaptionPromptInput;
+    brandKitName: string;
+  }> {
+    const comic = await this.prisma.comic.findUnique({
+      where: { id: comicId },
+      include: {
+        story: true,
+        versions: {
+          orderBy: { versionNumber: "desc" },
+          include: {
+            panels: { orderBy: { panelNumber: "asc" } },
+          },
+        },
+      },
+    });
+    if (!comic) {
+      throw new NotFoundException(`Comic "${comicId}" not found`);
+    }
+
+    const version = options.versionId
+      ? comic.versions.find((v) => v.id === options.versionId) ?? comic.versions[0]
+      : comic.versions[0];
+
+    const brandKit = await this.brandKits
+      ?.findByIdOrDefault(options.brandKitId)
+      .catch(() => null);
+
+    const rawPlat = String(options.platform ?? "FACEBOOK").toUpperCase();
+    const platform: CaptionPlatform =
+      rawPlat === "INSTAGRAM" || rawPlat === "TIKTOK" ? rawPlat : "FACEBOOK";
+
+    const storyMeta =
+      (comic.story?.metadata as Record<string, any> | null) ?? {};
+    const openingHook: string | undefined =
+      storyMeta?.adaptation?.openingHook ?? comic.story?.summary ?? undefined;
+
+    const panelLines = (version?.panels ?? [])
+      .map((p) => {
+        const text = (p.narration ?? "").trim();
+        return text ? `Khung ${p.panelNumber}: ${text}` : "";
+      })
+      .filter(Boolean);
+
+    return {
+      brandKitName: brandKit?.name ?? "Pengu Truyện Tranh",
+      input: {
+        platform,
+        comicTitle: comic.title,
+        direction: comic.direction,
+        openingHook,
+        panelLines,
+        brandName: brandKit?.name,
+        toneOfVoice: brandKit?.toneOfVoice,
+        targetAudience: brandKit?.targetAudience ?? undefined,
+        hashtagBank: brandKit?.hashtagBank,
+        watermarkText: brandKit?.watermarkText ?? null,
+        customNote: options.customNote,
+      },
+    };
+  }
+
+  async getCaptionPrompt(
+    comicId: string,
+    options: {
+      platform?: CaptionPlatform;
+      versionId?: string;
+      brandKitId?: string;
+      customNote?: string;
+    },
+  ) {
+    const { input, brandKitName } = await this.buildCaptionContext(
+      comicId,
+      options,
+    );
+    const { systemInstruction, userPrompt } = buildSmartCaptionPrompt(input);
+    return {
+      comicId,
+      platform: input.platform,
+      brandKitName,
+      prompt: `${systemInstruction}\n\n---\n\n${userPrompt}`,
+    };
+  }
+
+  async generateSmartCaption(
+    comicId: string,
+    options: {
+      platform?: CaptionPlatform;
+      versionId?: string;
+      brandKitId?: string;
+      customNote?: string;
+    },
+  ): Promise<SmartCaptionResult & { brandKitName: string; provider: string }> {
+    const { input, brandKitName } = await this.buildCaptionContext(
+      comicId,
+      options,
+    );
+    const { systemInstruction, userPrompt } = buildSmartCaptionPrompt(input);
+
+    const byokOpenAi = this.credentials?.getCachedCredential("LLM", "openai");
+    const openAiKey =
+      byokOpenAi?.apiKey ||
+      (process.env.OPENAI_API_KEY ?? process.env.FITAI_API_KEY ?? "").trim();
+
+    if (openAiKey) {
+      await this.usageGuard?.assertWithinBudget({
+        category: "LLM",
+        provider: "openai",
+        operation: "caption",
+      });
+
+      const baseUrl = (
+        byokOpenAi?.baseUrl ||
+        process.env.OPENAI_BASE_URL ||
+        "https://api.openai.com/v1"
+      )
+        .trim()
+        .replace(/\/$/, "");
+      const model = (
+        byokOpenAi?.model ||
+        process.env.OPENAI_MODEL ||
+        "gpt-4o-mini"
+      ).trim();
+
+      const startedAt = Date.now();
+      try {
+        const res = await fetch(`${baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${openAiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: "system", content: systemInstruction },
+              { role: "user", content: userPrompt },
+            ],
+            temperature: 0.65,
+            max_tokens: 700,
+          }),
+          signal: AbortSignal.timeout(25_000),
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const json = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+          usage?: { prompt_tokens?: number; completion_tokens?: number };
+        };
+        const rawText = (json?.choices?.[0]?.message?.content ?? "")
+          .replace(/<think>[\s\S]*?<\/think>/gi, "")
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+
+        await this.usageGuard?.recordUsage({
+          category: "LLM",
+          provider: "openai",
+          model,
+          operation: "caption",
+          keySource: byokOpenAi ? "BYOK" : "SYSTEM_ENV",
+          inputTokens:
+            json?.usage?.prompt_tokens ??
+            Math.ceil((systemInstruction.length + userPrompt.length) / 3.8),
+          outputTokens:
+            json?.usage?.completion_tokens ?? Math.ceil(rawText.length / 3.8),
+          durationMs: Date.now() - startedAt,
+          status: "OK",
+          comicId,
+        });
+
+        const start = rawText.indexOf("{");
+        const end = rawText.lastIndexOf("}");
+        if (start !== -1 && end > start) {
+          const parsed = JSON.parse(rawText.slice(start, end + 1)) as Record<
+            string,
+            unknown
+          >;
+          const hook = String(parsed.hook ?? "").trim() || input.comicTitle;
+          const body = String(parsed.body ?? "").trim();
+          const cta = String(parsed.cta ?? "").trim();
+          const hashtags = Array.isArray(parsed.hashtags)
+            ? (parsed.hashtags as unknown[])
+                .map((h) => String(h ?? "").trim())
+                .filter(Boolean)
+                .map((h) => (h.startsWith("#") ? h : `#${h}`))
+            : [];
+          const fullCaption = [hook, body, cta, hashtags.join(" ")]
+            .filter(Boolean)
+            .join("\n\n");
+
+          return {
+            platform: input.platform,
+            brandKitName,
+            provider: `openai:${model}`,
+            hook,
+            body,
+            cta,
+            hashtags,
+            fullCaption,
+          };
+        }
+      } catch (err) {
+        await this.usageGuard?.recordUsage({
+          category: "LLM",
+          provider: "openai",
+          model,
+          operation: "caption",
+          durationMs: Date.now() - startedAt,
+          status: "FAILED",
+          errorMessage: err instanceof Error ? err.message : String(err),
+          comicId,
+        });
+        this.logger.warn(
+          `generateSmartCaption LLM fallback: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+
+    const fallback = buildFallbackSmartCaption(input);
+    return {
+      ...fallback,
+      brandKitName,
+      provider: "fallback",
     };
   }
 }

@@ -2,8 +2,10 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
+  Optional,
   Param,
   ParseUUIDPipe,
   Post,
@@ -12,6 +14,11 @@ import {
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
+import {
+  extractIdempotencyKey,
+  IdempotencyService,
+} from "../../core/idempotency/idempotency.service.js";
+import type { CaptionPlatform } from "../ai/prompts/social-caption.prompt.js";
 import { PublishPackageService } from "./publish-package.service.js";
 import { SocialPublishService } from "./social-publish.service.js";
 
@@ -21,6 +28,7 @@ export class PublishController {
   constructor(
     private readonly publishService: PublishPackageService,
     private readonly socialPublishService: SocialPublishService,
+    @Optional() private readonly idempotency?: IdempotencyService,
   ) {}
 
   @Get("comics/:id/publish-package")
@@ -54,6 +62,43 @@ export class PublishController {
     res.send(exported.buffer);
   }
 
+  @Post("comics/:id/captions")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Sinh Smart Caption + CTA + Hashtags chuẩn riêng cho Facebook / Instagram / TikTok theo Brand Kit",
+  })
+  generateSmartCaption(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body()
+    body?: {
+      platform?: CaptionPlatform;
+      versionId?: string;
+      brandKitId?: string;
+      customNote?: string;
+    },
+  ) {
+    return this.publishService.generateSmartCaption(id, body ?? {});
+  }
+
+  @Get("comics/:id/caption-prompt")
+  @ApiOperation({
+    summary:
+      "Tạo Prompt Copy-Paste để sinh Caption miễn phí qua ChatGPT / Gemini Web",
+  })
+  getCaptionPrompt(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Query("platform") platform?: CaptionPlatform,
+    @Query("versionId") versionId?: string,
+    @Query("brandKitId") brandKitId?: string,
+  ) {
+    return this.publishService.getCaptionPrompt(id, {
+      platform,
+      versionId,
+      brandKitId,
+    });
+  }
+
   @Post("comics/:id/social-publish")
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
@@ -63,7 +108,17 @@ export class PublishController {
   createSocialPublishJobs(
     @Param("id", new ParseUUIDPipe()) id: string,
     @Body() body: Record<string, unknown>,
+    @Headers() headers?: Record<string, string | string[] | undefined>,
   ) {
+    const key = extractIdempotencyKey(headers, body);
+    if (this.idempotency && key) {
+      return this.idempotency.execute({
+        key,
+        scope: "social_publish",
+        payload: { comicId: id, ...body },
+        handler: () => this.socialPublishService.createPublishJobs(id, body),
+      });
+    }
     return this.socialPublishService.createPublishJobs(id, body);
   }
 
