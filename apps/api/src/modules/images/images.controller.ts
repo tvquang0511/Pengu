@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   NotFoundException,
@@ -15,6 +16,10 @@ import {
 } from "@nestjs/common";
 import { ApiBody, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
+import {
+  extractIdempotencyKey,
+  IdempotencyService,
+} from "../../core/idempotency/idempotency.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { ImageQueueService } from "../../queue/image-queue.service.js";
 import {
@@ -33,6 +38,7 @@ export class ImagesController {
     private readonly imageService: ImageGenerationService,
     private readonly imageQueue: ImageQueueService,
     @Optional() private readonly panelUpload?: PanelUploadService,
+    @Optional() private readonly idempotency?: IdempotencyService,
   ) {}
 
   @Get("images/status")
@@ -139,38 +145,53 @@ export class ImagesController {
   async generateVersionImages(
     @Param("id", new ParseUUIDPipe()) id: string,
     @Param("versionId", new ParseUUIDPipe()) versionId: string,
-    @Body() body?: { provider?: RequestedImageProvider },
+    @Body()
+    body?: { provider?: RequestedImageProvider; idempotencyKey?: string },
+    @Headers() headers?: Record<string, string | string[] | undefined>,
   ) {
-    const version = await this.prisma.comicVersion.findUnique({
-      where: { id: versionId },
-      include: {
-        panels: {
-          orderBy: { panelNumber: "asc" },
+    const run = async () => {
+      const version = await this.prisma.comicVersion.findUnique({
+        where: { id: versionId },
+        include: {
+          panels: {
+            orderBy: { panelNumber: "asc" },
+          },
         },
-      },
-    });
+      });
 
-    if (!version || version.comicId !== id) {
-      throw new NotFoundException(
-        `ComicVersion "${versionId}" not found for Comic "${id}"`,
-      );
-    }
+      if (!version || version.comicId !== id) {
+        throw new NotFoundException(
+          `ComicVersion "${versionId}" not found for Comic "${id}"`,
+        );
+      }
 
-    if (version.panels.length === 0) {
-      throw new BadRequestException("No panels found in this ComicVersion");
-    }
+      if (version.panels.length === 0) {
+        throw new BadRequestException("No panels found in this ComicVersion");
+      }
 
-    const provider = body?.provider ?? "auto";
-    for (const panel of version.panels) {
-      await this.imageQueue.enqueuePanelImage(panel.id, { provider });
-    }
+      const provider = body?.provider ?? "auto";
+      for (const panel of version.panels) {
+        await this.imageQueue.enqueuePanelImage(panel.id, { provider });
+      }
 
-    return {
-      comicId: id,
-      comicVersionId: versionId,
-      queuedPanels: version.panels.length,
-      status: "QUEUED",
+      return {
+        comicId: id,
+        comicVersionId: versionId,
+        queuedPanels: version.panels.length,
+        status: "QUEUED",
+      };
     };
+
+    const key = extractIdempotencyKey(headers, body);
+    if (this.idempotency && key) {
+      return this.idempotency.execute({
+        key,
+        scope: "generate_images",
+        payload: { comicId: id, versionId, provider: body?.provider ?? "auto" },
+        handler: run,
+      });
+    }
+    return run();
   }
 
   @Post("panels/:id/regenerate")

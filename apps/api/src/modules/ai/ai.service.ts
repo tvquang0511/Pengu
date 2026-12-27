@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { AiCredentialsService } from "./ai-credentials.service.js";
+import { AiUsageGuardService } from "./ai-usage-guard.service.js";
 import type {
   LlmAdaptationOutput,
   LlmLocalizationOutput,
@@ -41,6 +42,7 @@ export class AiService {
     private readonly openAiProvider: OpenAiLlmProvider,
     private readonly fallbackProvider: FallbackLlmProvider,
     @Optional() private readonly credentials?: AiCredentialsService,
+    @Optional() private readonly usageGuard?: AiUsageGuardService,
   ) {}
 
   getProviderStatus() {
@@ -162,12 +164,22 @@ export class AiService {
     requestedProvider: RequestedLlmProvider,
     taskDescription: string,
     executor: (provider: LlmProvider) => Promise<T>,
+    operation = "llm_call",
   ): Promise<T> {
     const chain = this.buildProviderChain(requestedProvider);
     let lastError: unknown;
 
+    if (chain[0] && chain[0].name !== "fallback") {
+      await this.usageGuard?.assertWithinBudget({
+        category: "LLM",
+        provider: chain[0].name,
+        operation,
+      });
+    }
+
     for (let i = 0; i < chain.length; i++) {
       const provider = chain[i];
+      const startedAt = Date.now();
       try {
         if (i === 0) {
           this.logger.log(`${taskDescription} using provider "${provider.name}"`);
@@ -176,9 +188,36 @@ export class AiService {
             `${taskDescription}: retrying with fallback provider "${provider.name}"`,
           );
         }
-        return await executor(provider);
+        const output = await executor(provider);
+        const telemetry = (output as { telemetry?: Record<string, any> })?.telemetry;
+        const keySource =
+          (provider.name === "openai" || provider.name === "gemini") &&
+          this.credentials?.getCachedCredential("LLM", provider.name)
+            ? "BYOK"
+            : "SYSTEM_ENV";
+        await this.usageGuard?.recordUsage({
+          category: "LLM",
+          provider: provider.name,
+          model: String(telemetry?.model ?? provider.name),
+          operation,
+          keySource,
+          inputTokens: Number(telemetry?.inputTokens ?? 0),
+          outputTokens: Number(telemetry?.outputTokens ?? 0),
+          durationMs: Number(telemetry?.latencyMs ?? Date.now() - startedAt),
+          status: "OK",
+        });
+        return output;
       } catch (error) {
         lastError = error;
+        await this.usageGuard?.recordUsage({
+          category: "LLM",
+          provider: provider.name,
+          model: provider.name,
+          operation,
+          durationMs: Date.now() - startedAt,
+          status: "FAILED",
+          errorMessage: error instanceof Error ? error.message : String(error),
+        });
         this.logger.warn(
           `Provider "${provider.name}" failed for ${taskDescription} (${(error as Error).message}).`,
         );

@@ -87,6 +87,7 @@ model ArtStyle {
   isActive       Boolean     @default(true)
   characters     Character[]
   comics         Comic[]
+  brandKits      BrandKit[]
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
@@ -162,6 +163,7 @@ model ComicVersion {
   totalPanels   Int      @default(0)
   canvasWidth   Int      @default(1080)
   canvasHeight  Int      @default(1350)
+  metadata      Json     @default("{}")
 
   comic       Comic        @relation(fields: [comicId], references: [id], onDelete: Cascade)
   panels      Panel[]
@@ -387,6 +389,78 @@ model AiCredential {
   @@map("ai_credentials")
 }
 
+model AiUsageAudit {
+  id            String   @id @default(uuid()) @db.Uuid
+  ownerId       String   @default("default") @db.VarChar(100)
+  category      String   @db.VarChar(20)
+  provider      String   @db.VarChar(40)
+  model         String   @db.VarChar(150)
+  operation     String   @db.VarChar(60)
+  keySource     String   @default("SYSTEM_ENV") @db.VarChar(20)
+  inputTokens   Int      @default(0)
+  outputTokens  Int      @default(0)
+  imageCount    Int      @default(0)
+  estimatedUsd  Float    @default(0)
+  durationMs    Int      @default(0)
+  status        String   @default("OK") @db.VarChar(20)
+  errorMessage  String?  @db.Text
+  correlationId String?  @db.VarChar(100)
+  comicId       String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([category, provider, createdAt])
+  @@index([correlationId])
+  @@map("ai_usage_audits")
+}
+
+model IdempotencyRecord {
+  id           String   @id @default(uuid()) @db.Uuid
+  ownerId      String   @default("default") @db.VarChar(100)
+  key          String   @unique @db.VarChar(180)
+  scope        String   @db.VarChar(80)
+  requestHash  String   @db.VarChar(64)
+  status       String   @default("IN_PROGRESS") @db.VarChar(20)
+  statusCode   Int      @default(200)
+  responseJson Json?
+  errorMessage String?  @db.Text
+  lockedUntil  DateTime
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([scope, createdAt])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}
+
+model BrandKit {
+  id                        String   @id @default(uuid()) @db.Uuid
+  ownerId                   String   @default("default") @db.VarChar(100)
+  name                      String   @db.VarChar(120)
+  tagline                   String?  @db.VarChar(250)
+  toneOfVoice               String   @default("Ấm áp, đồng cảm, đời thường, sâu sắc nhưng không giáo điều") @db.Text
+  targetAudience            String?  @db.VarChar(250)
+  defaultDirection          String   @default("SYMBOLIC_ABSTRACT") @db.VarChar(40)
+  defaultArtStyleId         String?  @db.Uuid
+  defaultPanelCount         Int      @default(8)
+  watermarkText             String?  @db.VarChar(80)
+  hashtagBank               Json     @default("[]")
+  defaultFacebookAccountId  String?  @db.Uuid
+  defaultInstagramAccountId String?  @db.Uuid
+  postingNotes              String?  @db.Text
+  isDefault                 Boolean  @default(false)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  defaultArtStyle         ArtStyle?      @relation(fields: [defaultArtStyleId], references: [id], onDelete: SetNull)
+  defaultFacebookAccount  SocialAccount? @relation("BrandKitFacebook", fields: [defaultFacebookAccountId], references: [id], onDelete: SetNull)
+  defaultInstagramAccount SocialAccount? @relation("BrandKitInstagram", fields: [defaultInstagramAccountId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, isDefault])
+  @@map("brand_kits")
+}
+
 enum SocialPlatform {
   FACEBOOK
   INSTAGRAM
@@ -415,7 +489,9 @@ model SocialAccount {
   metadata              Json           @default("{}")
   isActive              Boolean        @default(true)
 
-  publishJobs PublishJob[]
+  publishJobs        PublishJob[]
+  facebookBrandKits  BrandKit[]   @relation("BrandKitFacebook")
+  instagramBrandKits BrandKit[]   @relation("BrandKitInstagram")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

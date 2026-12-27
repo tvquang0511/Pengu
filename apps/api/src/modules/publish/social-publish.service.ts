@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -23,6 +24,8 @@ const CreateSocialPublishSchema = z.object({
   accountIds: z.array(z.string().uuid()).min(1).max(10),
   caption: z.string().max(4000).optional(),
   scheduledAt: z.string().datetime().optional().nullable(),
+  forceRepublish: z.boolean().optional(),
+  idempotencyKey: z.string().max(120).optional(),
 });
 
 export interface SocialPublishQueuePayload {
@@ -88,6 +91,31 @@ export class SocialPublishService {
       throw new BadRequestException(
         "Không tìm thấy URL ảnh công khai hợp lệ cho các trang đã render.",
       );
+    }
+
+    // Domain-level duplicate publish guard (prevents double-posting same version to same page)
+    if (!dto.forceRepublish) {
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60_000);
+      const existingActive = await this.prisma.publishJob.findFirst({
+        where: {
+          comicVersionId: pkg.comicVersionId,
+          socialAccountId: { in: dto.accountIds },
+          OR: [
+            { status: { in: ["SCHEDULED", "PUBLISHING"] } },
+            { status: "PUBLISHED", publishedAt: { gte: tenMinutesAgo } },
+          ],
+        },
+        include: { socialAccount: { select: { displayName: true } } },
+      });
+
+      if (existingActive) {
+        throw new ConflictException({
+          errorCode: "DUPLICATE_SOCIAL_PUBLISH",
+          retryable: false,
+          existingJobId: existingActive.id,
+          message: `Phiên bản này đã có lệnh đăng (${existingActive.status}) lên "${existingActive.socialAccount?.displayName ?? existingActive.socialAccountId}". Truyền forceRepublish: true nếu muốn đăng lại.`,
+        });
+      }
     }
 
     const accounts = await this.prisma.socialAccount.findMany({

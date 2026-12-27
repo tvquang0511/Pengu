@@ -1,4 +1,6 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
+import { AiCredentialsService } from "../ai/ai-credentials.service.js";
+import { AiUsageGuardService } from "../ai/ai-usage-guard.service.js";
 import type {
   GenerateImageRequest,
   GenerateImageResponse,
@@ -37,6 +39,8 @@ export class ImageGenerationService {
     @Optional() private readonly pollinationsProvider?: PollinationsImageProvider,
     @Optional() private readonly huggingFaceProvider?: HuggingFaceImageProvider,
     @Optional() private readonly togetherProvider?: TogetherImageProvider,
+    @Optional() private readonly usageGuard?: AiUsageGuardService,
+    @Optional() private readonly credentials?: AiCredentialsService,
   ) {}
 
   private getProviderMap(): Record<
@@ -123,13 +127,55 @@ export class ImageGenerationService {
       requestedProvider === "auto" &&
       !VALID_EXPLICIT_PROVIDERS.has(envPreferred as ImageProviderName);
 
+    await this.usageGuard?.assertWithinBudget({
+      category: "IMAGE",
+      provider: requestedProvider,
+      operation: "image_gen",
+    });
+
+    const recordAttempt = async (
+      providerName: string,
+      startedAt: number,
+      ok: boolean,
+      model?: string,
+      error?: unknown,
+    ) => {
+      const keySource =
+        (providerName === "cloudflare" ||
+          providerName === "huggingface" ||
+          providerName === "together") &&
+        this.credentials?.getCachedCredential("IMAGE", providerName)
+          ? "BYOK"
+          : "SYSTEM_ENV";
+      await this.usageGuard?.recordUsage({
+        category: "IMAGE",
+        provider: providerName,
+        model: model ?? providerName,
+        operation: "image_gen",
+        keySource,
+        imageCount: ok ? 1 : 0,
+        durationMs: Date.now() - startedAt,
+        status: ok ? "OK" : "FAILED",
+        errorMessage: error instanceof Error ? error.message : error ? String(error) : null,
+      });
+    };
+
     if (isAutoMode) {
       const chain = this.getAutoCascadeChain();
       for (const provider of chain) {
+        const startedAt = Date.now();
         this.logger.log(`Generating image via provider "${provider.name}"`);
         try {
-          return await provider.generateImage(request);
+          const out = await provider.generateImage(request);
+          await recordAttempt(
+            provider.name,
+            startedAt,
+            true,
+            (out as { modelName?: string }).modelName ?? provider.name,
+          );
+          return out;
         } catch (error) {
+          await recordAttempt(provider.name, startedAt, false, undefined, error);
           this.logger.warn(
             `Image provider "${provider.name}" failed (${(error as Error).message}). Trying next available provider...`,
           );
