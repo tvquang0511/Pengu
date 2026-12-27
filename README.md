@@ -24,7 +24,7 @@
 
 ---
 
-## 🎯 1. Tổng quan & Giá trị cốt lõi
+## 1. Tổng quan & Giá trị cốt lõi
 
 **Pengu** (*StoryCanvas*) là một nền tảng sản xuất **truyện tranh ngắn & visual carousel** ứng dụng AI theo kiến trúc **Human-in-the-Loop (Hybrid Automation)**.
 
@@ -35,14 +35,14 @@ Thay vì phải làm thủ công qua 6–7 công cụ rời rạc (tìm ý tư�
 
 > **Trạng thái dự án:** Toàn bộ 6 chặng sản xuất cốt lõi từ **Săn truyện → Chấm điểm & Dịch song ngữ → Chuyển thể 6 hướng kể chuyện → Sinh ảnh Hybrid → Render 1080×1350 → Tự động đăng Facebook/Instagram** đã hoàn thiện và chạy thực tế. Chặng cuối duy nhất đang nằm trên roadmap là lớp **Autonomous Agent Harness & `tool_call`** để tự động hóa hoàn toàn không cần chạm tay.
 
-<!-- 📸 SCREENSHOT 01: Toàn cảnh Dashboard (01 Tổng quan) -->
-> **📸 [CHỖ CHÈN ẢNH 01 — Dashboard Tổng quan]**
+<!-- SCREENSHOT 01: Toàn cảnh Dashboard (01 Tổng quan) -->
+> ** [CHỖ CHÈN ẢNH 01 — Dashboard Tổng quan]**
 > Chụp toàn màn hình trang **01 Tổng quan** (nền Paper sáng hoặc Dark Ink, có linh vật Pengu nổi ở góc và các thẻ thống kê pipeline) → lưu tại `docs/assets/01-dashboard-overview.png` rồi thay dòng dưới thành:
 > `![Pengu Dashboard Overview](./docs/assets/01-dashboard-overview.png)`
 
 ---
 
-## 🔄 2. End-to-End Production Pipeline
+## 2. End-to-End Production Pipeline
 
 Mỗi bộ truyện trong Pengu đi qua **6 chặng sản xuất có kiểm soát**, kết hợp xử lý bất đồng bộ qua **BullMQ** và các điểm duyệt biên tập linh hoạt:
 
@@ -73,7 +73,7 @@ flowchart LR
 
 ---
 
-## ✨ 3. Các tính năng nổi bật
+## 3. Các tính năng nổi bật
 
 ### 3.1. Săn truyện đa kênh & Trend Radar (`02 Săn truyện`)
 Hệ thống thu thập tín hiệu nội dung thông minh, tổ chức gọn gàng thành 3 không gian: **Hộp duyệt (Inbox)**, **Trend Radar** và **Kho nguồn (Sources)**:
@@ -86,8 +86,8 @@ Hệ thống thu thập tín hiệu nội dung thông minh, tổ chức gọn g�
   - **Story Seed Matrix Studio:** Sinh ý tưởng gốc theo ma trận chủ đề × bối cảnh × cảm xúc.
 - **Lọc trùng 3 lớp (3-Layer Deduplication):** Chuẩn hóa URL → Hash nội dung SHA-256 → So khớp độ tương đồng tiêu đề Jaccard, đảm bảo Hộp duyệt không bao giờ bị rác.
 
-<!-- 📸 SCREENSHOT 02: Hộp duyệt Săn truyện & Trend Radar -->
-> **📸 [CHỖ CHÈN ẢNH 02 — Săn truyện: Hộp duyệt & Trend Radar]**
+<!-- SCREENSHOT 02: Hộp duyệt Săn truyện & Trend Radar -->
+> ** [CHỖ CHÈN ẢNH 02 — Săn truyện: Hộp duyệt & Trend Radar]**
 > Chụp 1 ảnh tab **Hộp duyệt** (hiển thị danh sách ứng viên + điểm AI + đề xuất hướng kể chuyện) và 1 ảnh tab **Trend Radar** (giao diện 2 cột danh sách Run bên trái + thẻ phân tích View/Share/Hook bên phải) → lưu tại:
 > - `docs/assets/02-discovery-inbox.png`
 > - `docs/assets/03-trend-radar.png`
@@ -99,8 +99,8 @@ Hệ thống thu thập tín hiệu nội dung thông minh, tổ chức gọn g�
 - **Advisory Direction & Panel Recommendation:** Tự động chấm `fitScore` và đề xuất Top-2 hướng kể chuyện kèm số khung tranh lý tưởng (`recommendedPanels`), có cơ chế heuristic `0ms` dự phòng nếu chưa gọi LLM. Người dùng luôn là người ra quyết định cuối cùng.
 - **Bàn duyệt dịch song ngữ (Side-by-Side Bilingual Review):** Dịch các truyện tiếng Anh dài bằng kỹ thuật chia chunk giữ nguyên mạch cảm xúc; lưu bản dịch tách biệt hoàn toàn với bản gốc và yêu cầu xác nhận bản quyền trước khi đưa vào sản xuất.
 
-<!-- 📸 SCREENSHOT 03: Bàn duyệt dịch song ngữ & Đề xuất Direction -->
-> **📸 [CHỖ CHÈN ẢNH 03 — Bàn duyệt dịch song ngữ]**
+<!-- SCREENSHOT 03: Bàn duyệt dịch song ngữ & Đề xuất Direction -->
+> ** [CHỖ CHÈN ẢNH 03 — Bàn duyệt dịch song ngữ]**
 > Chụp màn hình chi tiết một ứng viên tiếng Anh đã dịch xong (hiển thị 2 cột Gốc ↔ Bản dịch tiếng Việt + badge gợi ý Direction & số khung) → lưu tại `docs/assets/04-bilingual-review.png`.
 
 ---
@@ -119,8 +119,8 @@ Một điểm nhấn kiến trúc quan trọng của Pengu là **tách biệt ho
 
 Mỗi `ArtStyle` khai báo danh sách `supportedDirections` nên việc mở rộng hướng kể chuyện thứ 7, thứ 8 sau này chỉ cần đăng ký thêm một plugin mới mà không phải sửa lõi hệ thống.
 
-<!-- 📸 SCREENSHOT 04: Chọn Hướng kể chuyện & Phong cách trong Chi tiết Truyện -->
-> **📸 [CHỖ CHÈN ẢNH 04 — Bộ chọn 6 Hướng kể chuyện × Phong cách]**
+<!-- SCREENSHOT 04: Chọn Hướng kể chuyện & Phong cách trong Chi tiết Truyện -->
+> ** [CHỖ CHÈN ẢNH 04 — Bộ chọn 6 Hướng kể chuyện × Phong cách]**
 > Chụp màn hình tạo Comic từ Kho truyện (có thẻ 6 Direction, badge AI gợi ý `fitScore` + số khung đề xuất, và danh sách ArtStyle tự lọc theo Direction) → lưu tại `docs/assets/05-direction-style-picker.png`.
 
 ---
@@ -133,8 +133,8 @@ Pengu được thiết kế thực dụng để tối ưu chi phí vận hành m
 - **Chrome Extension Bridge (`tools/web-ai-assistant-extension`):** Tiện ích trình duyệt tự động kết nối giữa giao diện Pengu và tab Gemini/ChatGPT Web để nạp prompt, nhận ảnh AI sinh ra và **đẩy ngược thẳng về đúng khung tranh trên Pengu với chi phí $0**.
 - **2 chế độ xử lý chữ:** Cho phép chỉnh sửa lời thoại trực tiếp ở bước Vẽ tranh, hoặc bật tùy chọn nhúng chữ thẳng vào prompt để AI vẽ luôn chữ (bỏ qua bước render hậu kỳ).
 
-<!-- 📸 SCREENSHOT 05: Xưởng Comic (Storyboard / Vẽ tranh / Extension Bridge) -->
-> **📸 [CHỖ CHÈN ẢNH 05 — Xưởng Comic & Chrome Extension Bridge]**
+<!-- SCREENSHOT 05: Xưởng Comic (Storyboard / Vẽ tranh / Extension Bridge) -->
+> ** [CHỖ CHÈN ẢNH 05 — Xưởng Comic & Chrome Extension Bridge]**
 > Chụp giao diện **04 Xưởng Comic** hiển thị danh sách khung tranh, nút Sửa lời, nút Copy Prompt / Nhập JSON, và thanh điều khiển kết nối Chrome Extension → lưu tại `docs/assets/06-comic-workspace.png`.
 
 ---
@@ -145,8 +145,8 @@ Pengu được thiết kế thực dụng để tối ưu chi phí vận hành m
 - **Chế độ Borderless Whitespace-Preserving (cho Symbolic Doodle):** Tự động đặt chữ vào vùng trắng (`TEXT_TOP` / `TEXT_CENTER` / `TEXT_BOTTOM`) không đóng khung cứng, không phóng nhỏ méo tranh.
 - **Quản lý phiên bản & dọn rác thông minh:** Tự đồng bộ ảnh bìa khi re-render phiên bản mới và dọn dẹp file mồ côi trên Object Storage (S3/MinIO/R2).
 
-<!-- 📸 SCREENSHOT 06: Thành phẩm thực tế 1080x1350 (Character Comic & Symbolic Doodle) -->
-> **📸 [CHỖ CHÈN ẢNH 06 — Bộ slide thành phẩm `1080×1350`]**
+<!-- SCREENSHOT 06: Thành phẩm thực tế 1080x1350 (Character Comic & Symbolic Doodle) -->
+> ** [CHỖ CHÈN ẢNH 06 — Bộ slide thành phẩm `1080×1350`]**
 > Ghép hoặc chèn 2–3 slide thành phẩm thực tế đẹp nhất của bạn (1 bộ **Character Comic** và 1 bộ **Symbolic Abstract Doodle** có chữ tiếng Việt viết tay) → lưu tại:
 > - `docs/assets/07-sample-output-character.png`
 > - `docs/assets/08-sample-output-doodle.png`
@@ -157,13 +157,13 @@ Pengu được thiết kế thực dụng để tối ưu chi phí vận hành m
 - **Meta Auto-Publish & Native Scheduling:** Kết nối trực tiếp **Facebook Page** (đăng bài nhiều ảnh) và **Instagram Business** (Carousel tối đa 10 ảnh) qua Meta Graph API v21+, hỗ trợ đăng ngay hoặc hẹn giờ native, theo dõi trạng thái qua BullMQ và mã hóa toàn bộ Access Token bằng **AES-256-GCM**.
 - **Event-Driven Pengu Mascot:** Linh vật chim cánh cụt Pengu có thể kéo-thả tự do trên màn hình, tự động đổi biểu cảm và lời thoại theo từng sự kiện hoàn thành trong pipeline (săn truyện xong, dịch xong, render xong, đăng bài thành công...).
 
-<!-- 📸 SCREENSHOT 07: Bảng Xuất bản Meta FB/IG & Linh vật Pengu -->
-> **📸 [CHỖ CHÈN ẢNH 07 — Xuất bản Facebook/Instagram & Mascot Pengu]**
+<!-- SCREENSHOT 07: Bảng Xuất bản Meta FB/IG & Linh vật Pengu -->
+> ** [CHỖ CHÈN ẢNH 07 — Xuất bản Facebook/Instagram & Mascot Pengu]**
 > Chụp màn hình modal/panel **Xuất bản** (hiển thị tài khoản FB/IG đã kết nối, preview caption + lịch sử đăng) và góc màn hình có linh vật Pengu đang hiện lời thoại → lưu tại `docs/assets/09-publish-and-mascot.png`.
 
 ---
 
-## 🏗️ 4. Kiến trúc hệ thống & Tech Stack
+## 4. Kiến trúc hệ thống & Tech Stack
 
 ### Sơ đồ triển khai (Production Topology)
 
@@ -216,7 +216,7 @@ flowchart TB
 
 ---
 
-## 📁 5. Cấu trúc Monorepo
+## 5. Cấu trúc Monorepo
 
 ```text
 story-canvas/
@@ -244,7 +244,7 @@ story-canvas/
 
 ---
 
-## 🚀 6. Cài đặt & Chạy Local
+## 6. Cài đặt & Chạy Local
 
 ### Yêu cầu môi trường
 - **Node.js** `>= 22.12`
@@ -289,7 +289,7 @@ pnpm typecheck:web
 ```
 
 <details>
-<summary><strong>🔑 Danh sách biến môi trường chính (nhấn để mở rộng)</strong></summary>
+<summary><strong> Danh sách biến môi trường chính (nhấn để mở rộng)</strong></summary>
 
 | Nhóm | Biến môi trường tiêu biểu | Ghi chú |
 | :--- | :--- | :--- |
@@ -303,13 +303,13 @@ pnpm typecheck:web
 
 ---
 
-## 📸 7. Checklist ảnh chụp màn hình cần bổ sung
+## 7. Checklist ảnh chụp màn hình cần bổ sung
 
-> 💡 *Ghi chú dành cho chủ dự án:* Khi chụp màn hình xong, bạn chỉ cần lưu ảnh vào thư mục `docs/assets/` theo đúng tên file dưới đây và thay thế các khối blockquote `📸 [CHỖ CHÈN ẢNH ...]` ở trên thành cú pháp `![Mô tả](./docs/assets/<tên-file>)`, sau đó có thể xóa mục 7 này trước khi public portfolio.
+ *Ghi chú dành cho chủ dự án:* Khi chụp màn hình xong, bạn chỉ cần lưu ảnh vào thư mục `docs/assets/` theo đúng tên file dưới đây và thay thế các khối blockquote ` [CHỖ CHÈN ẢNH ...]` ở trên thành cú pháp `![Mô tả](./docs/assets/<tên-file>)`, sau đó có thể xóa mục 7 này trước khi public portfolio.
 
 | STT | Tên file trong `docs/assets/` | Nội dung nên chụp | Tỷ lệ gợi ý |
 | :---: | :--- | :--- | :---: |
-| 01 | `pengu-readme-banner.jpg` | ✅ **Đã tạo sẵn** — Banner tổng quan kiến trúc & pipeline | `16:9` |
+| 01 | `pengu-readme-banner.jpg` | **Đã tạo sẵn** — Banner tổng quan kiến trúc & pipeline | `16:9` |
 | 02 | `01-dashboard-overview.png` | Trang `01 Tổng quan` (Paper theme + Mascot Pengu) | `16:9` |
 | 03 | `02-discovery-inbox.png` | Trang `02 Săn truyện` → Tab Hộp duyệt (có điểm AI & badge) | `16:9` |
 | 04 | `03-trend-radar.png` | Trang `02 Săn truyện` → Tab Trend Radar (layout 2 cột) | `16:9` |
@@ -322,7 +322,7 @@ pnpm typecheck:web
 
 ---
 
-## 🗺️ 8. Roadmap — Bước tiếp theo: Agent Harness & `tool_call`
+## 8. Roadmap — Bước tiếp theo: Agent Harness & `tool_call`
 
 Hiện tại toàn bộ nền tảng sản xuất (Discovery, Scoring, Translation, 6-Direction Engine, Hybrid Art, Sharp Renderer, Meta Auto-Publish) đã sẵn sàng vận hành. Giai đoạn tiếp theo tập trung vào **lớp tự động hóa hoàn toàn (Full Autonomy)**:
 
@@ -337,7 +337,7 @@ Hiện tại toàn bộ nền tảng sản xuất (Discovery, Scoring, Translati
 
 ---
 
-## 📚 9. Tài liệu kỹ thuật liên quan
+## 9. Tài liệu kỹ thuật liên quan
 
 - **Kiến trúc & Schema:** [Architecture & Monorepo](./docs/overview/architecture-and-monorepo.md) • [Database Schema](./docs/overview/database-schema.md) • [Queue & Worker Lifecycle](./docs/flow/queue-and-worker-lifecycle.md)
 - **Pipeline & Tính năng:** [E2E Flow & Status](./docs/pipeline/e2e-flow-and-status.md) • [Pengu Mascot System](./docs/features/pengu-mascot-system.md)
