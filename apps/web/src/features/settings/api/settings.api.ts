@@ -23,7 +23,136 @@ export interface AiCredentialDto {
   updatedAt: string;
 }
 
+export interface AiUsageSummaryDto {
+  windowStartIso: string;
+  resetHourUtc: number;
+  dailyBudgetUsd: number;
+  todaySpentUsd: number;
+  remainingBudgetUsd: number;
+  percentBudgetUsed: number;
+  dailyMaxImages: number;
+  todayImages: number;
+  todayTokens: number;
+  todayCalls: number;
+  maxCallsPerRun: number;
+  monthSpentUsd: number;
+  isWarning: boolean;
+  isBlocked: boolean;
+  byProvider: Array<{
+    provider: string;
+    category: string;
+    calls: number;
+    tokens: number;
+    images: number;
+    usd: number;
+  }>;
+  recentLogs: Array<{
+    id: string;
+    category: string;
+    provider: string;
+    model: string;
+    operation: string;
+    inputTokens: number;
+    outputTokens: number;
+    imageCount: number;
+    estimatedUsd: number;
+    durationMs: number;
+    status: string;
+    errorMessage: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface BrandKitDto {
+  id: string;
+  ownerId: string;
+  name: string;
+  tagline: string | null;
+  toneOfVoice: string;
+  targetAudience: string | null;
+  defaultDirection: string;
+  defaultArtStyleId: string | null;
+  defaultArtStyleName: string | null;
+  defaultPanelCount: number;
+  watermarkText: string | null;
+  hashtagBank: string[];
+  defaultFacebookAccountId: string | null;
+  defaultFacebookAccountName: string | null;
+  defaultInstagramAccountId: string | null;
+  defaultInstagramAccountName: string | null;
+  postingNotes: string | null;
+  isDefault: boolean;
+  isVirtual?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const settingsApi = {
+  getAiUsageSummary: () => request<AiUsageSummaryDto>("/ai/usage/summary"),
+
+  getBrandKits: () => request<BrandKitDto[]>("/brand-kits"),
+
+  getDefaultBrandKit: () => request<BrandKitDto>("/brand-kits/default"),
+
+  createBrandKit: (payload: Record<string, unknown>) =>
+    request<BrandKitDto>("/brand-kits", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateBrandKit: (id: string, payload: Record<string, unknown>) =>
+    request<BrandKitDto>(`/brand-kits/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteBrandKit: (id: string) =>
+    request<{ deletedId: string }>(`/brand-kits/${id}`, {
+      method: "DELETE",
+    }),
+
+  generateComicCaption: (
+    comicId: string,
+    payload: {
+      platform: "FACEBOOK" | "INSTAGRAM" | "TIKTOK";
+      versionId?: string;
+      brandKitId?: string;
+      customNote?: string;
+    },
+  ) =>
+    request<{
+      platform: "FACEBOOK" | "INSTAGRAM" | "TIKTOK";
+      brandKitName: string;
+      provider: string;
+      hook: string;
+      body: string;
+      cta: string;
+      hashtags: string[];
+      fullCaption: string;
+    }>(`/comics/${comicId}/captions`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getComicCaptionPrompt: (
+    comicId: string,
+    params: {
+      platform: "FACEBOOK" | "INSTAGRAM" | "TIKTOK";
+      versionId?: string;
+      brandKitId?: string;
+    },
+  ) => {
+    const qs = new URLSearchParams({ platform: params.platform });
+    if (params.versionId) qs.set("versionId", params.versionId);
+    if (params.brandKitId) qs.set("brandKitId", params.brandKitId);
+    return request<{
+      comicId: string;
+      platform: string;
+      brandKitName: string;
+      prompt: string;
+    }>(`/comics/${comicId}/caption-prompt?${qs.toString()}`);
+  },
+
   getAiCredentials: () =>
     request<{
       credentials: AiCredentialDto[];

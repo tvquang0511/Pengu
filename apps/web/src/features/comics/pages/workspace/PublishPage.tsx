@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useComicWorkspace } from "@/features/comics/context/ComicWorkspaceContext";
+import type { BrandKitDto } from "@/features/settings/api/settings.api";
 import { ComicAutoPublishPanel, TikTokExportBar } from "@/features/social";
 import { useToast } from "@/providers/ToastProvider";
 import {
@@ -22,6 +23,12 @@ export default function ComicPublishPage() {
 
   const [pkg, setPkg] = useState<PublishPackageResponse | null>(null);
   const [captionDraft, setCaptionDraft] = useState("");
+  const [captionPlatform, setCaptionPlatform] = useState<
+    "FACEBOOK" | "INSTAGRAM" | "TIKTOK"
+  >("FACEBOOK");
+  const [brandKits, setBrandKits] = useState<BrandKitDto[]>([]);
+  const [selectedBrandKitId, setSelectedBrandKitId] = useState<string>("");
+  const [generatingCaption, setGeneratingCaption] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
@@ -48,7 +55,52 @@ export default function ComicPublishPage() {
 
   useEffect(() => {
     void loadPackage();
+    void apiClient
+      .getBrandKits()
+      .then((list) => {
+        setBrandKits(list);
+        const def = list.find((k) => k.isDefault) ?? list[0];
+        if (def) setSelectedBrandKitId(def.id);
+      })
+      .catch(() => {});
   }, [loadPackage]);
+
+  async function handleGenerateSmartCaption() {
+    setGeneratingCaption(true);
+    try {
+      const res = await apiClient.generateComicCaption(comicId, {
+        platform: captionPlatform,
+        versionId: activeVersion?.id ?? pkg?.comicVersionId,
+        brandKitId: selectedBrandKitId || undefined,
+      });
+      setCaptionDraft(res.fullCaption);
+      toast.success(
+        `Đã sinh Smart Caption cho ${res.platform}`,
+        `Brand Kit: ${res.brandKitName} · Provider: ${res.provider}`,
+      );
+    } catch (err) {
+      toast.fromError(err, "Sinh Caption AI thất bại");
+    } finally {
+      setGeneratingCaption(false);
+    }
+  }
+
+  async function handleCopyCaptionPrompt() {
+    try {
+      const res = await apiClient.getComicCaptionPrompt(comicId, {
+        platform: captionPlatform,
+        versionId: activeVersion?.id ?? pkg?.comicVersionId,
+        brandKitId: selectedBrandKitId || undefined,
+      });
+      await navigator.clipboard.writeText(res.prompt);
+      toast.success(
+        `Đã copy Prompt Caption (${res.platform})`,
+        "Dán vào ChatGPT / Gemini Web để tạo caption miễn phí.",
+      );
+    } catch (err) {
+      toast.fromError(err, "Không lấy được Prompt Caption");
+    }
+  }
 
   async function handleCopyCaption() {
     if (!pkg) return;
@@ -141,7 +193,58 @@ export default function ComicPublishPage() {
           totalPages={pkg.totalPages}
         />
 
-        <div className="grid gap-2">
+        <div className="grid gap-3">
+          {/* Smart Platform Caption Generator Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border border-hairline bg-canvas p-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["FACEBOOK", "INSTAGRAM", "TIKTOK"] as const).map((plat) => (
+                <button
+                  key={plat}
+                  type="button"
+                  onClick={() => setCaptionPlatform(plat)}
+                  className={`border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
+                    captionPlatform === plat
+                      ? "border-vermilion bg-vermilion-soft text-vermilion"
+                      : "border-hairline bg-surface text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  {plat}
+                </button>
+              ))}
+              {brandKits.length > 0 && (
+                <select
+                  value={selectedBrandKitId}
+                  onChange={(e) => setSelectedBrandKitId(e.target.value)}
+                  className="h-7 border border-hairline bg-surface px-2 font-mono text-[11px] text-ink"
+                >
+                  {brandKits.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      Brand: {k.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StudioButton
+                size="sm"
+                variant="secondary"
+                onClick={() => void handleCopyCaptionPrompt()}
+              >
+                Copy Prompt Caption
+              </StudioButton>
+              <StudioButton
+                size="sm"
+                disabled={generatingCaption}
+                onClick={() => void handleGenerateSmartCaption()}
+              >
+                {generatingCaption
+                  ? "Đang viết Caption..."
+                  : `Sinh Caption ${captionPlatform}`}
+              </StudioButton>
+            </div>
+          </div>
+
           <label className="grid gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>Caption &amp; Hashtags (chỉnh sửa trực tiếp trước khi đăng)</span>

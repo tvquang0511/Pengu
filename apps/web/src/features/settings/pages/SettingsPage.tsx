@@ -7,6 +7,8 @@ import { SocialAccountsPanel } from "@/features/social";
 import { useToast } from "@/providers/ToastProvider";
 import { AiToolsConfigPanel, useExternalAiTools } from "@/features/comics";
 import { AiCredentialsPanel } from "@/features/settings/components/AiCredentialsPanel";
+import { AiUsageMeterPanel } from "@/features/settings/components/AiUsageMeterPanel";
+import { BrandKitsPanel } from "@/features/settings/components/BrandKitsPanel";
 import { apiClient } from "@/lib/api";
 import {
   EditorialHeader,
@@ -18,7 +20,7 @@ import type {
   MaintenanceQueuesResponseDto,
 } from "@/shared/types/system";
 
-type SettingsTab = "infra" | "ai" | "collector" | "social";
+type SettingsTab = "infra" | "ai" | "collector" | "social" | "brand-kit";
 
 interface LlmStatus {
   activeProvider?: string;
@@ -45,6 +47,7 @@ const TABS: Array<{ id: SettingsTab; code: string; label: string }> = [
   { id: "ai", code: "02", label: "AI Providers & Extension" },
   { id: "collector", code: "03", label: "Bộ lọc thu thập" },
   { id: "social", code: "04", label: "Kênh mạng xã hội" },
+  { id: "brand-kit", code: "05", label: "Brand Kit" },
 ];
 
 interface SettingsPageProps {
@@ -415,6 +418,7 @@ export default function SettingsPage({ searchParams }: SettingsPageProps) {
       {activeTab === "ai" && (
         <div className="space-y-6">
           <AiCredentialsPanel onChanged={loadSystemData} />
+          <AiUsageMeterPanel />
 
           <section className="grid gap-4 sm:grid-cols-2">
             {/* LLM Providers */}
@@ -565,6 +569,9 @@ export default function SettingsPage({ searchParams }: SettingsPageProps) {
 
       {/* TAB 04: SOCIAL ACCOUNTS */}
       {activeTab === "social" && <SocialAccountsPanel />}
+
+      {/* TAB 05: BRAND KIT */}
+      {activeTab === "brand-kit" && <BrandKitsPanel />}
     </div>
   );
 }
