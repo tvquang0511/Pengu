@@ -668,9 +668,38 @@
       applyTheme(true);
     }
     if (res && res[STORAGE_KEY_JOB]) {
-      renderJob(res[STORAGE_KEY_JOB]);
+      const savedJob = res[STORAGE_KEY_JOB];
+      renderJob(savedJob);
+      if (
+        savedJob.autoStart &&
+        savedJob._dispatchedAt &&
+        Date.now() - savedJob._dispatchedAt < 120000
+      ) {
+        showCard();
+        maybeAutoStartAgentBatch(savedJob);
+      }
     }
   });
+
+  let lastAutoStartedStamp = 0;
+
+  function maybeAutoStartAgentBatch(job) {
+    if (!job || !job.autoStart || !job._dispatchedAt) return;
+    if (job._dispatchedAt === lastAutoStartedStamp) return;
+    if (running) return;
+    lastAutoStartedStamp = job._dispatchedAt;
+
+    setStatus(
+      `Nhận lệnh tự động từ Pengu Agent (${job.panels?.length || 0} khung). Bắt đầu vẽ sau 3 giây...`,
+    );
+    window.setTimeout(() => {
+      if (!running && activeJob && activeJob._dispatchedAt === job._dispatchedAt) {
+        if (typeof startBtn !== "undefined" && startBtn) {
+          startBtn.click();
+        }
+      }
+    }, 3000);
+  }
 
   // Live sync theme & job via chrome.storage.onChanged (works even if sendMessage missed!)
   chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -679,16 +708,19 @@
       applyTheme(changes[STORAGE_KEY_THEME].newValue === "paper");
     }
     if (changes[STORAGE_KEY_JOB]?.newValue) {
-      renderJob(changes[STORAGE_KEY_JOB].newValue);
+      const nextJob = changes[STORAGE_KEY_JOB].newValue;
+      renderJob(nextJob);
       showCard();
+      maybeAutoStartAgentBatch(nextJob);
     }
   });
 
-  // Receive live job dispatch from StoryCanvas tab
+  // Receive live job dispatch from StoryCanvas tab or Agent SSE Bridge
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === "SC_JOB_UPDATED" && msg.payload) {
       renderJob(msg.payload);
       showCard();
+      maybeAutoStartAgentBatch(msg.payload);
     }
   });
 })();

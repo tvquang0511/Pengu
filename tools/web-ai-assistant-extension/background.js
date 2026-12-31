@@ -6,6 +6,135 @@
  */
 
 const STORAGE_KEY_JOB = "storycanvas.activeJob";
+const STORAGE_KEY_API_BASE = "storycanvas.apiBaseUrl";
+const DEFAULT_API_BASE = "http://localhost:4000/api/v1";
+const ALARM_POLL_NAME = "pengu-agent-extension-poll";
+
+let sseAbortController = null;
+let lastDispatchedRunKey = "";
+
+async function getApiBaseUrl() {
+  try {
+    const res = await chrome.storage.local.get([STORAGE_KEY_API_BASE]);
+    const saved = res?.[STORAGE_KEY_API_BASE];
+    if (typeof saved === "string" && saved.trim()) {
+      return saved.trim().replace(/\/+$/, "");
+    }
+  } catch {
+    // fallback to default
+  }
+  return DEFAULT_API_BASE;
+}
+
+async function pollPendingAgentJob() {
+  const base = await getApiBaseUrl();
+  try {
+    const res = await fetch(`${base}/agent/extension/pending-job`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const job = data?.job;
+    if (job && Array.isArray(job.panels) && job.panels.length > 0) {
+      const key = `${job.agentRunId || job.versionId}:${job.panels.length}`;
+      if (key !== lastDispatchedRunKey) {
+        lastDispatchedRunKey = key;
+        await handleDispatchJob(job);
+      }
+    }
+  } catch {
+    // Backend may be offline locally; silently retry on next alarm
+  }
+}
+
+async function connectExtensionStream() {
+  if (sseAbortController) return;
+  const base = await getApiBaseUrl();
+  const controller = new AbortController();
+  sseAbortController = controller;
+
+  try {
+    const res = await fetch(`${base}/agent/extension/stream`, {
+      method: "GET",
+      headers: { Accept: "text/event-stream" },
+      signal: controller.signal,
+    });
+    if (!res.ok || !res.body) {
+      sseAbortController = null;
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const chunks = buffer.split("\n\n");
+      buffer = chunks.pop() || "";
+
+      for (const chunk of chunks) {
+        const lines = chunk.split("\n");
+        let eventType = "message";
+        let dataStr = "";
+        for (const line of lines) {
+          if (line.startsWith("event:")) {
+            eventType = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataStr += line.slice(5).trim();
+          }
+        }
+        if (eventType === "extension_job" && dataStr) {
+          try {
+            const job = JSON.parse(dataStr);
+            if (job && Array.isArray(job.panels) && job.panels.length > 0) {
+              lastDispatchedRunKey = `${job.agentRunId || job.versionId}:${job.panels.length}`;
+              await handleDispatchJob(job);
+            }
+          } catch {
+            // ignore malformed chunk
+          }
+        }
+      }
+    }
+  } catch {
+    // Connection closed or backend offline; alarm will reconnect
+  } finally {
+    sseAbortController = null;
+  }
+}
+
+function ensureAgentBridgeAlarms() {
+  try {
+    chrome.alarms.create(ALARM_POLL_NAME, { periodInMinutes: 0.5 });
+  } catch {
+    // ignore
+  }
+  void connectExtensionStream();
+  void pollPendingAgentJob();
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  ensureAgentBridgeAlarms();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  ensureAgentBridgeAlarms();
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm?.name === ALARM_POLL_NAME) {
+    void connectExtensionStream();
+    void pollPendingAgentJob();
+  }
+});
+
+// Bootstrap immediately when Service Worker loads
+ensureAgentBridgeAlarms();
 
 const PROVIDER_URLS = {
   gemini: {
@@ -24,6 +153,11 @@ async function handleDispatchJob(payload) {
     _dispatchedAt: Date.now(),
   };
 
+  if (payload?.apiBaseUrl) {
+    await chrome.storage.local.set({
+      [STORAGE_KEY_API_BASE]: String(payload.apiBaseUrl).replace(/\/+$/, ""),
+    });
+  }
   await chrome.storage.local.set({ [STORAGE_KEY_JOB]: stampedPayload });
 
   const preferred =
@@ -136,6 +270,21 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           error: `Tải ảnh lỗi (${(targetUrl || "").slice(0, 70)}): ${msg}`,
         });
       });
+    return true;
+  }
+
+  if (message.type === "SC_REPORT_EXTENSION_ISSUE" && message.agentRunId) {
+    const base = (message.apiBaseUrl || DEFAULT_API_BASE).replace(/\/+$/, "");
+    fetch(
+      `${base}/agent/extension/runs/${encodeURIComponent(message.agentRunId)}/report`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: message.error || "Extension paused" }),
+      },
+    )
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
     return true;
   }
 
