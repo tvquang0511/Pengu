@@ -224,6 +224,24 @@ Ngay trong trang chi tiết Comic đã Render xong:
 
 ---
 
+## Suite 7: Phân công API theo Công đoạn & `07 Agent` (`/agent`)
+
+- [ ] **TC-7.1 Phân công API mặc định theo Công đoạn (`/settings?tab=ai`):**
+  - Kéo xuống bảng **`TASK ROUTING · Chọn API & Model mặc định cho từng hoạt động`** (ngay dưới BYOK Vault).
+  - Thử gán `STORY_SCORE` dùng `Google Gemini` với model ghi đè `gemini-3.5-flash-lite`, còn `STORYBOARD_WRITE` dùng `FIT-AI (Qwen-27B)` → bấm **Lưu phân công mặc định**.
+  - F5 tải lại trang → xác nhận cột **Đang hiệu lực** hiển thị đúng `TASK_DEFAULT` kèm model tương ứng; bấm **Đặt lại** trên 1 dòng để kiểm tra trả về `GLOBAL_DEFAULT`.
+- [ ] **TC-7.2 Màn hình `07 Agent` Command Center (`/agent`) & Chọn Truyện theo Tên:**
+  - Mở **`07 Agent`** (`/agent`) → xác nhận giao diện trung tâm có ô lệnh ngôn ngữ tự nhiên, 4 Mẫu Nhiệm vụ 1-Click, chọn **Persona** (VD: `Biên tập viên Chữa lành`), và nút **`+ Đính kèm truyện`** mở modal tìm truyện theo tên (không còn ô nhập UUID).
+  - Thử bấm mẫu **`04 / SĂN & SƠ TUYỂN`** hoặc chọn 1 truyện rồi bấm **`Giao việc cho Agent →`**.
+- [ ] **TC-7.3 Không gian 2 Cột (Hội thoại & Live Artifact Canvas) + Chat Sửa Trực Tiếp:**
+  - Khi nhiệm vụ chạy, kiểm tra thanh tiến độ **6 chặng** (`01 Chọn bài` → `06 Đăng bài`) và cột trái hiển thị hoạt động tiếng Việt thân thiện + số **Pengu Credits** đã dùng.
+  - Kiểm tra cột phải (**Bàn Xem Trước Sản Phẩm**) với 4 tab: `01 Bản thảo`, `02 Storyboard` (thử bấm **`Sửa nhanh`** 1 khung), `03 Tranh & Slides` (xem ảnh thật & nút `Vẽ lại khung này`), `04 Bài đăng MXH`.
+  - Khi Agent dừng ở điểm duyệt, gõ thử vào ô chat bên trái: *"Sửa lời khung cuối ngắn và ấm áp hơn"* → bấm **Gửi** → xác nhận Agent chạy tool `revise_storyboard_panels` và cập nhật lại cột phải; bấm **`Nhật ký Kỹ thuật`** để kiểm tra toàn bộ log JSON & model cho Admin.
+- [ ] **TC-7.4 Bộ Lập Lịch Trực Quan (`Lịch hàng ngày`):**
+  - Bấm **`Lịch hàng ngày`** ở góc dưới thanh lịch sử → chọn `Mỗi ngày` hoặc chọn thứ `T2, T4, T6` + giờ `08:00` (không cần gõ Cron) → lưu, bật/tắt công tắc và bấm **`Chạy thử`**.
+
+---
+
 ## Bảng Ghi Chú Lỗi Khi Test (Bug Tracker nhanh)
 
 | Mã TC | Mô tả lỗi gặp phải | Ảnh/Log terminal backend | Mức độ |
