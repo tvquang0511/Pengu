@@ -4,7 +4,10 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
+import { z } from "zod";
+import { StorageService } from "../../core/storage/storage.service.js";
 import {
   UpdateStoryAdaptationSchema,
   type UpdateStoryAdaptationDto,
@@ -24,6 +27,7 @@ export class StoriesService {
     private readonly prisma: PrismaService,
     private readonly aiService: AiService,
     private readonly adaptationQueue: StoryAdaptationQueueService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   getAiStatus() {
@@ -43,8 +47,35 @@ export class StoriesService {
     });
   }
 
-  async findAll() {
-    return this.prisma.story.findMany({
+  async findAll(query?: {
+    status?: string;
+    search?: string;
+    language?: string;
+    hasComic?: "yes" | "no";
+    olderThanDays?: number;
+  }) {
+    const where: Record<string, any> = {};
+    if (query?.status && query.status !== "ALL") {
+      where.status = query.status;
+    }
+    if (query?.language && query.language !== "ALL") {
+      where.language = query.language.toLowerCase();
+    }
+    if (query?.search && query.search.trim().length > 0) {
+      const q = query.search.trim();
+      where.OR = [
+        { title: { contains: q, mode: "insensitive" } },
+        { summary: { contains: q, mode: "insensitive" } },
+      ];
+    }
+    if (query?.olderThanDays && query.olderThanDays > 0) {
+      where.createdAt = {
+        lt: new Date(Date.now() - query.olderThanDays * 24 * 60 * 60 * 1000),
+      };
+    }
+
+    const list = await this.prisma.story.findMany({
+      where,
       orderBy: { createdAt: "desc" },
       include: {
         characters: true,
@@ -58,6 +89,246 @@ export class StoriesService {
         },
       },
     });
+
+    if (query?.hasComic === "yes") {
+      return list.filter((s) => s.comics.length > 0);
+    }
+    if (query?.hasComic === "no") {
+      return list.filter((s) => s.comics.length === 0);
+    }
+    return list;
+  }
+
+  async bulkAction(rawBody: unknown) {
+    const schema = z.object({
+      ids: z.array(z.string().uuid()).min(1).max(200),
+      action: z.enum(["ARCHIVE", "UNARCHIVE", "DELETE"]),
+      cascadeComics: z.boolean().optional().default(false),
+      dryRun: z.boolean().optional().default(false),
+    });
+
+    const parsed = schema.safeParse(rawBody ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Yêu cầu thao tác hàng loạt Kho truyện không hợp lệ",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const { ids, action, cascadeComics, dryRun } = parsed.data;
+
+    if (action === "ARCHIVE" || action === "UNARCHIVE") {
+      const targetStatus = action === "ARCHIVE" ? "ARCHIVED" : "READY";
+      if (dryRun) {
+        const count = await this.prisma.story.count({
+          where: { id: { in: ids } },
+        });
+        return {
+          dryRun: true,
+          action,
+          matchedCount: count,
+          affectedCount: 0,
+          protectedCount: 0,
+          freedAssetsCount: 0,
+          freedBytes: 0,
+        };
+      }
+      const res = await this.prisma.story.updateMany({
+        where: { id: { in: ids } },
+        data: { status: targetStatus },
+      });
+      return {
+        dryRun: false,
+        action,
+        matchedCount: res.count,
+        affectedCount: res.count,
+        protectedCount: 0,
+        freedAssetsCount: 0,
+        freedBytes: 0,
+      };
+    }
+
+    // DELETE action with safety checks
+    const stories = await this.prisma.story.findMany({
+      where: { id: { in: ids } },
+      include: {
+        comics: {
+          include: {
+            publishJobs: {
+              where: { status: { in: ["SCHEDULED", "PUBLISHING"] } },
+              select: { id: true },
+            },
+            versions: {
+              include: {
+                panels: {
+                  include: {
+                    assets: { select: { storageKey: true, fileSize: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const deletableStoryIds: string[] = [];
+    const deletableComicIds: string[] = [];
+    const storageKeys: string[] = [];
+    let freedBytes = 0;
+    let protectedCount = 0;
+
+    for (const story of stories) {
+      if (story.comics.length > 0) {
+        if (!cascadeComics) {
+          protectedCount += 1;
+          continue;
+        }
+        const hasScheduledPublish = story.comics.some(
+          (c) => c.publishJobs.length > 0,
+        );
+        if (hasScheduledPublish) {
+          protectedCount += 1;
+          continue;
+        }
+        for (const c of story.comics) {
+          deletableComicIds.push(c.id);
+          for (const v of c.versions) {
+            for (const p of v.panels) {
+              for (const a of p.assets) {
+                if (a.storageKey) storageKeys.push(a.storageKey);
+                freedBytes += Number(a.fileSize ?? 0);
+              }
+            }
+          }
+        }
+      }
+      deletableStoryIds.push(story.id);
+    }
+
+    if (dryRun) {
+      return {
+        dryRun: true,
+        action,
+        matchedCount: deletableStoryIds.length,
+        affectedCount: 0,
+        protectedCount,
+        cascadeComicsCount: deletableComicIds.length,
+        freedAssetsCount: storageKeys.length,
+        freedBytes,
+      };
+    }
+
+    if (deletableComicIds.length > 0) {
+      await this.prisma.comic.deleteMany({
+        where: { id: { in: deletableComicIds } },
+      });
+    }
+
+    let deletedStories = 0;
+    if (deletableStoryIds.length > 0) {
+      const res = await this.prisma.story.deleteMany({
+        where: { id: { in: deletableStoryIds } },
+      });
+      deletedStories = res.count;
+    }
+
+    if (this.storage && storageKeys.length > 0) {
+      for (const key of storageKeys) {
+        await this.storage.deleteFile(key).catch(() => undefined);
+      }
+    }
+
+    return {
+      dryRun: false,
+      action,
+      matchedCount: deletableStoryIds.length,
+      affectedCount: deletedStories,
+      protectedCount,
+      cascadeComicsCount: deletableComicIds.length,
+      freedAssetsCount: storageKeys.length,
+      freedBytes,
+    };
+  }
+
+  async purgeStories(rawBody: unknown) {
+    const schema = z.object({
+      dryRun: z.boolean().optional().default(true),
+      includeArchived: z.boolean().optional().default(false),
+      draftNoComics: z.boolean().optional().default(false),
+      olderThanDaysNoComics: z.number().int().min(1).max(365).optional(),
+      cascadeComics: z.boolean().optional().default(false),
+    });
+
+    const parsed = schema.safeParse(rawBody ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Tham số dọn Kho truyện không hợp lệ",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const dto = parsed.data;
+    if (
+      !dto.includeArchived &&
+      !dto.draftNoComics &&
+      dto.olderThanDaysNoComics === undefined
+    ) {
+      throw new BadRequestException(
+        "Vui lòng chọn ít nhất 1 tiêu chí dọn Kho truyện.",
+      );
+    }
+
+    const stories = await this.prisma.story.findMany({
+      include: { comics: { select: { id: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+
+    const olderCutoffMs = dto.olderThanDaysNoComics
+      ? Date.now() - dto.olderThanDaysNoComics * 24 * 60 * 60 * 1000
+      : null;
+
+    const matchedIds: string[] = [];
+    const sampleTitles: string[] = [];
+
+    for (const s of stories) {
+      const hasComics = s.comics.length > 0;
+      const checks: boolean[] = [];
+      if (dto.includeArchived) checks.push(s.status === "ARCHIVED");
+      if (dto.draftNoComics) checks.push(s.status === "DRAFT" && !hasComics);
+      if (olderCutoffMs !== null) {
+        checks.push(!hasComics && s.createdAt.getTime() < olderCutoffMs);
+      }
+
+      if (checks.some(Boolean)) {
+        matchedIds.push(s.id);
+        if (sampleTitles.length < 6) sampleTitles.push(s.title);
+      }
+    }
+
+    if (matchedIds.length === 0) {
+      return {
+        dryRun: dto.dryRun,
+        matchedCount: 0,
+        affectedCount: 0,
+        protectedCount: 0,
+        freedAssetsCount: 0,
+        freedBytes: 0,
+        sampleTitles: [],
+      };
+    }
+
+    const res = await this.bulkAction({
+      ids: matchedIds.slice(0, 200),
+      action: "DELETE",
+      cascadeComics: dto.cascadeComics,
+      dryRun: dto.dryRun,
+    });
+
+    return {
+      ...res,
+      sampleTitles,
+    };
   }
 
   async findOne(id: string) {

@@ -88,17 +88,28 @@ export class DiscoveryController {
   })
   listCandidates(
     @Query("minScore", new ParseIntPipe({ optional: true })) minScore?: number,
+    @Query("maxScore", new ParseIntPipe({ optional: true })) maxScore?: number,
     @Query("decision") decision?: string,
     @Query("search") search?: string,
     @Query("category") category?: string,
     @Query("sourceName") sourceName?: string,
+    @Query("olderThanDays", new ParseIntPipe({ optional: true }))
+    olderThanDays?: number,
+    @Query("maxChars", new ParseIntPipe({ optional: true })) maxChars?: number,
+    @Query("unscoredOnly") unscoredOnly?: string,
+    @Query("hasComic") hasComic?: string,
   ) {
     return this.discoveryService.listCandidates({
       minScore,
+      maxScore,
       decision,
       search,
       category,
       sourceName,
+      olderThanDays,
+      maxChars,
+      unscoredOnly: unscoredOnly === "true" || unscoredOnly === "1",
+      hasComic: hasComic === "yes" || hasComic === "no" ? hasComic : undefined,
     });
   }
 
@@ -259,6 +270,15 @@ export class DiscoveryController {
   @ApiBody({ type: BulkCandidateActionSwaggerDto })
   bulkAction(@Body() body: Record<string, unknown>) {
     return this.discoveryService.bulkAction(body);
+  }
+
+  @Post("candidates/purge")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Dọn dẹp ứng viên hàng loạt theo bộ lọc (hỗ trợ dryRun preview)",
+  })
+  purgeCandidates(@Body() body: Record<string, unknown>) {
+    return this.discoveryService.purgeCandidates(body);
   }
 
   @Patch("candidates/:id")

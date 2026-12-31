@@ -102,6 +102,15 @@ export class ApifyController {
     return this.apifyDiscovery.updateTrendStatus(id, body?.status ?? "ARCHIVED");
   }
 
+  @Post("trends/bulk-delete")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Dọn dẹp hàng loạt Viral Trend Briefs (hỗ trợ dryRun)",
+  })
+  bulkDeleteTrends(@Body() body: Record<string, unknown>) {
+    return this.apifyDiscovery.bulkDeleteTrends(body);
+  }
+
   @Post("trends/:id/remix-prompt")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

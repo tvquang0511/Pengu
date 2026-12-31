@@ -4,8 +4,10 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { z } from "zod";
+import { StorageService } from "../../core/storage/storage.service.js";
 import { AssetType, Prisma } from "../../generated/prisma/client.js";
 import {
   normalizeStoryDirection,
@@ -43,6 +45,7 @@ const ComicLibraryQuerySchema = z
     direction: StoryDirectionEnum.optional(),
     createdFrom: z.string().datetime({ offset: true }).optional(),
     createdTo: z.string().datetime({ offset: true }).optional(),
+    olderThanDays: z.coerce.number().int().min(1).max(365).optional(),
     sort: z
       .enum(["updatedAt_desc", "createdAt_desc", "createdAt_asc", "title_asc"])
       .default("updatedAt_desc"),
@@ -120,6 +123,7 @@ export class ComicsService {
     private readonly prisma: PrismaService,
     private readonly comicQueueService: ComicQueueService,
     private readonly artStylesService: ArtStylesService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   async create(dto: CreateComicInputDto) {
@@ -362,6 +366,7 @@ export class ComicsService {
       direction,
       createdFrom,
       createdTo,
+      olderThanDays,
       sort,
     } = parsed.data;
 
@@ -378,11 +383,18 @@ export class ComicsService {
     if (status) baseConditions.push({ status });
     if (artStyleId) baseConditions.push({ artStyleId });
     if (direction) baseConditions.push({ direction });
-    if (createdFrom || createdTo) {
+    const effectiveCreatedTo =
+      createdTo ??
+      (olderThanDays
+        ? new Date(
+            Date.now() - olderThanDays * 24 * 60 * 60 * 1000,
+          ).toISOString()
+        : undefined);
+    if (createdFrom || effectiveCreatedTo) {
       baseConditions.push({
         createdAt: {
           ...(createdFrom ? { gte: new Date(createdFrom) } : {}),
-          ...(createdTo ? { lt: new Date(createdTo) } : {}),
+          ...(effectiveCreatedTo ? { lt: new Date(effectiveCreatedTo) } : {}),
         },
       });
     }
@@ -617,5 +629,153 @@ export class ComicsService {
     }
 
     return comic;
+  }
+
+  async deleteComic(comicId: string) {
+    const res = await this.bulkDeleteComics({
+      ids: [comicId],
+      dryRun: false,
+    });
+    if (res.matchedCount === 0 && res.protectedCount > 0) {
+      throw new BadRequestException(
+        "Không thể xóa bộ truyện đang có lịch hẹn đăng MXH (SCHEDULED / PUBLISHING).",
+      );
+    }
+    if (res.deletedCount === 0) {
+      throw new NotFoundException(`Comic with ID "${comicId}" not found`);
+    }
+    return res;
+  }
+
+  async bulkDeleteComics(rawBody: unknown) {
+    const schema = z.object({
+      ids: z.array(z.string().uuid()).max(200).optional(),
+      dryRun: z.boolean().optional().default(true),
+      includeFailed: z.boolean().optional().default(false),
+      draftNoImagesOlderThanDays: z.number().int().min(0).max(365).optional(),
+      draftOlderThanDays: z.number().int().min(1).max(365).optional(),
+    });
+
+    const parsed = schema.safeParse(rawBody ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Yêu cầu dọn dẹp Xưởng Truyện không hợp lệ",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const dto = parsed.data;
+    const hasIds = Array.isArray(dto.ids) && dto.ids.length > 0;
+    const hasRules =
+      dto.includeFailed ||
+      dto.draftNoImagesOlderThanDays !== undefined ||
+      dto.draftOlderThanDays !== undefined;
+
+    if (!hasIds && !hasRules) {
+      throw new BadRequestException(
+        "Vui lòng chọn ít nhất 1 bộ truyện hoặc 1 tiêu chí dọn dẹp.",
+      );
+    }
+
+    const comics = await this.prisma.comic.findMany({
+      where: hasIds ? { id: { in: dto.ids } } : undefined,
+      include: {
+        publishJobs: {
+          where: { status: { in: ["SCHEDULED", "PUBLISHING"] } },
+          select: { id: true },
+        },
+        versions: {
+          include: {
+            panels: {
+              include: {
+                assets: {
+                  select: { type: true, storageKey: true, fileSize: true },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    const deletable: Array<{ id: string; title: string }> = [];
+    const storageKeys: string[] = [];
+    let freedBytes = 0;
+    let protectedCount = 0;
+
+    for (const comic of comics) {
+      let matched = hasIds;
+      if (!hasIds) {
+        const hasAnyImage = comic.versions.some((v) =>
+          v.panels.some((p) =>
+            p.assets.some(
+              (a) =>
+                a.type === AssetType.PANEL_IMAGE ||
+                a.type === AssetType.COMIC_PAGE,
+            ),
+          ),
+        );
+        const ageDays =
+          (Date.now() - comic.createdAt.getTime()) / (24 * 60 * 60 * 1000);
+
+        const checks: boolean[] = [];
+        if (dto.includeFailed) checks.push(comic.status === "FAILED");
+        if (dto.draftNoImagesOlderThanDays !== undefined) {
+          checks.push(
+            comic.status === "DRAFT" &&
+              !hasAnyImage &&
+              ageDays >= dto.draftNoImagesOlderThanDays,
+          );
+        }
+        if (dto.draftOlderThanDays !== undefined) {
+          checks.push(
+            comic.status === "DRAFT" && ageDays >= dto.draftOlderThanDays,
+          );
+        }
+        matched = checks.some(Boolean);
+      }
+
+      if (!matched) continue;
+
+      if (comic.publishJobs.length > 0) {
+        protectedCount += 1;
+        continue;
+      }
+
+      deletable.push({ id: comic.id, title: comic.title });
+      for (const v of comic.versions) {
+        for (const p of v.panels) {
+          for (const a of p.assets) {
+            if (a.storageKey) storageKeys.push(a.storageKey);
+            freedBytes += Number(a.fileSize ?? 0);
+          }
+        }
+      }
+    }
+
+    let deletedCount = 0;
+    if (!dto.dryRun && deletable.length > 0) {
+      const res = await this.prisma.comic.deleteMany({
+        where: { id: { in: deletable.map((d) => d.id) } },
+      });
+      deletedCount = res.count;
+
+      if (this.storage && storageKeys.length > 0) {
+        for (const key of storageKeys) {
+          await this.storage.deleteFile(key).catch(() => undefined);
+        }
+      }
+    }
+
+    return {
+      dryRun: dto.dryRun,
+      matchedCount: deletable.length,
+      protectedCount,
+      deletedCount,
+      freedAssetsCount: storageKeys.length,
+      freedBytes,
+      sampleTitles: deletable.slice(0, 6).map((d) => d.title),
+    };
   }
 }

@@ -1090,6 +1090,52 @@ export class ApifyDiscoveryService {
     });
   }
 
+  async bulkDeleteTrends(rawBody: unknown) {
+    const body = (rawBody ?? {}) as {
+      ids?: string[];
+      statuses?: string[];
+      olderThanDays?: number;
+      dryRun?: boolean;
+    };
+    const dryRun = body.dryRun ?? true;
+    const where: Record<string, unknown> = {};
+
+    if (Array.isArray(body.ids) && body.ids.length > 0) {
+      where.id = { in: body.ids };
+    } else {
+      const statuses = Array.isArray(body.statuses)
+        ? body.statuses.filter(Boolean)
+        : [];
+      if (statuses.length > 0) {
+        where.status = { in: statuses };
+      }
+      if (typeof body.olderThanDays === "number" && body.olderThanDays > 0) {
+        where.createdAt = {
+          lt: new Date(Date.now() - body.olderThanDays * 24 * 60 * 60 * 1000),
+        };
+      }
+    }
+
+    if (Object.keys(where).length === 0) {
+      throw new BadRequestException(
+        "Vui lòng chọn Trend cụ thể hoặc tiêu chí lọc (USED / ARCHIVED / cũ hơn X ngày).",
+      );
+    }
+
+    const matchedCount = await this.prisma.viralTrendBrief.count({
+      where: where as any,
+    });
+    let deletedCount = 0;
+    if (!dryRun && matchedCount > 0) {
+      const res = await this.prisma.viralTrendBrief.deleteMany({
+        where: where as any,
+      });
+      deletedCount = res.count;
+    }
+
+    return { dryRun, matchedCount, deletedCount };
+  }
+
   async buildTrendRemixPrompt(
     id: string,
     options?: { customNote?: string },

@@ -78,12 +78,21 @@ export class DiscoveryService {
 
   listCandidates(params: {
     minScore?: number;
+    maxScore?: number;
     decision?: string;
     search?: string;
     category?: string;
     sourceName?: string;
+    olderThanDays?: number;
+    maxChars?: number;
+    unscoredOnly?: boolean;
+    hasComic?: "yes" | "no";
   }) {
     return this.candidatesService.listCandidates(params);
+  }
+
+  purgeCandidates(rawBody: unknown) {
+    return this.candidatesService.purgeCandidates(rawBody);
   }
 
   async collectFromRss(rawBody: unknown) {

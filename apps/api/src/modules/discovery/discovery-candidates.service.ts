@@ -75,10 +75,15 @@ export class DiscoveryCandidatesService {
 
   async listCandidates(params: {
     minScore?: number;
+    maxScore?: number;
     decision?: string;
     search?: string;
     category?: string;
     sourceName?: string;
+    olderThanDays?: number;
+    maxChars?: number;
+    unscoredOnly?: boolean;
+    hasComic?: "yes" | "no";
   }) {
     const stories = await this.prisma.story.findMany({
       orderBy: { createdAt: "desc" },
@@ -89,6 +94,11 @@ export class DiscoveryCandidatesService {
         },
       },
     });
+
+    const olderCutoffMs =
+      typeof params.olderThanDays === "number" && params.olderThanDays > 0
+        ? Date.now() - params.olderThanDays * 24 * 60 * 60 * 1000
+        : null;
 
     const filtered = stories.filter((story) => {
       const meta = (story.metadata as Record<string, any> | null) ?? {};
@@ -121,11 +131,42 @@ export class DiscoveryCandidatesService {
         return false;
       }
 
+      const rawScore = discovery.score?.overallScore;
+      const hasScore = typeof rawScore === "number";
+
+      if (params.unscoredOnly && hasScore) {
+        return false;
+      }
+
       if (typeof params.minScore === "number" && params.minScore > 0) {
-        const overall = discovery.score?.overallScore ?? 0;
+        const overall = hasScore ? rawScore : 0;
         if (overall < params.minScore) {
           return false;
         }
+      }
+
+      if (typeof params.maxScore === "number" && params.maxScore > 0) {
+        if (!hasScore || rawScore > params.maxScore) {
+          return false;
+        }
+      }
+
+      if (olderCutoffMs !== null && story.createdAt.getTime() > olderCutoffMs) {
+        return false;
+      }
+
+      if (typeof params.maxChars === "number" && params.maxChars > 0) {
+        const len = (story.originalText ?? "").trim().length;
+        if (len > params.maxChars) {
+          return false;
+        }
+      }
+
+      if (params.hasComic === "yes" && story.comics.length === 0) {
+        return false;
+      }
+      if (params.hasComic === "no" && story.comics.length > 0) {
+        return false;
       }
 
       if (params.search && params.search.trim().length > 0) {
@@ -331,6 +372,133 @@ export class DiscoveryCandidatesService {
         } as any,
       },
     });
+  }
+
+  /**
+   * Safe bulk cleanup by filter rules (supports dryRun preview).
+   * Automatically protects bookmarked candidates and candidates already linked to comics.
+   */
+  async purgeCandidates(rawBody: unknown) {
+    const schema = z.object({
+      dryRun: z.boolean().optional().default(true),
+      includeRejected: z.boolean().optional().default(false),
+      maxScore: z.number().min(1).max(100).optional(),
+      olderThanDays: z.number().int().min(1).max(365).optional(),
+      maxChars: z.number().int().min(50).max(5000).optional(),
+      sourceName: z.string().max(150).optional(),
+      unscoredOnly: z.boolean().optional().default(false),
+      protectBookmarked: z.boolean().optional().default(true),
+    });
+
+    const parsed = schema.safeParse(rawBody ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Tham số dọn dẹp không hợp lệ",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const dto = parsed.data;
+    const hasAnyRule =
+      dto.includeRejected ||
+      dto.maxScore !== undefined ||
+      dto.olderThanDays !== undefined ||
+      dto.maxChars !== undefined ||
+      (dto.sourceName && dto.sourceName !== "ALL") ||
+      dto.unscoredOnly;
+
+    if (!hasAnyRule) {
+      throw new BadRequestException(
+        "Vui lòng chọn ít nhất 1 tiêu chí dọn dẹp (VD: Đã loại, Điểm thấp, Cũ hơn X ngày, Nguồn...).",
+      );
+    }
+
+    const stories = await this.prisma.story.findMany({
+      include: { comics: { select: { id: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+
+    const olderCutoffMs = dto.olderThanDays
+      ? Date.now() - dto.olderThanDays * 24 * 60 * 60 * 1000
+      : null;
+
+    const deletable: Array<{ id: string; title: string }> = [];
+    let protectedCount = 0;
+
+    for (const story of stories) {
+      const meta = (story.metadata as Record<string, any> | null) ?? {};
+      const disc = meta.discovery;
+      if (!disc?.isCandidate) continue;
+
+      const decision = String(disc.decision ?? "PENDING");
+      const rawScore = disc.score?.overallScore;
+      const hasScore = typeof rawScore === "number";
+      const textLen = (story.originalText ?? "").trim().length;
+
+      // Match ANY of the selected cleanup rules (union of junk rules), scoped by sourceName if provided
+      if (
+        dto.sourceName &&
+        dto.sourceName !== "ALL" &&
+        disc.sourceName !== dto.sourceName
+      ) {
+        continue;
+      }
+
+      const ruleMatches: boolean[] = [];
+      if (dto.includeRejected) ruleMatches.push(decision === "REJECTED");
+      if (dto.maxScore !== undefined) {
+        ruleMatches.push(
+          decision === "PENDING" && hasScore && rawScore <= dto.maxScore,
+        );
+      }
+      if (olderCutoffMs !== null) {
+        ruleMatches.push(
+          decision === "PENDING" && story.createdAt.getTime() < olderCutoffMs,
+        );
+      }
+      if (dto.maxChars !== undefined) {
+        ruleMatches.push(decision === "PENDING" && textLen <= dto.maxChars);
+      }
+      if (dto.unscoredOnly) {
+        ruleMatches.push(decision === "PENDING" && !hasScore);
+      }
+
+      // If only sourceName was selected with no sub-rule, match PENDING/REJECTED from that source
+      const matched =
+        ruleMatches.length > 0
+          ? ruleMatches.some(Boolean)
+          : decision !== "APPROVED";
+
+      if (!matched) continue;
+
+      // Safety protections
+      const isProtected =
+        story.comics.length > 0 ||
+        (dto.protectBookmarked && Boolean(disc.isBookmarked));
+
+      if (isProtected) {
+        protectedCount += 1;
+        continue;
+      }
+
+      deletable.push({ id: story.id, title: story.title });
+    }
+
+    let deletedCount = 0;
+    if (!dto.dryRun && deletable.length > 0) {
+      const res = await this.prisma.story.deleteMany({
+        where: { id: { in: deletable.map((d) => d.id) } },
+      });
+      deletedCount = res.count;
+    }
+
+    return {
+      dryRun: dto.dryRun,
+      matchedCount: deletable.length,
+      protectedCount,
+      deletedCount,
+      sampleTitles: deletable.slice(0, 6).map((d) => d.title),
+    };
   }
 
   async bulkAction(rawBody: unknown) {

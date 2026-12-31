@@ -33,9 +33,39 @@ export class StoriesController {
   }
 
   @Get()
-  @ApiOperation({ summary: "Get list of all stories" })
-  findAll() {
-    return this.storiesService.findAll();
+  @ApiOperation({ summary: "Get list of all stories (with optional filters)" })
+  findAll(
+    @Query("status") status?: string,
+    @Query("search") search?: string,
+    @Query("language") language?: string,
+    @Query("hasComic") hasComic?: string,
+    @Query("olderThanDays") olderThanDays?: string,
+  ) {
+    return this.storiesService.findAll({
+      status,
+      search,
+      language,
+      hasComic: hasComic === "yes" || hasComic === "no" ? hasComic : undefined,
+      olderThanDays: olderThanDays ? Number(olderThanDays) : undefined,
+    });
+  }
+
+  @Post("bulk")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Thao tác hàng loạt Kho truyện (ARCHIVE / UNARCHIVE / DELETE)",
+  })
+  bulkAction(@Body() body: unknown) {
+    return this.storiesService.bulkAction(body);
+  }
+
+  @Post("purge")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Dọn dẹp Kho truyện hàng loạt theo bộ lọc (hỗ trợ dryRun preview)",
+  })
+  purgeStories(@Body() body: unknown) {
+    return this.storiesService.purgeStories(body);
   }
 
   @Get(":id")

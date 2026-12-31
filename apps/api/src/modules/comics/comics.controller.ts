@@ -143,6 +143,22 @@ export class ComicsController {
     return this.comicsService.findLibrary(query);
   }
 
+  @Post("bulk-delete")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Xóa hàng loạt bộ truyện trong Xưởng Truyện (kèm dọn ảnh Storage & dryRun)",
+  })
+  bulkDelete(@Body() body: unknown) {
+    return this.comicsService.bulkDeleteComics(body);
+  }
+
+  @Delete(":id")
+  @ApiOperation({ summary: "Xóa 1 bộ truyện và toàn bộ ảnh liên quan" })
+  deleteComic(@Param("id", new ParseUUIDPipe()) id: string) {
+    return this.comicsService.deleteComic(id);
+  }
+
   @Get(":id")
   @ApiOperation({
     summary:
