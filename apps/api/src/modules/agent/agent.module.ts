@@ -1,0 +1,49 @@
+import { BullModule } from "@nestjs/bullmq";
+import { Module } from "@nestjs/common";
+import { QueueModule } from "../../queue/queue.module.js";
+import { BrandKitsModule } from "../brand-kits/brand-kits.module.js";
+import { ComicsModule } from "../comics/comics.module.js";
+import { DiscoveryModule } from "../discovery/discovery.module.js";
+import { PublishModule } from "../publish/publish.module.js";
+import { RendererModule } from "../renderer/renderer.module.js";
+import {
+  AGENT_QUEUE_NAME,
+  AgentHarnessService,
+} from "./agent-harness.service.js";
+import { AgentOrchestratorProcessor } from "./agent-orchestrator.processor.js";
+import { AgentSchedulerService } from "./agent-scheduler.service.js";
+import { AgentController } from "./agent.controller.js";
+import { AgentLlmClient } from "./llm/agent-llm.client.js";
+import { AgentToolRegistry } from "./tools/agent-tool.registry.js";
+import { DiscoveryToolsProvider } from "./tools/discovery.tools.js";
+import { ProductionToolsProvider } from "./tools/production.tools.js";
+import { PublishAndControlToolsProvider } from "./tools/publish-and-control.tools.js";
+import { RefinementToolsProvider } from "./tools/refinement.tools.js";
+
+@Module({
+  imports: [
+    BullModule.registerQueue({
+      name: AGENT_QUEUE_NAME,
+    }),
+    QueueModule,
+    BrandKitsModule,
+    DiscoveryModule,
+    ComicsModule,
+    RendererModule,
+    PublishModule,
+  ],
+  controllers: [AgentController],
+  providers: [
+    AgentLlmClient,
+    DiscoveryToolsProvider,
+    ProductionToolsProvider,
+    PublishAndControlToolsProvider,
+    RefinementToolsProvider,
+    AgentToolRegistry,
+    AgentHarnessService,
+    AgentSchedulerService,
+    AgentOrchestratorProcessor,
+  ],
+  exports: [AgentHarnessService, AgentSchedulerService, AgentToolRegistry],
+})
+export class AgentModule {}

@@ -7,6 +7,7 @@ import { IdempotencyModule } from "./core/idempotency/idempotency.module.js";
 import { LoggerModule } from "./core/logger/logger.module.js";
 import { StorageModule } from "./core/storage/storage.module.js";
 import { PrismaModule } from "./database/prisma.module.js";
+import { AgentModule } from "./modules/agent/agent.module.js";
 import { AiModule } from "./modules/ai/ai.module.js";
 import { BrandKitsModule } from "./modules/brand-kits/brand-kits.module.js";
 import { ComicsModule } from "./modules/comics/comics.module.js";
@@ -40,6 +41,7 @@ import { QueueModule } from "./queue/queue.module.js";
     ComicsModule,
     WorkflowsModule,
     DiscoveryModule,
+    AgentModule,
   ],
   controllers: [AppController],
   providers: [AppService],
