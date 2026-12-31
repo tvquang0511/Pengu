@@ -7,10 +7,12 @@ import {
   Patch,
   Post,
   Query,
+  Sse,
 } from "@nestjs/common";
 import { AgentHarnessService } from "./agent-harness.service.js";
 import { AGENT_PERSONAS } from "./agent-personas.catalog.js";
 import { AgentSchedulerService } from "./agent-scheduler.service.js";
+import { ExtensionBridgeService } from "./extension-bridge.service.js";
 import { AgentToolRegistry } from "./tools/agent-tool.registry.js";
 
 @Controller("agent")
@@ -19,6 +21,7 @@ export class AgentController {
     private readonly harness: AgentHarnessService,
     private readonly scheduler: AgentSchedulerService,
     private readonly toolRegistry: AgentToolRegistry,
+    private readonly extensionBridge: ExtensionBridgeService,
   ) {}
 
   @Get("personas")
@@ -122,5 +125,29 @@ export class AgentController {
   @Post("schedules/:id/trigger")
   triggerSchedule(@Param("id") id: string) {
     return this.scheduler.triggerScheduleNow(id);
+  }
+
+  // --- Chrome Extension Auto-Bridge (SSE + Pull Fallback) ---
+
+  @Sse("extension/stream")
+  streamExtensionJobs() {
+    return this.extensionBridge.getEventStream();
+  }
+
+  @Get("extension/pending-job")
+  async claimPendingExtensionJob() {
+    const job = await this.extensionBridge.claimNextPendingJob();
+    return { job };
+  }
+
+  @Post("extension/runs/:runId/report")
+  reportExtensionIssue(
+    @Param("runId") runId: string,
+    @Body() body: { message?: string },
+  ) {
+    return this.extensionBridge.reportExtensionIssue(
+      runId,
+      body?.message ?? "Extension tạm dừng xử lý.",
+    );
   }
 }

@@ -233,28 +233,22 @@ export class AgentLlmClient {
       },
     }));
 
-    const sendReq = async (toolChoice: "required" | "auto") =>
-      fetch(`${cfg.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${cfg.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: cfg.model,
-          messages,
-          tools: openAiTools,
-          tool_choice: toolChoice,
-          temperature: 0.2,
-          max_tokens: 2048,
-        }),
-        signal: AbortSignal.timeout(45_000),
-      });
-
-    let response = await sendReq("required");
-    if (response.status === 400 || response.status === 422) {
-      response = await sendReq("auto");
-    }
+    const response = await fetch(`${cfg.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages,
+        tools: openAiTools,
+        tool_choice: "auto",
+        temperature: 0.2,
+        max_tokens: 1200,
+      }),
+      signal: AbortSignal.timeout(55_000),
+    });
 
     if (!response.ok) {
       const errText = await response.text().catch(() => response.statusText);
@@ -355,10 +349,10 @@ export class AgentLlmClient {
         },
         generationConfig: {
           temperature: 0.2,
-          maxOutputTokens: 2048,
+          maxOutputTokens: 1200,
         },
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(90_000),
     });
 
     if (!response.ok) {
@@ -440,6 +434,9 @@ export class AgentLlmClient {
 
     let lastError: unknown;
     for (const candidate of candidates) {
+      this.logger.log(
+        `AGENT_PLANNER calling ${candidate.provider} (${candidate.model})...`,
+      );
       try {
         const result =
           candidate.provider === "openai"
@@ -460,6 +457,10 @@ export class AgentLlmClient {
                 messages,
                 tools,
               );
+
+        this.logger.log(
+          `AGENT_PLANNER ${result.provider}/${result.model} -> ${result.toolCall?.name ?? "no_tool_call"} (${result.durationMs}ms)`,
+        );
 
         await this.usageGuard?.recordUsage({
           category: "LLM",

@@ -317,14 +317,24 @@ export class DiscoveryToolsProvider {
             const triggered: any = await this.apifyDiscovery.triggerSourceRun(
               target.id,
             );
+            ctx.state.pendingApify = {
+              sourceId: target.id,
+              sourceName: target.name,
+              apifyRunId: triggered?.runId ?? triggered?.audit?.runId,
+              startedAt: new Date().toISOString(),
+              pollCount: 0,
+            };
+            ctx.updateRunPatch({ currentPhase: "DISCOVERY" });
             return {
               ok: true,
               phase: "DISCOVERY",
-              summary: `Đã kích hoạt quét Apify nguồn "${target.name}" (runId=${triggered?.runId ?? "started"}). Do Apify chạy bất đồng bộ mất 1–2 phút, hãy gọi sync_and_list để dùng các Trend đã có hoặc chọn bài từ list_story_candidates.`,
+              yieldState: "WAITING_ASYNC",
+              summary: `Đã kích hoạt cào dữ liệu mới bằng Apify từ nguồn "${target.name}" (runId=${ctx.state.pendingApify.apifyRunId ?? "started"}). Agent đang tự động chờ Apify cào xong (kiểm tra mỗi 20 giây, 0 tốn token) rồi sẽ tự thức dậy remix bài mới.`,
               data: {
                 sourceId: target.id,
                 sourceName: target.name,
-                apifyRunId: triggered?.runId,
+                apifyRunId: ctx.state.pendingApify.apifyRunId,
+                waitingAsync: true,
               },
             };
           }

@@ -4,6 +4,7 @@ import { QueueModule } from "../../queue/queue.module.js";
 import { BrandKitsModule } from "../brand-kits/brand-kits.module.js";
 import { ComicsModule } from "../comics/comics.module.js";
 import { DiscoveryModule } from "../discovery/discovery.module.js";
+import { ImagesModule } from "../images/images.module.js";
 import { PublishModule } from "../publish/publish.module.js";
 import { RendererModule } from "../renderer/renderer.module.js";
 import {
@@ -13,6 +14,7 @@ import {
 import { AgentOrchestratorProcessor } from "./agent-orchestrator.processor.js";
 import { AgentSchedulerService } from "./agent-scheduler.service.js";
 import { AgentController } from "./agent.controller.js";
+import { ExtensionBridgeService } from "./extension-bridge.service.js";
 import { AgentLlmClient } from "./llm/agent-llm.client.js";
 import { AgentToolRegistry } from "./tools/agent-tool.registry.js";
 import { DiscoveryToolsProvider } from "./tools/discovery.tools.js";
@@ -28,6 +30,7 @@ import { RefinementToolsProvider } from "./tools/refinement.tools.js";
     QueueModule,
     BrandKitsModule,
     DiscoveryModule,
+    ImagesModule,
     ComicsModule,
     RendererModule,
     PublishModule,
@@ -42,8 +45,14 @@ import { RefinementToolsProvider } from "./tools/refinement.tools.js";
     AgentToolRegistry,
     AgentHarnessService,
     AgentSchedulerService,
+    ExtensionBridgeService,
     AgentOrchestratorProcessor,
   ],
-  exports: [AgentHarnessService, AgentSchedulerService, AgentToolRegistry],
+  exports: [
+    AgentHarnessService,
+    AgentSchedulerService,
+    ExtensionBridgeService,
+    AgentToolRegistry,
+  ],
 })
 export class AgentModule {}

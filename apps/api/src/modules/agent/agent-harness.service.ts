@@ -15,6 +15,7 @@ import {
   type AiTaskKey,
 } from "../ai/ai-execution-context.js";
 import { estimateAiCostUsd } from "../ai/ai-usage-guard.service.js";
+import { ApifyDiscoveryService } from "../discovery/apify/apify-discovery.service.js";
 import { findAgentPersona } from "./agent-personas.catalog.js";
 import {
   buildProgressStages,
@@ -30,6 +31,23 @@ import type { AgentRunStateData } from "./tools/agent-tool.interface.js";
 import { AgentToolRegistry } from "./tools/agent-tool.registry.js";
 
 export const AGENT_QUEUE_NAME = "agent-orchestrator";
+
+type ExtensionDispatchListener = (params: {
+  runId: string;
+  comicId: string;
+  versionId: string;
+}) => void | Promise<void>;
+
+const extensionDispatchListeners = new Set<ExtensionDispatchListener>();
+
+export function registerExtensionDispatchHook(
+  listener: ExtensionDispatchListener,
+): () => void {
+  extensionDispatchListeners.add(listener);
+  return () => {
+    extensionDispatchListeners.delete(listener);
+  };
+}
 
 const RouteOverrideValueSchema = z.object({
   credentialId: z.string().uuid().nullable().optional(),
@@ -84,6 +102,8 @@ export class AgentHarnessService {
     @Optional()
     @InjectQueue(AGENT_QUEUE_NAME)
     private readonly agentQueue?: Queue,
+    @Optional()
+    private readonly apifyDiscovery?: ApifyDiscoveryService,
   ) {}
 
   async enqueueTick(runId: string, delayMs = 0): Promise<void> {
@@ -667,45 +687,106 @@ export class AgentHarnessService {
 
     // Handle WAITING_ASYNC without calling LLM!
     if (run.status === "WAITING_ASYNC") {
-      if (
-        progress.panelsTotal > 0 &&
-        progress.panelsWithImage < progress.panelsTotal
-      ) {
-        const pollCount = (state.asyncPollCount ?? 0) + 1;
-        if (pollCount > 12) {
+      // Case A: Waiting for Apify True Async Scrape to complete
+      if (state.pendingApify && this.apifyDiscovery) {
+        const pending = state.pendingApify;
+        const nextPoll = (pending.pollCount ?? 0) + 1;
+
+        let syncResult: any = null;
+        try {
+          syncResult = await this.apifyDiscovery.syncSourceRun(pending.sourceId);
+        } catch (err) {
+          this.logger.warn(
+            `Apify async poll error for source ${pending.sourceId}: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
+        }
+
+        const remoteStatus = String(
+          syncResult?.status ?? syncResult?.runStatus ?? "",
+        ).toUpperCase();
+        const stillRunning =
+          remoteStatus === "RUNNING" ||
+          remoteStatus === "READY" ||
+          syncResult?.synced === false;
+
+        if (stillRunning && nextPoll <= 15) {
+          state.pendingApify = { ...pending, pollCount: nextPoll };
+          await this.prisma.agentRun.update({
+            where: { id: run.id },
+            data: { stateJson: state as any },
+          });
+          await this.enqueueTick(run.id, 20_000);
+          return { status: "WAITING_ASYNC" };
+        }
+
+        // Apify finished (or max poll reached) -> load fresh trends and wake up Agent!
+        state.pendingApify = null;
+        const trendsRes: any = await this.apifyDiscovery
+          .listTrends({ status: "NEW" })
+          .catch(() => []);
+        const trends = (
+          Array.isArray(trendsRes) ? trendsRes : trendsRes?.items ?? []
+        ).slice(0, 5);
+        const trendLines = trends
+          .map(
+            (t: any, idx: number) =>
+              `${idx + 1}) trendId="${t.id}" | [${t.platform}] "${t.topicTitle}"`,
+          )
+          .join("\n");
+
+        const messages = [...(state.messages ?? [])];
+        messages.push({
+          role: "user",
+          content:
+            trends.length > 0
+              ? `Apify đã cào xong nguồn "${pending.sourceName}"! Danh sách Viral Trend mới nhất:\n${trendLines}\nHãy gọi collect_apify_and_viral_trends(action="remix_trend", trendId="...") với 1 trendId ở trên.`
+              : `Apify đã hoàn tất cào nguồn "${pending.sourceName}" nhưng chưa có Trend mới. Hãy gọi list_story_candidates để chọn bài trong Hộp duyệt.`,
+        });
+        state.messages = messages.slice(-10);
+      } else {
+        // Case B: Waiting for Panel Images
+        if (
+          progress.panelsTotal > 0 &&
+          progress.panelsWithImage < progress.panelsTotal
+        ) {
+          const pollCount = (state.asyncPollCount ?? 0) + 1;
+          if (pollCount > 12) {
+            await this.prisma.agentRun.update({
+              where: { id: run.id },
+              data: {
+                status: "WAITING_APPROVAL",
+                pendingCheckpoint: "ARTWORK_EXTENSION",
+                checkpointSummary: `Quá thời gian chờ ảnh tự động (${progress.panelsWithImage}/${progress.panelsTotal} khung đã xong). Bạn có thể kiểm tra trong Xưởng Comic hoặc bấm Tiếp tục.`,
+                stateJson: { ...state, asyncPollCount: pollCount } as any,
+              },
+            });
+            return { status: "WAITING_APPROVAL" };
+          }
+
           await this.prisma.agentRun.update({
             where: { id: run.id },
             data: {
-              status: "WAITING_APPROVAL",
-              pendingCheckpoint: "ARTWORK_EXTENSION",
-              checkpointSummary: `Quá thời gian chờ ảnh tự động (${progress.panelsWithImage}/${progress.panelsTotal} khung đã xong). Bạn có thể kiểm tra trong Xưởng Comic hoặc bấm Tiếp tục.`,
               stateJson: { ...state, asyncPollCount: pollCount } as any,
             },
           });
-          return { status: "WAITING_APPROVAL" };
+
+          const nextDelay =
+            pollCount <= 3 ? 15_000 : pollCount <= 7 ? 25_000 : 40_000;
+          await this.enqueueTick(run.id, nextDelay);
+          return { status: "WAITING_ASYNC" };
         }
 
-        await this.prisma.agentRun.update({
-          where: { id: run.id },
-          data: {
-            stateJson: { ...state, asyncPollCount: pollCount } as any,
-          },
+        // Async images finished! Wake up cleanly.
+        const messages = [...(state.messages ?? [])];
+        messages.push({
+          role: "user",
+          content: `Tất cả ${progress.panelsWithImage}/${progress.panelsTotal} khung tranh đã có ảnh. Hãy gọi render_comic_slides.`,
         });
-
-        const nextDelay =
-          pollCount <= 3 ? 15_000 : pollCount <= 7 ? 25_000 : 40_000;
-        await this.enqueueTick(run.id, nextDelay);
-        return { status: "WAITING_ASYNC" };
+        state.messages = messages.slice(-10);
+        state.asyncPollCount = 0;
       }
-
-      // Async images finished! Wake up cleanly.
-      const messages = [...(state.messages ?? [])];
-      messages.push({
-        role: "user",
-        content: `Tất cả ${progress.panelsWithImage}/${progress.panelsTotal} khung tranh đã có ảnh. Hãy gọi render_comic_slides.`,
-      });
-      state.messages = messages.slice(-10);
-      state.asyncPollCount = 0;
     }
 
     // Hard Guardrail #3: Max Steps
@@ -930,6 +1011,7 @@ export class AgentHarnessService {
         },
       ].slice(-10);
       state.messages = nextMessages;
+      (state as Record<string, unknown>).transientRetryCount = 0;
 
       let nextStatus: string = "RUNNING";
       let completedAt: Date | undefined;
@@ -978,12 +1060,51 @@ export class AgentHarnessService {
         await this.enqueueTick(run.id, 500);
       } else if (nextStatus === "WAITING_ASYNC") {
         await this.enqueueTick(run.id, 15_000);
+      } else if (
+        nextStatus === "WAITING_APPROVAL" &&
+        (runPatch.pendingCheckpoint === "ARTWORK_EXTENSION" ||
+          toolResult.checkpoint === "ARTWORK_EXTENSION")
+      ) {
+        const cId = runPatch.comicId ?? run.comicId;
+        const vId = runPatch.comicVersionId ?? run.comicVersionId;
+        if (cId && vId) {
+          for (const listener of extensionDispatchListeners) {
+            Promise.resolve(
+              listener({ runId: run.id, comicId: cId, versionId: vId }),
+            ).catch(() => undefined);
+          }
+        }
       }
 
       return { status: nextStatus, stepNumber, toolName };
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
-      this.logger.error(`AgentRun ${run.id} failed at step ${stepNumber}: ${errMsg}`);
+      const isTransient =
+        /timeout|aborted|fetch failed|ECONNRESET|ETIMEDOUT|429|502|503|504/i.test(
+          errMsg,
+        );
+      const retryCount = Number(
+        (state as Record<string, unknown>).transientRetryCount ?? 0,
+      );
+
+      if (isTransient && retryCount < 2) {
+        (state as Record<string, unknown>).transientRetryCount = retryCount + 1;
+        this.logger.warn(
+          `AgentRun ${run.id} hit transient error at step ${stepNumber} (${errMsg}). Auto-retrying (${retryCount + 1}/2) in 5s...`,
+        );
+        await this.prisma.agentRun.update({
+          where: { id: run.id },
+          data: {
+            stateJson: state as any,
+          },
+        });
+        await this.enqueueTick(run.id, 5_000);
+        return { status: "RUNNING", stepNumber };
+      }
+
+      this.logger.error(
+        `AgentRun ${run.id} failed at step ${stepNumber}: ${errMsg}`,
+      );
 
       await this.prisma.agentRun.update({
         where: { id: run.id },

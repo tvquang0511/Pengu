@@ -13,7 +13,10 @@ export interface AgentQueueJobPayload {
   scheduleId?: string;
 }
 
-@Processor(AGENT_QUEUE_NAME, BULLMQ_WORKER_OPTIONS)
+@Processor(AGENT_QUEUE_NAME, {
+  ...BULLMQ_WORKER_OPTIONS,
+  lockDuration: 150_000,
+})
 export class AgentOrchestratorProcessor extends WorkerHost {
   private readonly logger = new Logger(AgentOrchestratorProcessor.name);
 

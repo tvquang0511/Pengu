@@ -16,6 +16,18 @@ import { StorageService } from "./storage.service.js";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10MB
 
+type PanelUploadedListener = (comicVersionId: string) => void | Promise<void>;
+const panelUploadedListeners = new Set<PanelUploadedListener>();
+
+export function registerPanelUploadedHook(
+  listener: PanelUploadedListener,
+): () => void {
+  panelUploadedListeners.add(listener);
+  return () => {
+    panelUploadedListeners.delete(listener);
+  };
+}
+
 const UploadPanelAssetSchema = z.object({
   imageBase64: z.string().min(20, "imageBase64 is required"),
   mimeType: z.string().optional(),
@@ -545,6 +557,11 @@ export class PanelUploadService {
 
       return created;
     });
+
+    // Notify listeners (e.g. Agent ExtensionBridgeService for auto-resume)
+    for (const listener of panelUploadedListeners) {
+      Promise.resolve(listener(panel.comicVersionId)).catch(() => undefined);
+    }
 
     return {
       panelId: panel.id,

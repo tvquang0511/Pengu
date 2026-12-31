@@ -31,6 +31,13 @@ export interface AgentRunStateData {
     }
   >;
   asyncPollCount?: number;
+  pendingApify?: {
+    sourceId: string;
+    sourceName: string;
+    apifyRunId?: string;
+    startedAt: string;
+    pollCount: number;
+  } | null;
   lastLint?: {
     overallScore: number;
     passed: boolean;
