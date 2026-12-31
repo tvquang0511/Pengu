@@ -29,8 +29,6 @@ interface CandidateDetailPaneProps {
   onBackMobile?: () => void;
 }
 
-type DetailTab = "content" | "ai" | "meta";
-
 function ScoreBar({
   label,
   value,
@@ -86,7 +84,6 @@ export function CandidateDetailPane({
       }>)
     : [];
 
-  const [activeTab, setActiveTab] = useState<DetailTab>("content");
   const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   const [editing, setEditing] = useState(false);
@@ -536,54 +533,114 @@ export function CandidateDetailPane({
             )}
           </div>
         </div>
-
-        {/* 3 Clean Sub-tabs */}
-        <div className="mt-3 -mb-3 flex items-center gap-5">
-          {[
-            {
-              id: "content" as const,
-              label: hasForeignOrBilingual ? "Nội dung & Dịch" : "Nội dung truyện",
-            },
-            {
-              id: "ai" as const,
-              label: "Phân tích AI & Gợi ý",
-              badge: recommendedDirections.length || undefined,
-            },
-            {
-              id: "meta" as const,
-              label: "Ghi chú & Liên kết",
-              badge: linkedComics.length || undefined,
-            },
-          ].map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-xs font-semibold transition ${
-                  active
-                    ? "border-vermilion text-ink"
-                    : "border-transparent text-ink-secondary hover:text-ink"
-                }`}
-              >
-                <span>{tab.label}</span>
-                {tab.badge !== undefined && (
-                  <span className="font-mono text-[10px] text-vermilion">
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
       </header>
 
-      {/* SCROLLABLE BODY */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        {/* TAB 1: CONTENT & BILINGUAL REVIEW */}
-        {activeTab === "content" && (
-          <div className="space-y-4">
+      {/* SCROLLABLE BODY: 1. Đánh giá điểm & gợi ý -> 2. Nội dung truyện -> 3. Ghi chú & Liên kết */}
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+        {/* SECTION 1: AI SCORE & DIRECTION RECOMMENDATIONS (FIRST FOR FAST TRIAGE) */}
+        <section className="space-y-3 border border-hairline bg-canvas/45 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
+              01 · ĐÁNH GIÁ ĐIỂM &amp; GỢI Ý AI
+            </span>
+            <StudioButton
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => void onScore(story.id)}
+            >
+              {scoringStatus === "RUNNING"
+                ? "Đang chấm..."
+                : "Chấm lại bằng AI"}
+            </StudioButton>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <ScoreBar label="HOOK MỞ ĐẦU" value={score?.hookScore} />
+            <ScoreBar label="HÌNH ẢNH (VISUAL)" value={score?.visualScore} />
+            <ScoreBar label="CẢM XÚC (EMOTION)" value={score?.emotionScore} />
+          </div>
+
+          {score?.summary && (
+            <p className="border-t border-hairline pt-2.5 text-sm leading-relaxed text-ink">
+              {score.summary}
+            </p>
+          )}
+
+          {Array.isArray(score?.tags) && score.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {(score.tags as string[]).map((tag) => (
+                <span
+                  key={tag}
+                  className="border border-hairline bg-surface px-2 py-0.5 font-mono text-[11px] text-ink-secondary"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {recommendedDirections.length > 0 && (
+            <div className="border-t border-hairline pt-3">
+              <span className="mb-2 block font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                HƯỚNG KỂ CHUYỆN &amp; SỐ KHUNG ĐỀ XUẤT
+              </span>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {recommendedDirections.map((rec, idx) => {
+                  const meta = getStoryDirectionMeta(rec.direction);
+                  const panels =
+                    rec.recommendedPanels ??
+                    estimateRecommendedPanels(story.originalText ?? "", meta.id);
+                  return (
+                    <div
+                      key={`${rec.direction}-${idx}`}
+                      className={`flex flex-col justify-between border p-3 ${
+                        idx === 0
+                          ? "border-vermilion bg-vermilion-soft/25"
+                          : "border-hairline bg-surface"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-semibold text-vermilion">
+                            {idx === 0 ? "GỢI Ý #1" : `GỢI Ý #${idx + 1}`}
+                          </span>
+                          <span className="font-mono text-[11px] font-bold tabular-nums text-ink">
+                            {rec.fitScore}% · {panels} khung
+                          </span>
+                        </div>
+                        <h4 className="mt-1 text-xs font-bold text-ink">
+                          {meta.name}
+                        </h4>
+                        <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
+                          {rec.reason}
+                        </p>
+                      </div>
+                      <div className="mt-2.5">
+                        <StudioButton
+                          variant={idx === 0 ? "primary" : "secondary"}
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void handleApproveAndOpen(rec.direction)}
+                        >
+                          Duyệt &amp; Mở hướng này →
+                        </StudioButton>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* SECTION 2: STORY CONTENT & BILINGUAL REVIEW */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between border-b border-hairline pb-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
+              02 · {hasForeignOrBilingual ? "NỘI DUNG TRUYỆN & DỊCH SONG NGỮ" : "NỘI DUNG TRUYỆN"}
+            </span>
+          </div>
             {/* Bilingual Toolbar if foreign / translated */}
             {hasForeignOrBilingual && (
               <div className="flex flex-wrap items-center justify-between gap-2 border border-hairline bg-elevated/40 px-3.5 py-2.5">
@@ -865,125 +922,15 @@ export function CandidateDetailPane({
                 </div>
               </article>
             )}
-          </div>
-        )}
+        </section>
 
-        {/* TAB 2: AI ANALYSIS & DIRECTION RECOMMENDATIONS */}
-        {activeTab === "ai" && (
-          <div className="space-y-6">
-            <section className="border border-hairline bg-canvas/40 p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
-                  ĐÁNH GIÁ 3 TRỤC CẢM XÚC
-                </span>
-                <StudioButton
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void onScore(story.id)}
-                >
-                  {scoringStatus === "RUNNING"
-                    ? "Đang chấm..."
-                    : "Chấm lại bằng AI"}
-                </StudioButton>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <ScoreBar label="HOOK MỞ ĐẦU" value={score?.hookScore} />
-                <ScoreBar label="HÌNH ẢNH (VISUAL)" value={score?.visualScore} />
-                <ScoreBar
-                  label="CẢM XÚC (EMOTION)"
-                  value={score?.emotionScore}
-                />
-              </div>
-              {score?.summary && (
-                <p className="mt-4 border-t border-hairline pt-3 text-sm leading-relaxed text-ink">
-                  {score.summary}
-                </p>
-              )}
-              {Array.isArray(score?.tags) && score.tags.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {(score.tags as string[]).map((tag) => (
-                    <span
-                      key={tag}
-                      className="border border-hairline bg-surface px-2 py-0.5 font-mono text-[11px] text-ink-secondary"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section>
-              <div className="mb-3 flex items-center justify-between">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
-                  ĐỀ XUẤT HƯỚNG KỂ CHUYỆN & SỐ KHUNG TRANH
-                </span>
-              </div>
-              {recommendedDirections.length === 0 ? (
-                <div className="border border-hairline bg-elevated/30 p-5 text-center text-sm text-ink-secondary">
-                  Chưa có gợi ý hướng kể chuyện. Bấm <strong>Chấm lại bằng AI</strong> để phân tích.
-                </div>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {recommendedDirections.map((rec, idx) => {
-                    const meta = getStoryDirectionMeta(rec.direction);
-                    const panels =
-                      rec.recommendedPanels ??
-                      estimateRecommendedPanels(
-                        story.originalText ?? "",
-                        meta.id,
-                      );
-                    return (
-                      <div
-                        key={`${rec.direction}-${idx}`}
-                        className={`flex flex-col justify-between border p-4 ${
-                          idx === 0
-                            ? "border-vermilion bg-vermilion-soft/30"
-                            : "border-hairline bg-surface"
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] font-semibold text-vermilion">
-                              {idx === 0 ? "GỢI Ý #1" : `GỢI Ý #${idx + 1}`}
-                            </span>
-                            <span className="font-mono text-xs font-bold tabular-nums text-ink">
-                              {rec.fitScore}% · {panels} khung
-                            </span>
-                          </div>
-                          <h4 className="mt-1.5 text-sm font-bold text-ink">
-                            {meta.name}
-                          </h4>
-                          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                            {rec.reason}
-                          </p>
-                        </div>
-                        <div className="mt-3 pt-2">
-                          <StudioButton
-                            variant={idx === 0 ? "primary" : "secondary"}
-                            size="sm"
-                            disabled={busy}
-                            onClick={() =>
-                              void handleApproveAndOpen(rec.direction)
-                            }
-                          >
-                            Duyệt & Mở theo hướng này →
-                          </StudioButton>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-        {/* TAB 3: EDITOR NOTE, METADATA & LINKED COMICS */}
-        {activeTab === "meta" && (
-          <div className="space-y-6">
-            <section className="space-y-2">
+        {/* SECTION 3: EDITOR NOTE, METADATA & LINKED COMICS */}
+        <section className="space-y-5 border-t border-hairline pt-6">
+          <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
+            03 · GHI CHÚ BIÊN TẬP &amp; LIÊN KẾT
+          </span>
+          <div className="space-y-5">
+            <div className="space-y-2">
               <label className="block font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
                 Ghi chú biên tập viên
               </label>
@@ -1004,7 +951,7 @@ export function CandidateDetailPane({
                   {saving ? "Đang lưu..." : "Lưu ghi chú"}
                 </StudioButton>
               </div>
-            </section>
+            </div>
 
             <section className="border border-hairline bg-canvas/40 p-4">
               <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
@@ -1064,7 +1011,7 @@ export function CandidateDetailPane({
               )}
             </section>
           </div>
-        )}
+        </section>
       </div>
     </div>
   );
