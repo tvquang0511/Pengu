@@ -441,6 +441,13 @@ export function CandidateDetailPane({
               </StudioButton>
             )}
 
+            <Link
+              href={`/agent?storyId=${story.id}`}
+              className="inline-flex h-9 items-center justify-center border border-hairline bg-surface px-2.5 font-mono text-xs text-ink transition hover:border-vermilion hover:text-vermilion"
+            >
+              Giao Agent →
+            </Link>
+
             <button
               type="button"
               onClick={() => void onToggleBookmark(story)}

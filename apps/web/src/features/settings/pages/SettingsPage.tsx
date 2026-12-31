@@ -7,6 +7,7 @@ import { SocialAccountsPanel } from "@/features/social";
 import { useToast } from "@/providers/ToastProvider";
 import { AiToolsConfigPanel, useExternalAiTools } from "@/features/comics";
 import { AiCredentialsPanel } from "@/features/settings/components/AiCredentialsPanel";
+import { AiTaskRoutingPanel } from "@/features/settings/components/AiTaskRoutingPanel";
 import { AiUsageMeterPanel } from "@/features/settings/components/AiUsageMeterPanel";
 import { BrandKitsPanel } from "@/features/settings/components/BrandKitsPanel";
 import { apiClient } from "@/lib/api";
@@ -418,6 +419,7 @@ export default function SettingsPage({ searchParams }: SettingsPageProps) {
       {activeTab === "ai" && (
         <div className="space-y-6">
           <AiCredentialsPanel onChanged={loadSystemData} />
+          <AiTaskRoutingPanel />
           <AiUsageMeterPanel />
 
           <section className="grid gap-4 sm:grid-cols-2">
