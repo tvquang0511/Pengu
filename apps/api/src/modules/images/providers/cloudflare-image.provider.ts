@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { AiCredentialsService } from "../../ai/ai-credentials.service.js";
+import { getAiExecutionContext } from "../../ai/ai-execution-context.js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type {
@@ -18,6 +19,12 @@ export class CloudflareImageProvider implements ImageGenerationProvider {
   ) {}
 
   private get accountId(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    const routedExtraId =
+      routed?.provider === "cloudflare"
+        ? String(routed.extraConfig?.accountId ?? "").trim()
+        : "";
+    if (routedExtraId) return routedExtraId;
     const byok = this.credentials?.getCachedCredential("IMAGE", "cloudflare");
     const extraId = String(byok?.extraConfig?.accountId ?? "").trim();
     if (extraId) return extraId;
@@ -25,12 +32,20 @@ export class CloudflareImageProvider implements ImageGenerationProvider {
   }
 
   private get apiToken(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "cloudflare" && routed.apiKey) {
+      return routed.apiKey;
+    }
     const byok = this.credentials?.getCachedCredential("IMAGE", "cloudflare");
     if (byok?.apiKey) return byok.apiKey;
     return (process.env.CLOUDFLARE_API_TOKEN ?? "").trim();
   }
 
   private get modelName(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "cloudflare" && routed.modelOverride) {
+      return routed.modelOverride;
+    }
     const byok = this.credentials?.getCachedCredential("IMAGE", "cloudflare");
     if (byok?.model) return byok.model;
     return (

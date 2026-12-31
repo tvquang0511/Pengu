@@ -155,7 +155,7 @@ export class AiCredentialsService implements OnModuleInit {
   }
 
   /**
-   * Returns the user's preferred active LLM provider if they marked one as Default.
+   * Returns the user's preferred active LLM/IMAGE provider if they marked one as Default.
    */
   getPreferredCachedCredential(
     category: AiCredentialCategory,
@@ -166,6 +166,18 @@ export class AiCredentialsService implements OnModuleInit {
       list.find((c) => c.category === category && c.isDefault) ??
       list.find((c) => c.category === category)
     );
+  }
+
+  /**
+   * Fast synchronous lookup of a specific BYOK credential by ID from in-memory cache.
+   */
+  getCachedCredentialById(
+    id: string,
+    ownerId = "default",
+  ): ResolvedAiCredential | undefined {
+    if (!id) return undefined;
+    const list = this.cache.get(ownerId) ?? [];
+    return list.find((c) => c.id === id);
   }
 
   async listPublicCredentials(

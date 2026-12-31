@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { AiCredentialsService } from "../../ai/ai-credentials.service.js";
+import { getAiExecutionContext } from "../../ai/ai-execution-context.js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type {
@@ -22,12 +23,20 @@ export class TogetherImageProvider implements ImageGenerationProvider {
   ) {}
 
   private get apiKey(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "together" && routed.apiKey) {
+      return routed.apiKey;
+    }
     const byok = this.credentials?.getCachedCredential("IMAGE", "together");
     if (byok?.apiKey) return byok.apiKey;
     return (process.env.TOGETHER_API_KEY ?? "").trim();
   }
 
   private get modelName(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "together" && routed.modelOverride) {
+      return routed.modelOverride;
+    }
     const byok = this.credentials?.getCachedCredential("IMAGE", "together");
     if (byok?.model) return byok.model;
     return (

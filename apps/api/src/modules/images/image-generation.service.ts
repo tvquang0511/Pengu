@@ -1,5 +1,10 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { AiCredentialsService } from "../ai/ai-credentials.service.js";
+import {
+  getAiExecutionContext,
+  runWithAiContext,
+} from "../ai/ai-execution-context.js";
+import { AiTaskRoutingService } from "../ai/ai-task-routing.service.js";
 import { AiUsageGuardService } from "../ai/ai-usage-guard.service.js";
 import type {
   GenerateImageRequest,
@@ -41,6 +46,7 @@ export class ImageGenerationService {
     @Optional() private readonly togetherProvider?: TogetherImageProvider,
     @Optional() private readonly usageGuard?: AiUsageGuardService,
     @Optional() private readonly credentials?: AiCredentialsService,
+    @Optional() private readonly taskRouting?: AiTaskRoutingService,
   ) {}
 
   private getProviderMap(): Record<
@@ -121,7 +127,15 @@ export class ImageGenerationService {
   async generate(
     request: GenerateImageRequest,
     requestedProvider: RequestedImageProvider = "auto",
+    taskKey: "PANEL_IMAGE" | "CHARACTER_SHEET" = "PANEL_IMAGE",
   ): Promise<GenerateImageResponse> {
+    const resolvedRoute = this.taskRouting?.resolveRoute(taskKey);
+    const routedProviderName =
+      resolvedRoute?.provider &&
+      VALID_EXPLICIT_PROVIDERS.has(resolvedRoute.provider as ImageProviderName)
+        ? (resolvedRoute.provider as ImageProviderName)
+        : undefined;
+
     const envPreferred = (process.env.IMAGE_PROVIDER ?? "").trim().toLowerCase();
     const isAutoMode =
       requestedProvider === "auto" &&
@@ -129,8 +143,11 @@ export class ImageGenerationService {
 
     await this.usageGuard?.assertWithinBudget({
       category: "IMAGE",
-      provider: requestedProvider,
-      operation: "image_gen",
+      provider:
+        requestedProvider !== "auto"
+          ? requestedProvider
+          : routedProviderName ?? "auto",
+      operation: taskKey,
     });
 
     const recordAttempt = async (
@@ -141,17 +158,18 @@ export class ImageGenerationService {
       error?: unknown,
     ) => {
       const keySource =
-        (providerName === "cloudflare" ||
+        resolvedRoute?.credentialId ||
+        ((providerName === "cloudflare" ||
           providerName === "huggingface" ||
           providerName === "together") &&
-        this.credentials?.getCachedCredential("IMAGE", providerName)
+          this.credentials?.getCachedCredential("IMAGE", providerName))
           ? "BYOK"
           : "SYSTEM_ENV";
       await this.usageGuard?.recordUsage({
         category: "IMAGE",
         provider: providerName,
         model: model ?? providerName,
-        operation: "image_gen",
+        operation: taskKey,
         keySource,
         imageCount: ok ? 1 : 0,
         durationMs: Date.now() - startedAt,
@@ -161,12 +179,36 @@ export class ImageGenerationService {
     };
 
     if (isAutoMode) {
-      const chain = this.getAutoCascadeChain();
-      for (const provider of chain) {
+      let chain = this.getAutoCascadeChain();
+      if (routedProviderName) {
+        const preferredInstance = this.getProviderMap()[routedProviderName];
+        if (preferredInstance) {
+          chain = [
+            preferredInstance,
+            ...chain.filter((p) => p.name !== routedProviderName),
+          ];
+        }
+      }
+      const attempts = resolvedRoute?.strict ? chain.slice(0, 1) : chain;
+      for (const provider of attempts) {
         const startedAt = Date.now();
-        this.logger.log(`Generating image via provider "${provider.name}"`);
+        this.logger.log(
+          `Generating image via provider "${provider.name}"${resolvedRoute ? ` [route=${resolvedRoute.tier}]` : ""}`,
+        );
         try {
-          const out = await provider.generateImage(request);
+          const activeRoute =
+            resolvedRoute &&
+            (!resolvedRoute.provider || resolvedRoute.provider === provider.name)
+              ? resolvedRoute
+              : undefined;
+          const out = await runWithAiContext(
+            {
+              ...getAiExecutionContext(),
+              taskKey,
+              resolvedRoute: activeRoute,
+            },
+            () => provider.generateImage(request),
+          );
           await recordAttempt(
             provider.name,
             startedAt,

@@ -1,5 +1,6 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { AiCredentialsService } from "../ai-credentials.service.js";
+import { getAiExecutionContext } from "../ai-execution-context.js";
 import {
   StoryAdaptationResultSchema,
   StoryScoreResultSchema,
@@ -73,12 +74,18 @@ export class GeminiLlmProvider implements LlmProvider {
   ) {}
 
   private getApiKey(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "gemini" && routed.apiKey) return routed.apiKey;
     const byok = this.credentials?.getCachedCredential("LLM", "gemini");
     if (byok?.apiKey) return byok.apiKey;
     return (process.env.GEMINI_API_KEY ?? "").trim();
   }
 
   getModel(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "gemini" && routed.modelOverride) {
+      return routed.modelOverride;
+    }
     const byok = this.credentials?.getCachedCredential("LLM", "gemini");
     if (byok?.model) return byok.model;
     return (process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite").trim();

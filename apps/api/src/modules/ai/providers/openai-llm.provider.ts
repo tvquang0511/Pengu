@@ -1,5 +1,6 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { AiCredentialsService } from "../ai-credentials.service.js";
+import { getAiExecutionContext } from "../ai-execution-context.js";
 import {
   StoryAdaptationResultSchema,
   StoryScoreResultSchema,
@@ -85,6 +86,8 @@ export class OpenAiLlmProvider implements LlmProvider {
   ) {}
 
   private getApiKey(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "openai" && routed.apiKey) return routed.apiKey;
     const byok = this.credentials?.getCachedCredential("LLM", "openai");
     if (byok?.apiKey) return byok.apiKey;
     return (
@@ -95,12 +98,20 @@ export class OpenAiLlmProvider implements LlmProvider {
   }
 
   getModel(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "openai" && routed.modelOverride) {
+      return routed.modelOverride;
+    }
     const byok = this.credentials?.getCachedCredential("LLM", "openai");
     if (byok?.model) return byok.model;
     return (process.env.OPENAI_MODEL ?? "gpt-4o-mini").trim();
   }
 
   getBaseUrl(): string {
+    const routed = getAiExecutionContext().resolvedRoute;
+    if (routed?.provider === "openai" && routed.baseUrl) {
+      return routed.baseUrl.replace(/\/$/, "");
+    }
     const byok = this.credentials?.getCachedCredential("LLM", "openai");
     if (byok?.baseUrl) return byok.baseUrl.replace(/\/$/, "");
     return (

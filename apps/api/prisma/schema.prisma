@@ -384,6 +384,8 @@ model AiCredential {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
+  taskRoutes AiTaskRoute[]
+
   @@index([ownerId, category, isEnabled])
   @@index([ownerId, provider, isEnabled])
   @@map("ai_credentials")
@@ -527,4 +529,104 @@ model PublishJob {
   @@index([comicId, createdAt])
   @@index([status, scheduledAt])
   @@map("publish_jobs")
+}
+
+model AiTaskRoute {
+  id            String   @id @default(uuid()) @db.Uuid
+  ownerId       String   @default("default") @db.VarChar(100)
+  taskKey       String   @db.VarChar(50)
+  credentialId  String?  @db.Uuid
+  provider      String?  @db.VarChar(40)
+  modelOverride String?  @db.VarChar(150)
+  isEnabled     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  credential AiCredential? @relation(fields: [credentialId], references: [id], onDelete: SetNull)
+
+  @@unique([ownerId, taskKey])
+  @@index([ownerId, isEnabled])
+  @@map("ai_task_routes")
+}
+
+model AgentRun {
+  id                String    @id @default(uuid()) @db.Uuid
+  ownerId           String    @default("default") @db.VarChar(100)
+  goalType          String    @default("FULL_PIPELINE") @db.VarChar(40)
+  autonomyMode      String    @default("SEMI_AUTO_PUBLISH_GATE") @db.VarChar(40)
+  artworkStrategy   String    @default("API_AUTO") @db.VarChar(30)
+  status            String    @default("QUEUED") @db.VarChar(30)
+  currentPhase      String    @default("INIT") @db.VarChar(50)
+  userInstruction   String?   @db.Text
+  brandKitId        String?   @db.Uuid
+  routingOverrides  Json      @default("{}")
+  storyId           String?   @db.Uuid
+  comicId           String?   @db.Uuid
+  comicVersionId    String?   @db.Uuid
+  pendingCheckpoint String?   @db.VarChar(40)
+  checkpointSummary String?   @db.Text
+  stateJson         Json      @default("{}")
+  finalSummary      String?   @db.Text
+  errorMessage      String?   @db.Text
+  stepCount         Int       @default(0)
+  maxSteps          Int       @default(18)
+  totalTokens       Int       @default(0)
+  estimatedUsd      Float     @default(0)
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  steps AgentStep[]
+
+  @@index([ownerId, status, createdAt])
+  @@index([comicId])
+  @@map("agent_runs")
+}
+
+model AgentStep {
+  id           String   @id @default(uuid()) @db.Uuid
+  runId        String   @db.Uuid
+  stepNumber   Int
+  phase        String   @db.VarChar(50)
+  thought      String?  @db.Text
+  toolName     String   @db.VarChar(80)
+  toolInput    Json     @default("{}")
+  toolOutput   Json?
+  status       String   @default("OK") @db.VarChar(20)
+  durationMs   Int      @default(0)
+  provider     String?  @db.VarChar(40)
+  model        String?  @db.VarChar(120)
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  estimatedUsd Float    @default(0)
+  createdAt    DateTime @default(now())
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, stepNumber])
+  @@index([runId, createdAt])
+  @@map("agent_steps")
+}
+
+model AgentSchedule {
+  id               String    @id @default(uuid()) @db.Uuid
+  ownerId          String    @default("default") @db.VarChar(100)
+  name             String    @db.VarChar(120)
+  cronExpr         String    @default("0 8 * * *") @db.VarChar(60)
+  timezone         String    @default("Asia/Ho_Chi_Minh") @db.VarChar(60)
+  isEnabled        Boolean   @default(false)
+  goalType         String    @default("FULL_PIPELINE") @db.VarChar(40)
+  autonomyMode     String    @default("SEMI_AUTO_PUBLISH_GATE") @db.VarChar(40)
+  artworkStrategy  String    @default("API_AUTO") @db.VarChar(30)
+  brandKitId       String?   @db.Uuid
+  routingOverrides Json      @default("{}")
+  userInstruction  String?   @db.Text
+  lastRunAt        DateTime?
+  lastRunId        String?   @db.Uuid
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([ownerId, isEnabled])
+  @@map("agent_schedules")
 }

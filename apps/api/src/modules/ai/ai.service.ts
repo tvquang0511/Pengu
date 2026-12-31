@@ -1,5 +1,11 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { AiCredentialsService } from "./ai-credentials.service.js";
+import {
+  getAiExecutionContext,
+  runWithAiContext,
+  type AiTaskKey,
+} from "./ai-execution-context.js";
+import { AiTaskRoutingService } from "./ai-task-routing.service.js";
 import { AiUsageGuardService } from "./ai-usage-guard.service.js";
 import type {
   LlmAdaptationOutput,
@@ -43,6 +49,7 @@ export class AiService {
     private readonly fallbackProvider: FallbackLlmProvider,
     @Optional() private readonly credentials?: AiCredentialsService,
     @Optional() private readonly usageGuard?: AiUsageGuardService,
+    @Optional() private readonly taskRouting?: AiTaskRoutingService,
   ) {}
 
   getProviderStatus() {
@@ -165,8 +172,24 @@ export class AiService {
     taskDescription: string,
     executor: (provider: LlmProvider) => Promise<T>,
     operation = "llm_call",
+    taskKey?: AiTaskKey,
   ): Promise<T> {
-    const chain = this.buildProviderChain(requestedProvider);
+    const resolvedRoute =
+      taskKey && this.taskRouting
+        ? this.taskRouting.resolveRoute(taskKey)
+        : undefined;
+
+    const effectiveRequested: RequestedLlmProvider =
+      requestedProvider !== "auto"
+        ? requestedProvider
+        : resolvedRoute?.provider === "openai" ||
+            resolvedRoute?.provider === "gemini" ||
+            resolvedRoute?.provider === "fallback"
+          ? resolvedRoute.provider
+          : "auto";
+
+    const chain = this.buildProviderChain(effectiveRequested);
+    const strictRouting = Boolean(resolvedRoute?.strict);
     let lastError: unknown;
 
     if (chain[0] && chain[0].name !== "fallback") {
@@ -177,29 +200,49 @@ export class AiService {
       });
     }
 
-    for (let i = 0; i < chain.length; i++) {
-      const provider = chain[i];
+    const attempts = strictRouting ? chain.slice(0, 1) : chain;
+
+    for (let i = 0; i < attempts.length; i++) {
+      const provider = attempts[i];
       const startedAt = Date.now();
       try {
         if (i === 0) {
-          this.logger.log(`${taskDescription} using provider "${provider.name}"`);
+          this.logger.log(
+            `${taskDescription} using provider "${provider.name}"${resolvedRoute ? ` [route=${resolvedRoute.tier}${resolvedRoute.modelOverride ? `:${resolvedRoute.modelOverride}` : ""}]` : ""}`,
+          );
         } else {
           this.logger.warn(
             `${taskDescription}: retrying with fallback provider "${provider.name}"`,
           );
         }
-        const output = await executor(provider);
+
+        const activeRouteForAttempt =
+          resolvedRoute &&
+          (!resolvedRoute.provider || resolvedRoute.provider === provider.name)
+            ? resolvedRoute
+            : undefined;
+
+        const output = await runWithAiContext(
+          {
+            ...getAiExecutionContext(),
+            taskKey: taskKey ?? getAiExecutionContext().taskKey,
+            resolvedRoute: activeRouteForAttempt,
+          },
+          () => executor(provider),
+        );
+
         const telemetry = (output as { telemetry?: Record<string, any> })?.telemetry;
         const keySource =
-          (provider.name === "openai" || provider.name === "gemini") &&
-          this.credentials?.getCachedCredential("LLM", provider.name)
+          activeRouteForAttempt?.credentialId ||
+          ((provider.name === "openai" || provider.name === "gemini") &&
+            this.credentials?.getCachedCredential("LLM", provider.name))
             ? "BYOK"
             : "SYSTEM_ENV";
         await this.usageGuard?.recordUsage({
           category: "LLM",
           provider: provider.name,
           model: String(telemetry?.model ?? provider.name),
-          operation,
+          operation: taskKey ?? operation,
           keySource,
           inputTokens: Number(telemetry?.inputTokens ?? 0),
           outputTokens: Number(telemetry?.outputTokens ?? 0),
@@ -213,7 +256,7 @@ export class AiService {
           category: "LLM",
           provider: provider.name,
           model: provider.name,
-          operation,
+          operation: taskKey ?? operation,
           durationMs: Date.now() - startedAt,
           status: "FAILED",
           errorMessage: error instanceof Error ? error.message : String(error),
@@ -235,6 +278,8 @@ export class AiService {
       requestedProvider,
       `Adapting story "${input.title}"`,
       (provider) => provider.adaptStory(input),
+      "STORY_ADAPT",
+      "STORY_ADAPT",
     );
   }
 
@@ -246,6 +291,8 @@ export class AiService {
       requestedProvider,
       `Generating ${input.targetPanelCount}-panel storyboard for "${input.title}"`,
       (provider) => provider.generateStoryboard(input),
+      "STORYBOARD_WRITE",
+      "STORYBOARD_WRITE",
     );
   }
 
@@ -257,6 +304,8 @@ export class AiService {
       requestedProvider,
       `Scoring story "${input.title}"`,
       (provider) => provider.scoreStory(input),
+      "STORY_SCORE",
+      "STORY_SCORE",
     );
   }
 
@@ -277,6 +326,8 @@ export class AiService {
         requestedProvider,
         `Localizing story "${input.title}"`,
         (provider) => provider.localizeStory(input),
+        "STORY_LOCALIZE",
+        "STORY_LOCALIZE",
       );
       if (
         options?.rejectFallback &&
@@ -307,6 +358,8 @@ export class AiService {
             chunkIndex: idx,
             totalChunks: chunks.length,
           }),
+        "STORY_LOCALIZE",
+        "STORY_LOCALIZE",
       );
       if (
         options?.rejectFallback &&
@@ -355,6 +408,8 @@ export class AiService {
       requestedProvider,
       `Generating story from seed (${input.visualAnchor})`,
       (provider) => provider.generateStoryFromSeed(input),
+      "TREND_SYNTHESIS",
+      "TREND_SYNTHESIS",
     );
   }
 
@@ -366,6 +421,8 @@ export class AiService {
       requestedProvider,
       `Synthesizing viral trends from ${input.platform} (${input.posts.length} posts)`,
       (provider) => provider.synthesizeViralTrends(input),
+      "TREND_SYNTHESIS",
+      "TREND_SYNTHESIS",
     );
   }
 
@@ -377,6 +434,8 @@ export class AiService {
       requestedProvider,
       `Remixing viral trend "${input.topicTitle}" into original story`,
       (provider) => provider.remixTrendIntoStory(input),
+      "TREND_SYNTHESIS",
+      "TREND_SYNTHESIS",
     );
   }
 }

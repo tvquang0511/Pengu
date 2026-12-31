@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../../database/prisma.service.js";
 import { AiCredentialsService } from "../../ai/ai-credentials.service.js";
+import { AiTaskRoutingService } from "../../ai/ai-task-routing.service.js";
 import { AiUsageGuardService } from "../../ai/ai-usage-guard.service.js";
 import { getStoryDirection, normalizeStoryDirection } from "../directions/index.js";
 import {
@@ -64,6 +65,7 @@ export class StoryboardLinterService {
     private readonly prisma: PrismaService,
     @Optional() private readonly credentials?: AiCredentialsService,
     @Optional() private readonly usageGuard?: AiUsageGuardService,
+    @Optional() private readonly taskRouting?: AiTaskRoutingService,
   ) {}
 
   private async callCompactJsonLlm(
@@ -72,7 +74,15 @@ export class StoryboardLinterService {
     userPrompt: string,
     comicId: string,
   ): Promise<Record<string, any> | null> {
-    const byokOpenAi = this.credentials?.getCachedCredential("LLM", "openai");
+    const routed = this.taskRouting?.resolveRoute("STORYBOARD_LINT_FIX");
+    const byokOpenAi =
+      routed?.provider === "openai" && routed.apiKey
+        ? {
+            apiKey: routed.apiKey,
+            baseUrl: routed.baseUrl,
+            model: routed.modelOverride,
+          }
+        : this.credentials?.getCachedCredential("LLM", "openai");
     const openAiKey =
       byokOpenAi?.apiKey ||
       (process.env.OPENAI_API_KEY ?? process.env.FITAI_API_KEY ?? "").trim();
@@ -82,7 +92,7 @@ export class StoryboardLinterService {
     await this.usageGuard?.assertWithinBudget({
       category: "LLM",
       provider: "openai",
-      operation,
+      operation: `STORYBOARD_LINT_FIX:${operation}`,
     });
 
     const baseUrl = (

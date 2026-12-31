@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException, Optional } from "@nestjs/common"
 import { StorageService } from "../../core/storage/storage.service.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { AiCredentialsService } from "../ai/ai-credentials.service.js";
+import { AiTaskRoutingService } from "../ai/ai-task-routing.service.js";
 import { AiUsageGuardService } from "../ai/ai-usage-guard.service.js";
 import {
   buildFallbackSmartCaption,
@@ -41,6 +42,7 @@ export class PublishPackageService {
     @Optional() private readonly brandKits?: BrandKitsService,
     @Optional() private readonly credentials?: AiCredentialsService,
     @Optional() private readonly usageGuard?: AiUsageGuardService,
+    @Optional() private readonly taskRouting?: AiTaskRoutingService,
   ) {}
 
   async getPublishPackage(comicId: string, versionId?: string) {
@@ -300,7 +302,15 @@ export class PublishPackageService {
     );
     const { systemInstruction, userPrompt } = buildSmartCaptionPrompt(input);
 
-    const byokOpenAi = this.credentials?.getCachedCredential("LLM", "openai");
+    const routed = this.taskRouting?.resolveRoute("SOCIAL_CAPTION");
+    const byokOpenAi =
+      routed?.provider === "openai" && routed.apiKey
+        ? {
+            apiKey: routed.apiKey,
+            baseUrl: routed.baseUrl,
+            model: routed.modelOverride,
+          }
+        : this.credentials?.getCachedCredential("LLM", "openai");
     const openAiKey =
       byokOpenAi?.apiKey ||
       (process.env.OPENAI_API_KEY ?? process.env.FITAI_API_KEY ?? "").trim();
@@ -309,7 +319,7 @@ export class PublishPackageService {
       await this.usageGuard?.assertWithinBudget({
         category: "LLM",
         provider: "openai",
-        operation: "caption",
+        operation: "SOCIAL_CAPTION",
       });
 
       const baseUrl = (
@@ -320,6 +330,7 @@ export class PublishPackageService {
         .trim()
         .replace(/\/$/, "");
       const model = (
+        (routed?.provider === "openai" ? routed.modelOverride : undefined) ||
         byokOpenAi?.model ||
         process.env.OPENAI_MODEL ||
         "gpt-4o-mini"
