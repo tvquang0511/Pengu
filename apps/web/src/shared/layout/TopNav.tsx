@@ -12,7 +12,7 @@ const NAV_ITEMS = [
   { num: "01", label: "Tổng quan", href: "/dashboard", match: ["/dashboard"] },
   { num: "02", label: "Săn truyện", href: "/collector", match: ["/collector"] },
   { num: "03", label: "Kho truyện", href: "/stories", match: ["/stories"] },
-  { num: "04", label: "Xưởng Comic", href: "/comics", match: ["/comics"] },
+  { num: "04", label: "Xưởng Truyện", href: "/comics", match: ["/comics"] },
   { num: "05", label: "Phong cách", href: "/art-styles", match: ["/art-styles"] },
   { num: "06", label: "Hệ thống", href: "/settings", match: ["/settings"] },
   { num: "07", label: "Agent", href: "/agent", match: ["/agent"] },

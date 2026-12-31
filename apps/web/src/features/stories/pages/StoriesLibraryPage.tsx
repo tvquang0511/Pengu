@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient } from "@/lib/api";
+import { request } from "@/shared/api/client";
+import { StoriesCleanupDrawer } from "@/features/stories/components/StoriesCleanupDrawer";
 import {
   EditorialHeader,
   EyebrowLabel,
@@ -58,7 +60,12 @@ export default function StoriesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | StoryStatus>("ALL");
+  const [comicLinkFilter, setComicLinkFilter] = useState<"ALL" | "NONE" | "HAS">("ALL");
   const [languageFilter, setLanguageFilter] = useState("ALL");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [cascadeDeleteComics, setCascadeDeleteComics] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [showCleanupDrawer, setShowCleanupDrawer] = useState(false);
   const [sourceFilter, setSourceFilter] = useState("ALL");
   const [timeFilter, setTimeFilter] = useState<StoryTimeFilter>("ALL");
   const [fromDate, setFromDate] = useState("");
@@ -115,6 +122,11 @@ export default function StoriesPage() {
     const q = search.trim().toLowerCase();
     const filtered = stories.filter((s) => {
       if (statusFilter !== "ALL" && s.status !== statusFilter) return false;
+      const comicCount = Array.isArray((s as any).comics)
+        ? (s as any).comics.length
+        : 0;
+      if (comicLinkFilter === "NONE" && comicCount > 0) return false;
+      if (comicLinkFilter === "HAS" && comicCount === 0) return false;
       if (languageFilter !== "ALL" && s.language !== languageFilter)
         return false;
       if (sourceFilter !== "ALL" && s.sourceTitle !== sourceFilter)
@@ -141,6 +153,7 @@ export default function StoriesPage() {
     });
   }, [
     dateRange,
+    comicLinkFilter,
     languageFilter,
     search,
     sortBy,
@@ -190,9 +203,17 @@ export default function StoriesPage() {
         title="Kho truyện"
         serifSubtitle="Mỗi tập truyện bắt đầu từ một nhịp cảm xúc."
         actions={
-          <StudioButton onClick={() => setShowCreateModal(true)}>
-            + Nhập truyện mới
-          </StudioButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <StudioButton
+              variant="secondary"
+              onClick={() => setShowCleanupDrawer(true)}
+            >
+              Dọn nhanh Kho truyện
+            </StudioButton>
+            <StudioButton onClick={() => setShowCreateModal(true)}>
+              + Nhập truyện mới
+            </StudioButton>
+          </div>
         }
       />
 
@@ -334,11 +355,24 @@ export default function StoriesPage() {
               </label>
             </>
           )}
+          <select
+            value={comicLinkFilter}
+            onChange={(e) => {
+              setComicLinkFilter(e.target.value as "ALL" | "NONE" | "HAS");
+              setPage(1);
+            }}
+            className="min-h-11 border border-hairline bg-canvas px-3 text-sm text-ink outline-none focus:border-vermilion"
+          >
+            <option value="ALL">Mọi liên kết Xưởng</option>
+            <option value="NONE">Chưa đưa vào Xưởng (0 bộ)</option>
+            <option value="HAS">Đã có trong Xưởng Truyện</option>
+          </select>
           <StudioButton
             variant="secondary"
             onClick={() => {
               setSearch("");
               setStatusFilter("ALL");
+              setComicLinkFilter("ALL");
               setLanguageFilter("ALL");
               setSourceFilter("ALL");
               setTimeFilter("ALL");
@@ -351,6 +385,131 @@ export default function StoriesPage() {
             Xóa bộ lọc
           </StudioButton>
         </div>
+
+        {/* Bulk Cleanup Bar for Kho truyện */}
+        {pageStories.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border border-hairline bg-surface px-3.5 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 font-mono text-ink">
+                <input
+                  type="checkbox"
+                  checked={
+                    pageStories.length > 0 &&
+                    pageStories.every((st) => selectedIds.has(st.id))
+                  }
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedIds(new Set(pageStories.map((st) => st.id)));
+                    } else {
+                      setSelectedIds(new Set());
+                    }
+                  }}
+                  className="accent-[var(--accent)]"
+                />
+                <span>Chọn tất cả trang này ({pageStories.length})</span>
+              </label>
+              {selectedIds.size > 0 && (
+                <span className="font-mono text-vermilion">
+                  Đang chọn {selectedIds.size} truyện
+                </span>
+              )}
+            </div>
+            {selectedIds.size > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 text-ink-secondary">
+                  <input
+                    type="checkbox"
+                    checked={cascadeDeleteComics}
+                    onChange={(e) => setCascadeDeleteComics(e.target.checked)}
+                    className="accent-[var(--accent)]"
+                  />
+                  <span>Xóa kèm Xưởng &amp; ảnh</span>
+                </label>
+                <StudioButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    setBulkBusy(true);
+                    try {
+                      const res = await request<{ affectedCount: number }>(
+                        "/stories/bulk",
+                        {
+                          method: "POST",
+                          body: JSON.stringify({
+                            ids: Array.from(selectedIds),
+                            action: "ARCHIVE",
+                          }),
+                        },
+                      );
+                      toast.success(`Đã lưu trữ ${res.affectedCount} truyện.`);
+                      setSelectedIds(new Set());
+                      await loadStories();
+                    } catch (err) {
+                      toast.fromError(err, "Lưu trữ thất bại");
+                    } finally {
+                      setBulkBusy(false);
+                    }
+                  }}
+                >
+                  Lưu trữ
+                </StudioButton>
+                <StudioButton
+                  variant="primary"
+                  size="sm"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        `Xóa vĩnh viễn ${selectedIds.size} truyện đã chọn?${
+                          cascadeDeleteComics
+                            ? " (Bao gồm cả bộ truyện & ảnh liên quan trong Xưởng Truyện!)"
+                            : " (Các truyện đang có bộ vẽ trong Xưởng sẽ tự động được giữ lại an toàn.)"
+                        }`,
+                      )
+                    ) {
+                      return;
+                    }
+                    setBulkBusy(true);
+                    try {
+                      const res = await request<{
+                        affectedCount: number;
+                        protectedCount: number;
+                        freedAssetsCount: number;
+                      }>("/stories/bulk", {
+                        method: "POST",
+                        body: JSON.stringify({
+                          ids: Array.from(selectedIds),
+                          action: "DELETE",
+                          cascadeComics: cascadeDeleteComics,
+                        }),
+                      });
+                      toast.success(
+                        `Đã xóa ${res.affectedCount} truyện.${
+                          res.protectedCount > 0
+                            ? ` Giữ lại ${res.protectedCount} truyện đang có Xưởng.`
+                            : ""
+                        }${
+                          res.freedAssetsCount > 0
+                            ? ` Dọn ${res.freedAssetsCount} ảnh.`
+                            : ""
+                        }`,
+                      );
+                      setSelectedIds(new Set());
+                      await loadStories();
+                    } catch (err) {
+                      toast.fromError(err, "Xóa hàng loạt thất bại");
+                    } finally {
+                      setBulkBusy(false);
+                    }
+                  }}
+                >
+                  Xóa ({selectedIds.size})
+                </StudioButton>
+              </div>
+            )}
+          </div>
+        )}
         {dateRange.error && (
           <p role="alert" className="text-sm text-vermilion">
             {dateRange.error}
@@ -387,13 +546,28 @@ export default function StoriesPage() {
               >
                 <div className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-ink-secondary">
-                      SCRIPT{" "}
-                      {String((currentPage - 1) * pageSize + idx + 1).padStart(
-                        2,
-                        "0",
-                      )}
-                    </span>
+                    <label className="inline-flex items-center gap-2 font-mono text-xs text-ink-secondary">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(story.id)}
+                        onChange={(e) => {
+                          setSelectedIds((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(story.id);
+                            else next.delete(story.id);
+                            return next;
+                          });
+                        }}
+                        className="accent-[var(--accent)]"
+                      />
+                      <span>
+                        SCRIPT{" "}
+                        {String((currentPage - 1) * pageSize + idx + 1).padStart(
+                          2,
+                          "0",
+                        )}
+                      </span>
+                    </label>
                     <StatusPill
                       tone={story.status === "READY" ? "ok" : "neutral"}
                     >
@@ -414,12 +588,56 @@ export default function StoriesPage() {
                   <span className="font-mono text-xs text-ink-secondary">
                     ADAPT: {adaptStatus} · {charCount} CAST
                   </span>
-                  <Link
-                    href={`/stories/${story.id}`}
-                    className="inline-flex min-h-11 items-center text-sm font-semibold text-ink transition hover:text-vermilion"
-                  >
-                    Mở →
-                  </Link>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={async () => {
+                        if (
+                          !window.confirm(
+                            `Xóa vĩnh viễn truyện "${story.title}"? (Truyện đang có bộ vẽ trong Xưởng sẽ tự động được giữ lại trừ khi bạn bật xóa kèm.)`,
+                          )
+                        ) {
+                          return;
+                        }
+                        setBulkBusy(true);
+                        try {
+                          const res = await request<{
+                            affectedCount: number;
+                            protectedCount: number;
+                          }>("/stories/bulk", {
+                            method: "POST",
+                            body: JSON.stringify({
+                              ids: [story.id],
+                              action: "DELETE",
+                              cascadeComics: cascadeDeleteComics,
+                            }),
+                          });
+                          if (res.affectedCount > 0) {
+                            toast.success("Đã xóa truyện.");
+                            await loadStories();
+                          } else if (res.protectedCount > 0) {
+                            toast.info(
+                              "Truyện đang có bộ vẽ trong Xưởng Truyện. Hãy tích 'Xóa kèm Xưởng & ảnh' ở thanh trên nếu muốn xóa cả hai.",
+                            );
+                          }
+                        } catch (err) {
+                          toast.fromError(err, "Xóa truyện thất bại");
+                        } finally {
+                          setBulkBusy(false);
+                        }
+                      }}
+                      className="font-mono text-xs text-ink-secondary transition hover:text-[var(--status-warn)]"
+                    >
+                      Xóa
+                    </button>
+                    <Link
+                      href={`/stories/${story.id}`}
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-ink transition hover:text-vermilion"
+                    >
+                      Mở →
+                    </Link>
+                  </div>
                 </div>
               </article>
             );
@@ -516,6 +734,15 @@ export default function StoriesPage() {
           </div>
         </div>
       )}
+
+      <StoriesCleanupDrawer
+        open={showCleanupDrawer}
+        onClose={() => setShowCleanupDrawer(false)}
+        onCleaned={async () => {
+          setSelectedIds(new Set());
+          await loadStories();
+        }}
+      />
     </div>
   );
 }

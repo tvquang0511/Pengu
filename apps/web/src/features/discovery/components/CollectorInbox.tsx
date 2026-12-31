@@ -13,6 +13,7 @@ import { AiScoreBadge } from "@/shared/ui/AiScoreBadge";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
 import { StudioButton } from "@/shared/ui/primitives";
 import { CandidateDetailPane } from "./CandidateDetailPane";
+import { CollectorPurgeDrawer } from "./CollectorPurgeDrawer";
 
 type SortMode =
   | "newest"
@@ -21,7 +22,14 @@ type SortMode =
   | "visualScore"
   | "engagement";
 
-type SmartPreset = "PENDING" | "HIGH_SCORE" | "FOREIGN" | "BOOKMARKED" | "ALL";
+type SmartPreset =
+  | "PENDING"
+  | "HIGH_SCORE"
+  | "LOW_SCORE"
+  | "REJECTED"
+  | "FOREIGN"
+  | "BOOKMARKED"
+  | "ALL";
 
 interface CollectorInboxProps {
   candidates: StoryResponseDto[];
@@ -86,24 +94,33 @@ export function CollectorInbox({
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [showPurgeDrawer, setShowPurgeDrawer] = useState(false);
 
   const presetCounts = useMemo(() => {
     let pending = 0;
     let highScore = 0;
+    let lowScore = 0;
+    let rejected = 0;
     let foreign = 0;
     let bookmarked = 0;
     for (const c of candidates) {
       const disc = (c.metadata as Record<string, any> | undefined)?.discovery;
       const decision = disc?.decision || "PENDING";
-      const overall = Number(disc?.score?.overallScore ?? 0);
+      const rawScore = disc?.score?.overallScore;
+      const hasScore = typeof rawScore === "number";
+      const overall = Number(rawScore ?? 0);
       if (decision === "PENDING") pending++;
+      if (decision === "REJECTED") rejected++;
       if (overall >= 75) highScore++;
+      if (decision === "PENDING" && hasScore && overall <= 50) lowScore++;
       if (c.language !== "vi" && !disc?.localization?.translation?.text) foreign++;
       if (disc?.isBookmarked) bookmarked++;
     }
     return {
       pending,
       highScore,
+      lowScore,
+      rejected,
       foreign,
       bookmarked,
       all: candidates.length,
@@ -128,6 +145,17 @@ export function CollectorInbox({
       const overall = Number(disc?.score?.overallScore ?? 0);
 
       if (preset === "PENDING" && decision !== "PENDING") return false;
+      if (preset === "REJECTED" && decision !== "REJECTED") return false;
+      if (
+        preset === "LOW_SCORE" &&
+        !(
+          decision === "PENDING" &&
+          typeof disc?.score?.overallScore === "number" &&
+          overall <= 50
+        )
+      ) {
+        return false;
+      }
       if (preset === "HIGH_SCORE" && overall < 75) return false;
       if (
         preset === "FOREIGN" &&
@@ -372,6 +400,8 @@ export function CollectorInbox({
               [
                 { id: "PENDING", label: "Chờ duyệt", count: presetCounts.pending },
                 { id: "HIGH_SCORE", label: "Điểm cao ≥ 75", count: presetCounts.highScore },
+                { id: "LOW_SCORE", label: "Điểm thấp ≤ 50", count: presetCounts.lowScore },
+                { id: "REJECTED", label: "Đã loại", count: presetCounts.rejected },
                 { id: "FOREIGN", label: "Cần dịch (EN)", count: presetCounts.foreign },
                 { id: "BOOKMARKED", label: "Đã lưu", count: presetCounts.bookmarked },
                 { id: "ALL", label: "Tất cả", count: presetCounts.all },
@@ -434,6 +464,13 @@ export function CollectorInbox({
             >
               <span>Lọc thêm</span>
               {activeAdvancedCount > 0 && <span>({activeAdvancedCount})</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPurgeDrawer(true)}
+              className="inline-flex h-8 items-center border border-vermilion/60 px-2.5 font-mono text-xs text-vermilion transition hover:bg-vermilion hover:text-white"
+            >
+              Dọn rác nhanh
             </button>
             <button
               type="button"
@@ -785,6 +822,16 @@ export function CollectorInbox({
           Hiển thị {pageItems.length}/{filtered.length} bài
         </span>
       </div>
+
+      <CollectorPurgeDrawer
+        open={showPurgeDrawer}
+        availableSources={availableSources}
+        onClose={() => setShowPurgeDrawer(false)}
+        onPurged={async () => {
+          setCheckedIds(new Set());
+          await onActionDone();
+        }}
+      />
     </div>
   );
 }

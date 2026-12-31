@@ -173,7 +173,7 @@ export function AgentArtifactCanvas({
               href={`/comics/${comic.id}`}
               className="border border-hairline px-2.5 py-1 font-mono text-[11px] text-ink-secondary transition hover:border-line-strong hover:text-ink"
             >
-              Mở Xưởng Comic →
+              Mở Xưởng Truyện →
             </Link>
           )}
         </div>

@@ -6,6 +6,8 @@ import { PenguMascot } from "@/brand/components/PenguMascot";
 import { penguReact } from "@/brand/events/pengu-bus";
 import { useToast } from "@/providers/ToastProvider";
 import { apiClient, downloadFileFromApi } from "@/lib/api";
+import { request } from "@/shared/api/client";
+import { ComicsCleanupDrawer } from "@/features/comics/components/ComicsCleanupDrawer";
 import {
   EditorialHeader,
   PrintMatFrame,
@@ -110,6 +112,9 @@ export default function ComicsLibraryPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [showCleanupDrawer, setShowCleanupDrawer] = useState(false);
   const requestSequence = useRef(0);
 
   const createdAtRange = useMemo(
@@ -221,15 +226,61 @@ export default function ComicsLibraryPage() {
     }
   }
 
+  async function handleBulkDeleteSelected() {
+    if (selectedIds.size === 0) return;
+    if (
+      !window.confirm(
+        `Xóa vĩnh viễn ${selectedIds.size} bộ truyện đã chọn và toàn bộ ảnh PNG trên Storage? (Các bộ đang có lịch hẹn đăng MXH sẽ tự động được giữ lại.)`,
+      )
+    ) {
+      return;
+    }
+    setBulkDeleting(true);
+    try {
+      const res = await request<{
+        deletedCount: number;
+        protectedCount: number;
+        freedAssetsCount: number;
+        freedBytes: number;
+      }>("/comics/bulk-delete", {
+        method: "POST",
+        body: JSON.stringify({
+          ids: Array.from(selectedIds),
+          dryRun: false,
+        }),
+      });
+      const mb = (res.freedBytes / (1024 * 1024)).toFixed(2);
+      toast.success(
+        `Đã xóa ${res.deletedCount} bộ truyện · Giải phóng ${res.freedAssetsCount} ảnh (${mb} MB).${
+          res.protectedCount > 0
+            ? ` Giữ lại ${res.protectedCount} bộ đang hẹn đăng.`
+            : ""
+        }`,
+      );
+      setSelectedIds(new Set());
+      await loadLibrary();
+    } catch (error) {
+      toast.fromError(error, "Không thể xóa hàng loạt bộ truyện");
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   return (
     <div>
       <EditorialHeader
-        eyebrow="XƯỞNG TRUYỆN TRANH"
+        eyebrow="XƯỞNG TRUYỆN"
         eyebrowIndex="04"
-        title="Thư viện Comic"
+        title="Thư viện Xưởng Truyện"
         serifSubtitle="Từ kịch bản phân cảnh đến bộ slide hoàn chỉnh."
         actions={
           <>
+            <StudioButton
+              variant="secondary"
+              onClick={() => setShowCleanupDrawer(true)}
+            >
+              Dọn nhanh bản nháp
+            </StudioButton>
             <StudioButton
               variant="secondary"
               onClick={() => void loadLibrary()}
@@ -237,7 +288,7 @@ export default function ComicsLibraryPage() {
               Làm mới
             </StudioButton>
             <Link href="/stories">
-              <StudioButton variant="primary">+ Tạo Comic</StudioButton>
+              <StudioButton variant="primary">+ Tạo Truyện mới</StudioButton>
             </Link>
           </>
         }
@@ -443,6 +494,58 @@ export default function ComicsLibraryPage() {
             </StudioButton>
           </div>
         </div>
+
+        {/* Bulk Selection Bar */}
+        {items.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border border-hairline bg-surface px-3.5 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 font-mono text-ink">
+                <input
+                  type="checkbox"
+                  checked={
+                    items.length > 0 &&
+                    items.every((it) => selectedIds.has(it.comic.id))
+                  }
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedIds(new Set(items.map((it) => it.comic.id)));
+                    } else {
+                      setSelectedIds(new Set());
+                    }
+                  }}
+                  className="accent-[var(--accent)]"
+                />
+                <span>Chọn tất cả trang này ({items.length})</span>
+              </label>
+              {selectedIds.size > 0 && (
+                <span className="font-mono text-vermilion">
+                  Đang chọn {selectedIds.size} bộ
+                </span>
+              )}
+            </div>
+            {selectedIds.size > 0 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set())}
+                  className="font-mono text-ink-secondary hover:text-ink"
+                >
+                  Bỏ chọn
+                </button>
+                <StudioButton
+                  variant="primary"
+                  size="sm"
+                  disabled={bulkDeleting}
+                  onClick={() => void handleBulkDeleteSelected()}
+                >
+                  {bulkDeleting
+                    ? "Đang xóa..."
+                    : `Xóa ${selectedIds.size} bộ & dọn ảnh`}
+                </StudioButton>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Comic Card Grid */}
@@ -492,11 +595,26 @@ export default function ComicsLibraryPage() {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 px-4 py-3">
-                    <span className="font-mono text-xs text-ink-secondary">
-                      ISSUE{" "}
-                      {String((page - 1) * pageSize + idx + 1).padStart(2, "0")}{" "}
-                      · {getStoryDirectionMeta(comic.direction).shortLabel}
-                    </span>
+                    <label className="inline-flex items-center gap-2 font-mono text-xs text-ink-secondary">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(comic.id)}
+                        onChange={(e) => {
+                          setSelectedIds((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(comic.id);
+                            else next.delete(comic.id);
+                            return next;
+                          });
+                        }}
+                        className="accent-[var(--accent)]"
+                      />
+                      <span>
+                        ISSUE{" "}
+                        {String((page - 1) * pageSize + idx + 1).padStart(2, "0")}{" "}
+                        · {getStoryDirectionMeta(comic.direction).shortLabel}
+                      </span>
+                    </label>
                     <StatusPill tone={statusTone}>{comic.status}</StatusPill>
                   </div>
 
@@ -541,20 +659,58 @@ export default function ComicsLibraryPage() {
                         </span>
                       )}
                     </div>
-                    <StudioButton
-                      variant="secondary"
-                      className="justify-self-start"
-                      disabled={
-                        renderedCount === 0 ||
-                        !item.displayVersionId ||
-                        downloadingId === comic.id
-                      }
-                      onClick={() => void handleQuickZip(item)}
-                    >
-                      {downloadingId === comic.id
-                        ? "Đang tải ZIP..."
-                        : "Tải nhanh gói ZIP ↓"}
-                    </StudioButton>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <StudioButton
+                        variant="secondary"
+                        disabled={
+                          renderedCount === 0 ||
+                          !item.displayVersionId ||
+                          downloadingId === comic.id
+                        }
+                        onClick={() => void handleQuickZip(item)}
+                      >
+                        {downloadingId === comic.id
+                          ? "Đang tải ZIP..."
+                          : "Tải nhanh gói ZIP ↓"}
+                      </StudioButton>
+                      <button
+                        type="button"
+                        disabled={bulkDeleting}
+                        onClick={async () => {
+                          if (
+                            !window.confirm(
+                              `Xóa vĩnh viễn bộ truyện "${comic.title}" và toàn bộ ảnh PNG trên Storage?`,
+                            )
+                          ) {
+                            return;
+                          }
+                          setBulkDeleting(true);
+                          try {
+                            const res = await request<{
+                              freedAssetsCount: number;
+                              freedBytes: number;
+                            }>(`/comics/${encodeURIComponent(comic.id)}`, {
+                              method: "DELETE",
+                            });
+                            const mb = (
+                              res.freedBytes /
+                              (1024 * 1024)
+                            ).toFixed(2);
+                            toast.success(
+                              `Đã xóa "${comic.title}" · Giải phóng ${res.freedAssetsCount} ảnh (${mb} MB).`,
+                            );
+                            await loadLibrary();
+                          } catch (err) {
+                            toast.fromError(err, "Xóa bộ truyện thất bại");
+                          } finally {
+                            setBulkDeleting(false);
+                          }
+                        }}
+                        className="border border-hairline px-2.5 py-2 font-mono text-xs text-ink-secondary transition hover:border-[var(--status-warn)] hover:text-[var(--status-warn)]"
+                      >
+                        Xóa
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -594,11 +750,20 @@ export default function ComicsLibraryPage() {
               pageSize={pagination.pageSize}
               totalItems={pagination.total}
               totalPages={pagination.totalPages}
-              ariaLabel="Phân trang thư viện Comic"
+              ariaLabel="Phân trang thư viện Xưởng Truyện"
               onPageChange={setPage}
             />
           </div>
         )}
+
+      <ComicsCleanupDrawer
+        open={showCleanupDrawer}
+        onClose={() => setShowCleanupDrawer(false)}
+        onCleaned={async () => {
+          setSelectedIds(new Set());
+          await loadLibrary();
+        }}
+      />
     </div>
   );
 }
