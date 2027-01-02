@@ -227,14 +227,14 @@ export function AiCredentialsPanel({ onChanged }: AiCredentialsPanelProps) {
     <section className="space-y-4 border border-hairline bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <EyebrowLabel index="BYOK VAULT">
+          <EyebrowLabel index="API KEY VAULT">
             QUẢN LÝ API KEY CÁ NHÂN (MÃ HÓA AES-256-GCM)
           </EyebrowLabel>
           <h2 className="mt-1 text-lg font-bold text-ink">
             Tự thêm API Key AI của bạn (LLM &amp; Vẽ tranh)
           </h2>
           <p className="mt-1 text-xs text-ink-secondary">
-            Thứ tự ưu tiên: <strong>Key cá nhân mặc định (BYOK)</strong> → Key
+            Thứ tự ưu tiên: <strong>Key cá nhân mặc định</strong> → Key
             cá nhân khác đang bật → <strong>Key hệ thống (.env)</strong>. Toàn
             bộ API Key được mã hóa AES-256-GCM trước khi lưu vào database.
           </p>
@@ -249,7 +249,7 @@ export function AiCredentialsPanel({ onChanged }: AiCredentialsPanelProps) {
             }`}
           >
             {activeKeySource === "BYOK"
-              ? `ĐANG DÙNG BYOK: ${activeLabel ?? "Cá nhân"}`
+              ? `ĐANG DÙNG KEY CÁ NHÂN: ${activeLabel ?? "Mặc định"}`
               : "ĐANG DÙNG KEY HỆ THỐNG (.ENV)"}
           </span>
           <StudioButton size="sm" onClick={() => setShowForm((v) => !v)}>

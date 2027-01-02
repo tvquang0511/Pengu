@@ -18,6 +18,17 @@ import type {
 import { AgentToolRegistry } from "../tools/agent-tool.registry.js";
 import { AgentIntentCompiler } from "./agent-intent.compiler.js";
 
+const STAGE_FRIENDLY_NAMES: Record<PipelineStage, string> = {
+  "01_RESOLVE_SOURCE": "Tìm nguồn truyện",
+  "02_PREPARE_STORY": "Chuyển thể bản thảo",
+  "03_WRITE_STORYBOARD": "Viết kịch bản Storyboard",
+  "04_LINT_AND_AUTOFIX": "Kiểm định chất lượng",
+  "05_DISPATCH_ARTWORK": "Vẽ minh họa khung tranh",
+  "06_RENDER_SLIDES": "Chế bản slide 1080×1350",
+  "07_WRITE_CAPTIONS": "Soạn nội dung đăng bài",
+  "08_PUBLISH_AND_FINISH": "Xuất bản & hoàn tất",
+};
+
 const STAGE_LABELS: Record<PipelineStage, string> = {
   "01_RESOLVE_SOURCE": "Đang xác định & thu thập truyện nguồn...",
   "02_PREPARE_STORY": "Đang dịch & chuyển thể cấu trúc bản thảo...",
@@ -129,7 +140,7 @@ export class DeterministicPipelineRunner {
         runId: params.run.id,
         stepNumber,
         phase: result.phase ?? tool.phase,
-        thought: `Pipeline v2 · ${params.toolName}`,
+        thought: `Pengu Agent · ${params.toolName}`,
         toolName: params.toolName,
         toolInput: params.toolArgs as any,
         toolOutput: {
@@ -576,7 +587,7 @@ export class DeterministicPipelineRunner {
           }
 
           lastToolName = "complete_agent_run";
-          const summary = `Hoàn tất dây chuyền Pengu Agent v2 (${plan.direction}, ${plan.targetPanelCount} khung). Storyboard đạt ${state.lastLint?.overallScore ?? 100}/100, đã render trọn bộ PNG 1080×1350 và tạo Smart Caption. ${pubRes.summary}`;
+          const summary = `Hoàn tất sản xuất bộ truyện (${plan.direction}, ${plan.targetPanelCount} khung). Kịch bản đạt ${state.lastLint?.overallScore ?? 100}/100 điểm, đã chế bản trọn bộ PNG 1080×1350 và soạn xong lời dẫn đăng bài. ${pubRes.summary}`;
           await this.invokeTool({
             run,
             state,
@@ -637,7 +648,7 @@ export class DeterministicPipelineRunner {
           ...runPatch,
           status: "FAILED",
           stepCount: stepCounter.value,
-          errorMessage: `[${stage}] ${msg.slice(0, 800)}`,
+          errorMessage: `Tạm dừng ở bước ${STAGE_FRIENDLY_NAMES[stage]}: ${msg.slice(0, 760)}`,
           stateJson: state as any,
         },
       });

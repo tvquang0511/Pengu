@@ -91,7 +91,7 @@ export default function DashboardPage() {
 
   const services = [
     {
-      name: "PostgreSQL",
+      name: "Database",
       desc: "Cơ sở dữ liệu",
       stat: health ? `${health.checks.database.latencyMs} ms` : "—",
       ok:
@@ -107,7 +107,7 @@ export default function DashboardPage() {
         health?.checks.redis.status === "up",
     },
     {
-      name: "MinIO S3",
+      name: "Storage",
       desc: "Kho lưu trữ ảnh",
       stat: health?.checks.storage.status ? "Sẵn sàng" : "—",
       ok:

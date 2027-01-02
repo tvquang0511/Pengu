@@ -159,7 +159,7 @@ export default function SettingsPage({ searchParams }: SettingsPageProps) {
 
   const infraCells = [
     {
-      name: "PostgreSQL",
+      name: "Database",
       value: health ? `${health.checks.database.latencyMs} ms` : "--",
       ok:
         health?.checks.database.status === "ok" ||
@@ -314,7 +314,7 @@ export default function SettingsPage({ searchParams }: SettingsPageProps) {
           <section>
             <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
               <div>
-                <EyebrowLabel index="BULLMQ">HÀNG ĐỢI TÁC VỤ</EyebrowLabel>
+                <EyebrowLabel index="QUEUE">TIẾN TRÌNH NỀN</EyebrowLabel>
                 <h2 className="mt-1 text-[22px] font-bold tracking-[-0.045em] text-ink">
                   Tiến độ xử lý
                 </h2>

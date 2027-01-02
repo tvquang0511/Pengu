@@ -201,7 +201,7 @@ export function QuickCollectBar({ onCollected }: QuickCollectBarProps) {
         {[
           { key: "url", label: "Link bài viết" },
           { key: "youtube", label: "YouTube MV / Radio" },
-          { key: "rss", label: "Test RSS" },
+          { key: "rss", label: "Quét thử RSS" },
           { key: "manual", label: "+ Dán truyện nhanh" },
         ].map((tab) => {
           const active = mode === tab.key;

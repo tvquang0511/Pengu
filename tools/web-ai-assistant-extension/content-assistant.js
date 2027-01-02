@@ -509,11 +509,11 @@
 
       if (curCount > prevCount && !streaming) {
         await new Promise((r) => setTimeout(r, 1800));
-        setStatus(`Đang đẩy Khung #${panel.panelNumber} lên Storage...`);
+        setStatus(`Đang lưu Khung #${panel.panelNumber} về Pengu...`);
         const base64 = await DOM.extractLatestImageBase64();
         await uploadToStoryCanvas(panel, base64);
         setStatus(
-          `Đã lưu Khung #${panel.panelNumber}/${activeJob.panels.length} vào Storage.`,
+          `Đã lưu Khung #${panel.panelNumber}/${activeJob.panels.length} về Pengu.`,
           "ok",
         );
         return true;
@@ -570,7 +570,7 @@
           }
         } else if (!singleOnly) {
           setStatus(
-            `Hoàn tất toàn bộ ${activeJob.panels.length} khung. Quay lại tab Pengu để Render Comic PNG.`,
+            `Hoàn tất toàn bộ ${activeJob.panels.length} khung — quay lại Pengu để xem thành phẩm.`,
             "ok",
           );
         }
@@ -626,7 +626,7 @@
       }
 
       setStatus(
-        `Đã đẩy xong ${uploaded} ảnh từ cuộc chat lên Storage. Quay lại tab Pengu để Render Comic PNG.`,
+        `Đã đồng bộ xong ${uploaded} ảnh từ cuộc chat về Pengu.`,
         "ok",
       );
     } catch (err) {

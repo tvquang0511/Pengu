@@ -176,7 +176,7 @@ export function AiTaskRoutingPanel() {
             Chọn API &amp; Model mặc định cho từng hoạt động
           </h2>
           <p className="mt-1 max-w-3xl text-xs text-ink-secondary">
-            Áp dụng chung cho cả thao tác bấm tay lẫn Agent Autopilot. Cơ chế mềm
+            Áp dụng chung cho cả thao tác thủ công lẫn Pengu Agent. Cơ chế mềm
             (non-strict): bạn vẫn có thể ghi đè riêng trong từng phiên chạy Agent,
             và hệ thống tự động fallback sang key dự phòng nếu API mặc định gặp lỗi
             hoặc chạm hạn mức.
@@ -270,7 +270,7 @@ export function AiTaskRoutingPanel() {
                           Theo Key mặc định chung (Auto)
                         </option>
                         {matchingCreds.length > 0 && (
-                          <optgroup label="BYOK Vault đã lưu">
+                          <optgroup label="API Key cá nhân đã lưu">
                             {matchingCreds.map((c) => (
                               <option key={c.id} value={`cred:${c.id}`}>
                                 {c.label} ({c.provider}

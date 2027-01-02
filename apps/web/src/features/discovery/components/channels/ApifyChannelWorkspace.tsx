@@ -267,7 +267,7 @@ export function ApifyChannelWorkspace({
       <div className="border border-hairline bg-surface p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <EyebrowLabel index="APIFY V2">
+            <EyebrowLabel index="APIFY RADAR">
               KÊNH APIFY ĐA ACTOR & PHÂN TÍCH VIRAL
             </EyebrowLabel>
             <h3 className="mt-1 text-base font-bold text-ink">

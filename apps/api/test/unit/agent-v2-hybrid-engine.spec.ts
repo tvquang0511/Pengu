@@ -194,7 +194,7 @@ describe("Pengu Agent v2 — Hybrid Spine & Infrastructure Fixes", () => {
       expect(lastUpdateCall.data.stateJson.failedAtStage).toBe(
         "02_PREPARE_STORY",
       );
-      expect(lastUpdateCall.data.errorMessage).toContain("02_PREPARE_STORY");
+      expect(lastUpdateCall.data.errorMessage).toContain("Chuyển thể bản thảo");
     });
   });
 });

@@ -24,7 +24,7 @@ export function AgentDebugDrawer({
       <div className="flex h-full w-full max-w-2xl flex-col border-l border-line-strong bg-canvas p-6 shadow-2xl">
         <div className="flex items-start justify-between border-b border-hairline pb-4">
           <div>
-            <EyebrowLabel index="DEBUG LOG">NHẬT KÝ KỸ THUẬT (ADMIN)</EyebrowLabel>
+            <EyebrowLabel index="EXECUTION LOG">CHI TIẾT THỰC THI</EyebrowLabel>
             <h3 className="mt-1 font-mono text-sm font-semibold text-ink">
               Run ID: {run.id}
             </h3>

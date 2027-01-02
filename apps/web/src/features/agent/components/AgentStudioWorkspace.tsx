@@ -39,6 +39,18 @@ interface AgentStudioWorkspaceProps {
   busy: boolean;
 }
 
+const STAGE_DISPLAY_NAMES: Record<string, string> = {
+  "01_RESOLVE_SOURCE": "Tìm nguồn truyện",
+  "02_PREPARE_STORY": "Chuyển thể bản thảo",
+  "03_WRITE_STORYBOARD": "Viết Storyboard",
+  "04_LINT_AND_AUTOFIX": "Kiểm định kịch bản",
+  "05_DISPATCH_ARTWORK": "Vẽ minh họa",
+  "06_RENDER_SLIDES": "Chế bản slide",
+  "07_WRITE_CAPTIONS": "Soạn lời dẫn",
+  "08_PUBLISH_AND_FINISH": "Xuất bản & hoàn tất",
+  REVISION: "Tinh chỉnh theo chỉ đạo",
+};
+
 const FRIENDLY_STATUS: Record<string, string> = {
   QUEUED: "Đang khởi động...",
   RUNNING: "Agent đang làm việc",
@@ -304,9 +316,9 @@ export function AgentStudioWorkspace({
               <div className="border border-vermilion/60 bg-vermilion/5 px-3 py-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-vermilion">
                   <span>
-                    ĐANG THỰC THI{" "}
+                    ĐANG THỰC THI
                     {workspace.activeTask?.stage
-                      ? `· ${workspace.activeTask.stage}`
+                      ? ` · ${STAGE_DISPLAY_NAMES[workspace.activeTask.stage] ?? workspace.activeTask.stage}`
                       : ""}
                   </span>
                   <span>{elapsedSec}s</span>
@@ -413,7 +425,7 @@ export function AgentStudioWorkspace({
                   <strong className="font-mono uppercase text-[var(--status-warn)]">
                     Gặp sự cố
                     {workspace.failedAtStage
-                      ? ` tại ${workspace.failedAtStage}`
+                      ? ` (${STAGE_DISPLAY_NAMES[workspace.failedAtStage] ?? workspace.failedAtStage})`
                       : ""}
                     :
                   </strong>{" "}

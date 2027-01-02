@@ -48,7 +48,7 @@ const WORKFLOW_STEPS = [
   },
   {
     code: "03",
-    screen: "XƯỞNG COMIC — BƯỚC 1 & 2 (/comics)",
+    screen: "XƯỞNG TRUYỆN — BƯỚC 1 & 2 (/comics)",
     title: "Chỉnh lời dẫn & vẽ tranh phân cảnh",
     summary:
       "Rà soát lời dẫn tiếng Việt ở bước Kịch bản, sau đó chuyển sang bước Vẽ tranh để sinh ảnh không chữ bằng Extension (0đ) hoặc API tự động.",
@@ -57,12 +57,12 @@ const WORKFLOW_STEPS = [
       "Trong mục Vẽ tranh, bạn có 2 cách: dùng Extension chạy trên Gemini Pro / ChatGPT (0đ) hoặc chọn API Provider tự động.",
       "Bấm vào bất kỳ tấm ảnh nào để mở Lightbox soi chi tiết, hoặc bấm Tải ảnh lên để thay riêng 1 khung.",
     ],
-    ctaLabel: "Mở Xưởng Comic →",
+    ctaLabel: "Mở Xưởng Truyện →",
     ctaHref: "/comics",
   },
   {
     code: "04",
-    screen: "XƯỞNG COMIC — BƯỚC 3 & 4 (/render, /publish)",
+    screen: "XƯỞNG TRUYỆN — BƯỚC 3 & 4 (/render, /publish)",
     title: "Render PNG 1080×1350 & tải gói ZIP đăng TikTok",
     summary:
       "Hệ thống dùng Sharp ghép ảnh thô với khung viền và lời dẫn tiếng Việt thành bộ slide chuẩn 4:5 trong ~2 giây, sau đó đóng gói ZIP kèm sẵn Caption & Hashtags.",
@@ -114,7 +114,7 @@ const EXTENSION_USAGE_STEPS = [
     step: "02",
     title: "Chọn công cụ & đẩy gói khung từ Pengu",
     detail:
-      "Vào Xưởng Comic → bước 02 Vẽ tranh → chọn pill Gemini hoặc ChatGPT → bấm nút Đẩy sang Extension.",
+      "Vào Xưởng Truyện → bước 02 Vẽ tranh → chọn Gemini hoặc ChatGPT → bấm nút Đẩy sang Extension.",
   },
   {
     step: "03",
@@ -275,7 +275,7 @@ export default function GuidePage() {
                 <EyebrowLabel index="DOWNLOAD">
                   PENGU WEB AI ASSISTANT
                 </EyebrowLabel>
-                <StatusPill tone="ok">v1.2.0 · GEMINI + CHATGPT</StatusPill>
+                <StatusPill tone="ok">GEMINI + CHATGPT</StatusPill>
               </div>
               <h2 className="mt-2">Tải tiện ích Chrome chính thức</h2>
               <p className="mt-1.5 text-ink-secondary">

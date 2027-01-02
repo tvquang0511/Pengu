@@ -162,7 +162,7 @@ export function CollectorSettingsPanel({
                     </code>
                   </>
                 ) : (
-                  "Đang chạy Localhost: bấm 'Chạy Apify' rồi sau ~45s bấm 'Đồng bộ kết quả' ngay trên thẻ nguồn. Khi deploy Render có PUBLIC_API_URL, Webhook sẽ tự gắn."
+                  "Sau khi khởi chạy quét Apify, hệ thống sẽ tự đồng bộ kết quả sau ~45 giây hoặc bạn có thể bấm Đồng bộ kết quả ngay trên thẻ nguồn."
                 )}
               </p>
               {apifyStatus.webhookUrl && (
