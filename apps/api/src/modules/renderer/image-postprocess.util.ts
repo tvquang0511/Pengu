@@ -10,6 +10,12 @@ export async function postProcessArtworkForStyle(
   rawBuffer: Buffer,
   style: ResolvedRenderStyle,
 ): Promise<Buffer> {
+  // Symbolic Abstract mode uses black ink + 1 bold accent color (e.g. crimson red).
+  // NEVER convert it to grayscale or crush light strokes.
+  if (style.visualMode === "SYMBOLIC_ABSTRACT") {
+    return rawBuffer;
+  }
+
   const isBwSketchy =
     style.borderStyle === "sketchy-ink" &&
     style.canvasBg.toUpperCase() === "#FFFFFF";

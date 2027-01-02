@@ -80,6 +80,11 @@ export function resolveStyleFromArtStyle(
       ? "SYMBOLIC_ABSTRACT"
       : "CHARACTER_COMIC";
 
+  const isSymbolicDirection = direction === "SYMBOLIC_ABSTRACT";
+  const artStyleIsSymbolic =
+    rules.visualMode === "SYMBOLIC_ABSTRACT" ||
+    rules.direction === "SYMBOLIC_ABSTRACT";
+
   return {
     direction,
     visualMode,
@@ -88,8 +93,14 @@ export function resolveStyleFromArtStyle(
     boxFill: palette.boxFill ?? "#FFFFFF",
     boxStroke: palette.boxStroke ?? palette.outline ?? "#111111",
     textColor: palette.textColor ?? "#111111",
-    borderStyle: rules.borderStyle ?? dirDefaults.borderStyle ?? "sketchy-ink",
-    boxStyle: rules.boxStyle ?? dirDefaults.boxStyle ?? "sketchy-rect",
+    borderStyle:
+      isSymbolicDirection && !artStyleIsSymbolic
+        ? (dirDefaults.borderStyle ?? "none")
+        : (rules.borderStyle ?? dirDefaults.borderStyle ?? "sketchy-ink"),
+    boxStyle:
+      isSymbolicDirection && !artStyleIsSymbolic
+        ? (dirDefaults.boxStyle ?? "none")
+        : (rules.boxStyle ?? dirDefaults.boxStyle ?? "sketchy-rect"),
     narrationPosition: rules.narrationPosition ?? "top-center",
     showFooter: rules.showFooter === true,
     fontSize:
