@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pengu Web AI Assistant",
-  "version": "1.3.0",
+  "version": "1.3.2",
   "description": "Trợ lý tự động vẽ từng khung truyện trên Gemini & ChatGPT (Chrome thật), đồng bộ trực tiếp với Pengu Agent qua SSE Bridge.",
   "icons": {
     "16": "icons/icon16.png",

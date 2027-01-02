@@ -332,7 +332,11 @@ export function AgentStudioWorkspace({
                   <div className="mt-2.5 space-y-2 border border-hairline bg-canvas p-2.5 font-mono text-[11px]">
                     <div className="flex items-center justify-between gap-2">
                       <span>
-                        Tiến độ ảnh: <strong>{panelsReadyCount}/{panelsTotalCount}</strong> khung
+                        Tiến độ ảnh:{" "}
+                        <strong>
+                          {panelsReadyCount}/{panelsTotalCount}
+                        </strong>{" "}
+                        khung (tự cập nhật mỗi 3s)
                       </span>
                       <span
                         className={
@@ -347,24 +351,40 @@ export function AgentStudioWorkspace({
                           : "OFFLINE"}
                       </span>
                     </div>
-                    <StudioButton
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void onDispatchExtension()}
-                    >
-                      Gửi lại lệnh vẽ sang Chrome Extension
-                    </StudioButton>
+                    {panelsReadyCount < panelsTotalCount && (
+                      <StudioButton
+                        variant="primary"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void onDispatchExtension()}
+                      >
+                        Gửi vẽ nốt {panelsTotalCount - panelsReadyCount} khung
+                        thiếu sang Extension
+                      </StudioButton>
+                    )}
                   </div>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <StudioButton
-                    variant="primary"
+                    variant={
+                      run.pendingCheckpoint === "ARTWORK_EXTENSION" &&
+                      panelsReadyCount < panelsTotalCount
+                        ? "secondary"
+                        : "primary"
+                    }
                     size="sm"
-                    disabled={busy}
+                    disabled={
+                      busy ||
+                      (run.pendingCheckpoint === "ARTWORK_EXTENSION" &&
+                        panelsTotalCount > 0 &&
+                        panelsReadyCount < panelsTotalCount)
+                    }
                     onClick={() => void onApprove({ decision: "APPROVE" })}
                   >
-                    {checkpointMeta.approveBtn}
+                    {run.pendingCheckpoint === "ARTWORK_EXTENSION" &&
+                    panelsReadyCount < panelsTotalCount
+                      ? `Đang chờ đủ ảnh (${panelsReadyCount}/${panelsTotalCount})`
+                      : checkpointMeta.approveBtn}
                   </StudioButton>
                   <StudioButton
                     variant="secondary"

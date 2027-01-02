@@ -37,7 +37,7 @@ async function pollPendingAgentJob() {
     const data = await res.json();
     const job = data?.job;
     if (job && Array.isArray(job.panels) && job.panels.length > 0) {
-      const key = `${job.agentRunId || job.versionId}:${job.panels.length}`;
+      const key = `${job.agentRunId || job.versionId}:${job.panels.length}:${job.dispatchedAt || 0}`;
       if (key !== lastDispatchedRunKey) {
         lastDispatchedRunKey = key;
         await handleDispatchJob(job);
@@ -72,7 +72,7 @@ async function connectExtensionStream() {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
 
       const chunks = buffer.split("\n\n");
       buffer = chunks.pop() || "";
@@ -88,11 +88,11 @@ async function connectExtensionStream() {
             dataStr += line.slice(5).trim();
           }
         }
-        if (eventType === "extension_job" && dataStr) {
+        if ((eventType === "extension_job" || dataStr.includes('"panels"')) && dataStr) {
           try {
             const job = JSON.parse(dataStr);
             if (job && Array.isArray(job.panels) && job.panels.length > 0) {
-              lastDispatchedRunKey = `${job.agentRunId || job.versionId}:${job.panels.length}`;
+              lastDispatchedRunKey = `${job.agentRunId || job.versionId}:${job.panels.length}:${job.dispatchedAt || Date.now()}`;
               await handleDispatchJob(job);
             }
           } catch {

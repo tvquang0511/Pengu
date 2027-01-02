@@ -476,7 +476,13 @@
 
     const prevCount = DOM.listGeneratedImages().length;
     setStatus(`Đang điền prompt Khung #${panel.panelNumber}...`);
-    const textbox = DOM.fillPrompt(panel.turnPrompt);
+    const promptText = panel.turnPrompt || panel.prompt || "";
+    if (!promptText.trim()) {
+      throw new Error(
+        `Khung #${panel.panelNumber} không có nội dung prompt (turnPrompt rỗng).`,
+      );
+    }
+    const textbox = DOM.fillPrompt(promptText);
 
     const preDelay = randomBetween(minPre, maxPre);
     await new Promise((r) => setTimeout(r, preDelay));
@@ -681,7 +687,40 @@
     }
   });
 
+  let lastRenderedStamp = 0;
   let lastAutoStartedStamp = 0;
+
+  async function waitForGeminiReady(maxWaitMs = 15000) {
+    const deadline = Date.now() + maxWaitMs;
+    while (Date.now() < deadline) {
+      try {
+        if (typeof DOM.findPromptBox === "function" && DOM.findPromptBox()) {
+          return true;
+        }
+        const editable = document.querySelector(
+          'div[contenteditable="true"], textarea, rich-textarea [contenteditable="true"]',
+        );
+        if (editable) return true;
+      } catch {
+        // keep waiting
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return false;
+  }
+
+  function handleIncomingJob(job) {
+    if (!job || !Array.isArray(job.panels) || job.panels.length === 0) return;
+    const stamp = job._dispatchedAt || 0;
+    if (stamp && stamp === lastRenderedStamp) {
+      // Already handled via storage.onChanged or runtime.onMessage
+      return;
+    }
+    lastRenderedStamp = stamp;
+    renderJob(job);
+    showCard();
+    maybeAutoStartAgentBatch(job);
+  }
 
   function maybeAutoStartAgentBatch(job) {
     if (!job || !job.autoStart || !job._dispatchedAt) return;
@@ -690,13 +729,16 @@
     lastAutoStartedStamp = job._dispatchedAt;
 
     setStatus(
-      `Nhận lệnh tự động từ Pengu Agent (${job.panels?.length || 0} khung). Bắt đầu vẽ sau 3 giây...`,
+      `Nhận lệnh tự động từ Pengu Agent (${job.panels?.length || 0} khung). Tự động bắt đầu vẽ sau 3 giây...`,
     );
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
+      if (running || !activeJob || activeJob._dispatchedAt !== job._dispatchedAt) {
+        return;
+      }
+      setStatus("Đang chờ ô nhập prompt trên Gemini sẵn sàng...");
+      await waitForGeminiReady(15000);
       if (!running && activeJob && activeJob._dispatchedAt === job._dispatchedAt) {
-        if (typeof startBtn !== "undefined" && startBtn) {
-          startBtn.click();
-        }
+        void runSequence(false);
       }
     }, 3000);
   }
@@ -708,19 +750,14 @@
       applyTheme(changes[STORAGE_KEY_THEME].newValue === "paper");
     }
     if (changes[STORAGE_KEY_JOB]?.newValue) {
-      const nextJob = changes[STORAGE_KEY_JOB].newValue;
-      renderJob(nextJob);
-      showCard();
-      maybeAutoStartAgentBatch(nextJob);
+      handleIncomingJob(changes[STORAGE_KEY_JOB].newValue);
     }
   });
 
   // Receive live job dispatch from StoryCanvas tab or Agent SSE Bridge
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === "SC_JOB_UPDATED" && msg.payload) {
-      renderJob(msg.payload);
-      showCard();
-      maybeAutoStartAgentBatch(msg.payload);
+      handleIncomingJob(msg.payload);
     }
   });
 })();

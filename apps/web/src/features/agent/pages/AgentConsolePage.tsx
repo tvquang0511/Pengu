@@ -159,7 +159,11 @@ export default function AgentConsolePage({
   const hasActiveRun = useMemo(
     () =>
       runs.some((r) => isActiveStatus(r.status)) ||
-      (workspace ? isActiveStatus(workspace.run.status) : false),
+      (workspace
+        ? isActiveStatus(workspace.run.status) ||
+          (workspace.run.status === "WAITING_APPROVAL" &&
+            workspace.run.pendingCheckpoint === "ARTWORK_EXTENSION")
+        : false),
     [runs, workspace],
   );
 
