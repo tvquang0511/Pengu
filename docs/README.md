@@ -1,62 +1,45 @@
-# StoryCanvas AI — Engineering Wiki
+# Pengu — Trung tâm Tài liệu Dự án
 
-> Trung tâm tài liệu kỹ thuật và nghiệp vụ chính thức của dự án **StoryCanvas AI** (Hybrid AI Comic Generation & Content Intelligence Platform).
-
----
-
-## Mục Lục Wiki (Navigation)
-
-### 1. Tài Liệu Cốt Lõi (Core Documentation)
-| Chuyên mục | Đường dẫn | Nội dung chính |
-| :--- | :--- | :--- |
-| **Overview** | [overview/README.md](./overview/README.md) | Tổng quan sản phẩm, kiến trúc Monorepo, Tech Stack, Database ERD (10 bảng) |
-| **Pipeline** | [pipeline/README.md](./pipeline/README.md) | Pipeline sản xuất 5 chặng, 5 Human Checkpoints, chiến lược giữ nhất quán nhân vật & tách chữ |
-| **Flow** | [flow/README.md](./flow/README.md) | Sequence Diagrams chi tiết cho từng luồng xử lý bất đồng bộ (BullMQ, Redis, Polling, Fallback) |
-| **Features** | [features/README.md](./features/README.md) | Chi tiết tính năng từng module, Provider Modes, Google Pro Bridge & REST API Reference |
-
-### 2. Kế Hoạch, Vận Hành & Kiểm Thử (Planning & QA)
-| Tài liệu | Đường dẫn | Mô tả |
-| :--- | :--- | :--- |
-| **Roadmap (Sprints 1–6)** | [ROADMAP.md](./ROADMAP.md) | Lộ trình 6 Sprint nền tảng (đã hoàn thành 100%) |
-| **Upgrade Roadmap (Sprints 7–9)** | [UPGRADE_ROADMAP.md](./UPGRADE_ROADMAP.md) | Lộ trình nâng cấp: n8n Automation Hub, Playwright Google Pro Image (0đ API), Publish Package & Cost Guard |
-| **Kế hoạch Công đoạn 1 (Discovery)** | [plans/stage-1-content-discovery-plan.md](./plans/stage-1-content-discovery-plan.md) | Kế hoạch chi tiết nâng cấp Tìm kiếm & Thu thập nội dung (Sources, Reddit/News, n8n Ingest, Pre-Filter, AI Scoring v2) |
-| **Sprint 1 Setup & DoD** | [SETUP_AND_SPRINT1_REVIEW.md](./SETUP_AND_SPRINT1_REVIEW.md) | Hướng dẫn cài đặt Docker, Prisma migration, chạy local & checklist Sprint 1 |
-| **Sprint 2 Plan** | [SPRINT_2_PLAN.md](./SPRINT_2_PLAN.md) | Đặc tả kỹ thuật chi tiết cho Story Adaptation Engine |
-| **E2E Test Scenario** | [E2E_TEST_SCENARIO_SPRINT1_TO_3.md](./E2E_TEST_SCENARIO_SPRINT1_TO_3.md) | Kịch bản kiểm thử tự động & kiểm thử thủ công trên trình duyệt |
-| **Benchmark & Upgrade Plan** | [AI_VIDEO_FACTORY_ANALYSIS_AND_UPGRADE_PLAN.md](./AI_VIDEO_FACTORY_ANALYSIS_AND_UPGRADE_PLAN.md) | Phân tích chi tiết `AI-Video-Factory`, so sánh & đề xuất cải tiến cho `StoryCanvas AI` |
-| **ADRs** | [ADR/](./ADR/) | Thư mục lưu các Architecture Decision Records trong tương lai |
+> Hệ thống tài liệu kỹ thuật và vận hành chính thức của **Pengu** — Nền tảng sản xuất truyện tranh & nội dung đa kênh tự động bằng AI (Hybrid Agent Studio).
 
 ---
 
-## Cấu Trúc Thư Mục `docs/`
+## 1. Bản đồ Tài liệu (Mở đúng chỗ cần đọc)
+
+| Chuyên mục | Đường dẫn | Mục đích |
+| :--- | :--- | :--- |
+| **Pengu Agent** *(Trọng tâm)* | **[agent/README.md](./agent/README.md)** | Kiến trúc Hybrid (8 chặng tất định + 5 công cụ tinh chỉnh), Chrome Extension `$0`, API & xử lý sự cố |
+| **Tổng quan & Codebase** | [overview/README.md](./overview/README.md) | Kiến trúc Monorepo, Tech Stack, Database Schema ([database-schema.md](./overview/database-schema.md)) & [code-reading-guide.md](./overview/code-reading-guide.md) |
+| **Pipeline & Luồng dữ liệu** | [pipeline/README.md](./pipeline/README.md) · [flow/README.md](./flow/README.md) | Quy trình sản xuất đầu–cuối, Human Checkpoints, BullMQ Queues & Sequence Diagrams |
+| **Tính năng từng phân hệ** | [features/README.md](./features/README.md) | Săn truyện (`Discovery`), Chuyển thể, Storyboard, Render `1080×1350`, Mascot, Hệ thống |
+| **Triển khai (Deploy)** | [deploy/render-upstash-r2-guide.md](./deploy/render-upstash-r2-guide.md) | Hướng dẫn deploy Production lên Render, Upstash Redis, Supabase & Cloudflare R2 |
+| **Kiểm thử thủ công (QA)** | [testing/manual-test-guide.md](./testing/manual-test-guide.md) | Checklist test đầy đủ toàn bộ tính năng trên máy Local |
+| **Nhật ký sự cố (Issues)** | [issues/](./issues/) | Ghi nhận nguyên nhân & cách khắc phục các lỗi kỹ thuật đã từng gặp |
+| **Kế hoạch sắp tới (Plans)** | **[plans/README.md](./plans/README.md)** | Các kế hoạch sắp triển khai (Auth/RBAC/payOS & backlog mở rộng) + kho lưu trữ plan đã xong |
+
+---
+
+## 2. Cấu trúc Thư mục `docs/`
 
 ```text
 docs/
-├── README.md                              # Trang chủ Wiki (Mục lục điều hướng)
-├── overview/
-│   ├── README.md                          # Tổng quan sản phẩm & Tech Stack
-│   ├── architecture-and-monorepo.md       # Cấu trúc Monorepo, .env & Dependency Graph
-│   ├── database-schema.md                 # Chi tiết 10 bảng PostgreSQL, Enums & ERD
-│   └── code-reading-guide.md              # Hướng dẫn đọc code từng file, hàm & Input/Output
-├── pipeline/
-│   └── README.md                          # Pipeline nghiệp vụ 5 chặng & 5 Human Checkpoints
-├── flow/
-│   ├── README.md                          # Sequence Diagrams cho 4 luồng chính
-│   └── queue-and-worker-lifecycle.md      # Chi tiết 4 BullMQ Queues, Retry & Idempotency
-├── features/
-│   ├── README.md                          # Tổng hợp tính năng & REST API Reference
-│   ├── story-input-and-management.md      # Nhập truyện thủ công, Validation & Quản lý Story
-│   ├── content-intelligence.md            # RSS/URL Collectors, Deduplication & AI Scoring
-│   ├── content-collector-architecture.md  # Kiến trúc chi tiết discovery/engine & /collector UI
-│   ├── story-adaptation.md                # LLM Adaptation, Dual-Mode & Google Pro Bridge
-│   ├── storyboard-engine.md               # Chia 4–24 Panels, Character Links & Versioning
-│   ├── image-generation-and-rendering.md  # Prompt Builder, Image Providers & SVG/Sharp Export
-│   └── dashboard-and-system.md            # Health Check, Auto-Polling, ArtStyle Seed & Swagger
-├── ADR/                                   # Architecture Decision Records
-├── ROADMAP.md                             # Lộ trình cơ bản Sprints 1–6 (Đã hoàn thành)
-├── UPGRADE_ROADMAP.md                     # Lộ trình nâng cấp Sprints 7–9 (n8n, Playwright, Cost Guard)
-├── SPRINT_2_PLAN.md                       # Kế hoạch chi tiết Sprint 2
-├── SETUP_AND_SPRINT1_REVIEW.md            # Hướng dẫn setup & nghiệm thu Sprint 1
-├── E2E_TEST_SCENARIO_SPRINT1_TO_3.md      # Kịch bản test End-to-End
-└── AI_VIDEO_FACTORY_ANALYSIS_AND_UPGRADE_PLAN.md # Phân tích AI-Video-Factory & Đề xuất nâng cấp
+├── README.md                          # Trang chủ tài liệu Pengu
+├── agent/                             # Tài liệu chuyên sâu Pengu Agent
+│   ├── README.md                      # Tổng quan, bản đồ code & quy trình 10 giây
+│   ├── architecture.md                # Kiến trúc 3 khối, 8 chặng & Guardrails
+│   ├── operations-and-troubleshooting.md  # Biến .env, API Reference & Xử lý sự cố
+│   └── blueprint.html                 # Sơ đồ kiến trúc tương tác (mở trên trình duyệt)
+├── overview/                          # Kiến trúc tổng thể, Database & Hướng dẫn đọc code
+├── pipeline/                          # Luồng sản xuất E2E & trạng thái
+├── flow/                              # Sequence Diagrams & vòng đời Queue/Worker
+├── features/                          # Chi tiết từng phân hệ nghiệp vụ
+├── deploy/                            # Tài liệu triển khai Production
+├── testing/                           # Hướng dẫn kiểm thử thủ công
+├── issues/                            # Post-mortem các sự cố kỹ thuật đã xử lý
+├── assets/                            # Hình ảnh & banner tài liệu
+└── plans/                             # Kế hoạch sắp triển khai
+    ├── README.md                      # Phân loại Plan đang chờ vs Đã hoàn thành
+    ├── auth-rbac-monetization-plan.md # Kế hoạch Auth, RBAC & gói trả phí (payOS)
+    ├── pengu-improvement-proposals.md # Đề xuất nâng cấp dài hạn
+    └── archive/                       # Lưu trữ toàn bộ plan & roadmap đã hoàn tất
 ```
