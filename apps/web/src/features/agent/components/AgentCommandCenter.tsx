@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import type {
-  AgentPersonaDto,
-  PickerStoryItem,
+import { useEffect, useState } from "react";
+import {
+  agentApi,
+  type AgentPersonaDto,
+  type ExtensionPresenceDto,
+  type PickerStoryItem,
 } from "@/features/agent/api/agent.api";
 import { StoryPickerModal } from "@/features/agent/components/StoryPickerModal";
 import { EyebrowLabel, StudioButton } from "@/shared/ui/primitives";
@@ -76,7 +78,35 @@ export function AgentCommandCenter({
   const [brandKitId, setBrandKitId] = useState<string>("");
   const [autonomyMode, setAutonomyMode] = useState("SEMI_AUTO_PUBLISH_GATE");
   const [artworkStrategy, setArtworkStrategy] = useState("API_AUTO");
+  const [extensionPresence, setExtensionPresence] =
+    useState<ExtensionPresenceDto | null>(null);
   const [showAdvancedApi, setShowAdvancedApi] = useState(false);
+
+  useEffect(() => {
+    if (artworkStrategy !== "PAUSE_FOR_WEB_EXTENSION") return;
+    let active = true;
+    const poll = () => {
+      agentApi
+        .getExtensionStatus()
+        .then((res) => {
+          if (active) setExtensionPresence(res);
+        })
+        .catch(() => {
+          if (active)
+            setExtensionPresence({
+              online: false,
+              activeStreams: 0,
+              lastSeenAt: null,
+            });
+        });
+    };
+    poll();
+    const timer = window.setInterval(poll, 10_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [artworkStrategy]);
   const [runOverrides, setRunOverrides] = useState<
     Record<string, { target: string; model: string }>
   >({});
@@ -255,6 +285,30 @@ export function AgentCommandCenter({
             </StudioButton>
           </div>
         </div>
+
+        {artworkStrategy === "PAUSE_FOR_WEB_EXTENSION" && (
+          <div
+            className={`mt-3 flex flex-wrap items-center justify-between gap-2 border px-3 py-2 font-mono text-[11px] ${
+              extensionPresence?.online
+                ? "border-[var(--status-ok)]/50 bg-[var(--status-ok)]/5 text-ink"
+                : "border-[var(--status-warn)]/60 bg-[var(--status-warn)]/5 text-ink"
+            }`}
+          >
+            <span>
+              CHROME EXTENSION:{" "}
+              <strong>
+                {extensionPresence?.online
+                  ? "ĐÃ KẾT NỐI (Tự nhận lệnh & vẽ Gemini Web)"
+                  : "CHƯA PHÁT HIỆN KẾT NỐI"}
+              </strong>
+            </span>
+            {!extensionPresence?.online && (
+              <span className="text-ink-secondary">
+                Mở Chrome &amp; bật Pengu Web AI Assistant trước khi giao việc
+              </span>
+            )}
+          </div>
+        )}
 
         {activePersona && (
           <div className="mt-2.5 font-mono text-[11px] text-ink-muted">

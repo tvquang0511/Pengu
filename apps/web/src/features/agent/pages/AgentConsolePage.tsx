@@ -244,17 +244,48 @@ export default function AgentConsolePage({
     }
   };
 
-  const handleResume = async () => {
+  const handleResume = async (
+    routingOverrides?: Record<
+      string,
+      { credentialId?: string | null; provider?: string | null; model?: string | null }
+    >,
+  ) => {
     if (!selectedRunId) return;
     setBusy(true);
     try {
-      await agentApi.resumeRun(selectedRunId);
-      toast.success("Đang chạy tiếp nhiệm vụ.");
+      await agentApi.resumeRun(selectedRunId, undefined, routingOverrides);
+      toast.success(
+        routingOverrides
+          ? "Đã đổi API Provider và chạy tiếp đúng tại chặng bị dừng."
+          : "Đang chạy tiếp nhiệm vụ.",
+      );
       await loadRuns();
       await loadWorkspace(selectedRunId);
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Không thể chạy tiếp.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDispatchExtension = async () => {
+    if (!selectedRunId) return;
+    setBusy(true);
+    try {
+      const res = await agentApi.dispatchExtension(selectedRunId);
+      if (res.dispatched) {
+        toast.success(
+          `Đã gửi lại gói ${res.panelCount} khung tranh sang Chrome Extension.`,
+        );
+      } else {
+        toast.info("Tất cả khung tranh đã có ảnh hoặc chưa có khung cần vẽ.");
+      }
+      await loadWorkspace(selectedRunId);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Không gửi được sang Extension.",
       );
     } finally {
       setBusy(false);
@@ -381,6 +412,7 @@ export default function AgentConsolePage({
           ) : (
             <AgentStudioWorkspace
               workspace={workspace}
+              credentials={credentials}
               sidebarOpen={sidebarOpen}
               onToggleSidebar={() => setSidebarOpen((v) => !v)}
               onNewTask={() => setSelectedRunId(null)}
@@ -388,6 +420,7 @@ export default function AgentConsolePage({
               onSendMessage={handleSendMessage}
               onApprove={handleApprove}
               onResume={handleResume}
+              onDispatchExtension={handleDispatchExtension}
               onCancel={handleCancel}
               busy={busy}
             />

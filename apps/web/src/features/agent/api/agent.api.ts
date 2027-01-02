@@ -130,9 +130,35 @@ export interface AgentWorkspacePanelDto {
   renderedSlideAssetId: string | null;
 }
 
+export interface ExtensionPresenceDto {
+  online: boolean;
+  activeStreams: number;
+  lastSeenAt: string | null;
+}
+
 export interface AgentWorkspaceDto {
   run: AgentRunDto & { creditsUsed: number; steps: AgentStepDto[] };
   progressStages: AgentProgressStageDto[];
+  activeTask?: {
+    stage: string;
+    label: string;
+    startedAt: string;
+  } | null;
+  failedAtStage?: string | null;
+  lastErrorContext?: {
+    stage: string;
+    message: string;
+    provider?: string;
+    model?: string;
+  } | null;
+  plan?: {
+    intent: string;
+    sourceMode: string;
+    targetPanelCount: number;
+    direction: string;
+  } | null;
+  mode?: string;
+  extensionPresence?: ExtensionPresenceDto;
   story: {
     id: string;
     title: string;
@@ -277,10 +303,30 @@ export const agentApi = {
       body: JSON.stringify(payload),
     }),
 
-  resumeRun: (id: string, note?: string) =>
+  resumeRun: (
+    id: string,
+    note?: string,
+    routingOverrides?: Record<
+      string,
+      { credentialId?: string | null; provider?: string | null; model?: string | null }
+    >,
+  ) =>
     request<AgentRunDto>(`/agent/runs/${encodeURIComponent(id)}/resume`, {
       method: "POST",
-      body: JSON.stringify({ note }),
+      body: JSON.stringify({ note, routingOverrides }),
+    }),
+
+  getExtensionStatus: () =>
+    request<ExtensionPresenceDto>("/agent/extension/status"),
+
+  dispatchExtension: (id: string) =>
+    request<{
+      dispatched: boolean;
+      panelCount: number;
+      presence: ExtensionPresenceDto;
+    }>(`/agent/runs/${encodeURIComponent(id)}/dispatch-extension`, {
+      method: "POST",
+      body: JSON.stringify({}),
     }),
 
   cancelRun: (id: string) =>

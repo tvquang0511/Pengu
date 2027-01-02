@@ -1,13 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AgentWorkspaceDto } from "@/features/agent/api/agent.api";
 import { AgentArtifactCanvas } from "@/features/agent/components/AgentArtifactCanvas";
 import { AgentDebugDrawer } from "@/features/agent/components/AgentDebugDrawer";
 import { StudioButton } from "@/shared/ui/primitives";
 
+interface RoutingCredentialOption {
+  id: string;
+  label: string;
+  category: "LLM" | "IMAGE";
+  provider: string;
+  model: string | null;
+}
+
 interface AgentStudioWorkspaceProps {
   workspace: AgentWorkspaceDto;
+  credentials?: RoutingCredentialOption[];
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
   onNewTask: () => void;
@@ -19,7 +28,13 @@ interface AgentStudioWorkspaceProps {
     scheduledAt?: string;
     accountIds?: string[];
   }) => Promise<void>;
-  onResume: () => Promise<void>;
+  onResume: (
+    routingOverrides?: Record<
+      string,
+      { credentialId?: string | null; provider?: string | null; model?: string | null }
+    >,
+  ) => Promise<void>;
+  onDispatchExtension: () => Promise<void>;
   onCancel: () => Promise<void>;
   busy: boolean;
 }
@@ -52,6 +67,7 @@ const CHECKPOINT_TITLES: Record<string, { title: string; approveBtn: string }> =
 
 export function AgentStudioWorkspace({
   workspace,
+  credentials = [],
   sidebarOpen,
   onToggleSidebar,
   onNewTask,
@@ -59,17 +75,56 @@ export function AgentStudioWorkspace({
   onSendMessage,
   onApprove,
   onResume,
+  onDispatchExtension,
   onCancel,
   busy,
 }: AgentStudioWorkspaceProps) {
   const { run, progressStages, story, comic } = workspace;
   const [chatInput, setChatInput] = useState("");
   const [showDebug, setShowDebug] = useState(false);
+  const [failoverTarget, setFailoverTarget] = useState<string>("sys:gemini");
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   const isRunning =
     run.status === "QUEUED" ||
     run.status === "RUNNING" ||
     run.status === "WAITING_ASYNC";
+
+  useEffect(() => {
+    if (!isRunning) {
+      setElapsedSec(0);
+      return;
+    }
+    const baseMs = workspace.activeTask?.startedAt
+      ? new Date(workspace.activeTask.startedAt).getTime()
+      : new Date(run.updatedAt).getTime();
+    const update = () => {
+      setElapsedSec(Math.max(0, Math.floor((Date.now() - baseMs) / 1000)));
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [isRunning, workspace.activeTask?.startedAt, run.updatedAt]);
+
+  const panelsReadyCount = workspace.panels.filter((p) =>
+    Boolean(p.panelImageAssetId),
+  ).length;
+  const panelsTotalCount = workspace.panels.length;
+
+  const llmCredentials = credentials.filter((c) => c.category === "LLM");
+
+  const handleFailoverResume = async () => {
+    const override = failoverTarget.startsWith("cred:")
+      ? { credentialId: failoverTarget.slice(5) }
+      : { provider: failoverTarget.slice(4) };
+    await onResume({
+      AGENT_PLANNER: override,
+      STORY_ADAPT: override,
+      STORYBOARD_WRITE: override,
+      STORY_LOCALIZE: override,
+      CAPTION_WRITE: override,
+    });
+  };
 
   const checkpointMeta =
     CHECKPOINT_TITLES[run.pendingCheckpoint ?? "PUBLISH"] ??
@@ -244,6 +299,25 @@ export function AgentStudioWorkspace({
               })
             )}
 
+            {/* Live Active Step Card with Real-Time Elapsed Timer */}
+            {isRunning && (
+              <div className="border border-vermilion/60 bg-vermilion/5 px-3 py-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-vermilion">
+                  <span>
+                    ĐANG THỰC THI{" "}
+                    {workspace.activeTask?.stage
+                      ? `· ${workspace.activeTask.stage}`
+                      : ""}
+                  </span>
+                  <span>{elapsedSec}s</span>
+                </div>
+                <p className="mt-1 text-ink">
+                  {workspace.activeTask?.label ??
+                    "Pengu Agent đang xử lý bước tiếp theo..."}
+                </p>
+              </div>
+            )}
+
             {/* Inline Checkpoint Action Card */}
             {run.status === "WAITING_APPROVAL" && (
               <div className="border-2 border-vermilion bg-vermilion/5 p-4">
@@ -254,6 +328,35 @@ export function AgentStudioWorkspace({
                   {run.checkpointSummary ??
                     "Bạn hãy xem trước sản phẩm ở cột bên phải. Nếu đã ưng ý, bấm Duyệt để Agent làm tiếp; hoặc nhắn yêu cầu sửa ở ô bên dưới."}
                 </p>
+                {run.pendingCheckpoint === "ARTWORK_EXTENSION" && (
+                  <div className="mt-2.5 space-y-2 border border-hairline bg-canvas p-2.5 font-mono text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>
+                        Tiến độ ảnh: <strong>{panelsReadyCount}/{panelsTotalCount}</strong> khung
+                      </span>
+                      <span
+                        className={
+                          workspace.extensionPresence?.online
+                            ? "text-[var(--status-ok)]"
+                            : "text-[var(--status-warn)]"
+                        }
+                      >
+                        Extension:{" "}
+                        {workspace.extensionPresence?.online
+                          ? "ONLINE"
+                          : "OFFLINE"}
+                      </span>
+                    </div>
+                    <StudioButton
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void onDispatchExtension()}
+                    >
+                      Gửi lại lệnh vẽ sang Chrome Extension
+                    </StudioButton>
+                  </div>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <StudioButton
                     variant="primary"
@@ -285,11 +388,42 @@ export function AgentStudioWorkspace({
             )}
 
             {run.errorMessage && (
-              <div className="border border-[var(--status-warn)] bg-[var(--status-warn)]/5 p-3 text-xs text-ink">
-                <strong className="font-mono uppercase text-[var(--status-warn)]">
-                  Gặp sự cố:
-                </strong>{" "}
-                {run.errorMessage}
+              <div className="space-y-2.5 border border-[var(--status-warn)] bg-[var(--status-warn)]/5 p-3 text-xs text-ink">
+                <div>
+                  <strong className="font-mono uppercase text-[var(--status-warn)]">
+                    Gặp sự cố
+                    {workspace.failedAtStage
+                      ? ` tại ${workspace.failedAtStage}`
+                      : ""}
+                    :
+                  </strong>{" "}
+                  {run.errorMessage}
+                </div>
+                {run.status === "FAILED" && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-2">
+                    <select
+                      value={failoverTarget}
+                      onChange={(e) => setFailoverTarget(e.target.value)}
+                      className="sc-input py-1 text-xs"
+                    >
+                      <option value="sys:gemini">Google Gemini (Hệ thống)</option>
+                      <option value="sys:openai">OpenAI / FIT-AI (Hệ thống)</option>
+                      {llmCredentials.map((c) => (
+                        <option key={c.id} value={`cred:${c.id}`}>
+                          {c.label} ({c.provider})
+                        </option>
+                      ))}
+                    </select>
+                    <StudioButton
+                      variant="primary"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void handleFailoverResume()}
+                    >
+                      Đổi API &amp; Chạy tiếp chặng này
+                    </StudioButton>
+                  </div>
+                )}
               </div>
             )}
           </div>
