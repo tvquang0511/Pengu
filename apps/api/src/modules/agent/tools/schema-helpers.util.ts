@@ -20,6 +20,7 @@ const EMPTY_PLACEHOLDERS = new Set([
  */
 export const optionalUuidSchema = z
   .union([z.string(), z.null(), z.undefined()])
+  .optional()
   .transform((val) => {
     if (typeof val !== "string") return undefined;
     const clean = val.trim();
@@ -35,6 +36,7 @@ export const optionalUuidSchema = z
 export function optionalCleanString(maxLen = 500) {
   return z
     .union([z.string(), z.null(), z.undefined()])
+    .optional()
     .transform((val) => {
       if (typeof val !== "string") return undefined;
       const clean = val.trim();
@@ -50,6 +52,7 @@ export function optionalCleanString(maxLen = 500) {
  */
 export const optionalUuidArraySchema = z
   .union([z.array(z.string()), z.null(), z.undefined()])
+  .optional()
   .transform((arr) => {
     if (!Array.isArray(arr)) return undefined;
     const valid = arr

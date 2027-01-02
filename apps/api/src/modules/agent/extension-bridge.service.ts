@@ -21,14 +21,18 @@ export interface ExtensionBridgeJobPayload {
   agentRunId: string;
   comicId: string;
   comicTitle: string;
+  artStyleName?: string | null;
   versionId: string;
   apiBaseUrl: string;
   targetProvider: "gemini" | "chatgpt";
   autoStart: boolean;
+  dispatchedAt?: number;
   styleReferenceUrl?: string | null;
   panels: Array<{
     panelId: string;
     panelNumber: number;
+    narration?: string;
+    turnPrompt: string;
     prompt: string;
     negativePrompt?: string | null;
   }>;
@@ -52,6 +56,7 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ExtensionBridgeService.name);
   private readonly jobStream$ = new Subject<ExtensionBridgeJobPayload>();
   private readonly claimedRuns = new Map<string, number>(); // runId -> claimedAt ms
+  private priorityDispatchRunId: string | null = null;
   private activeStreamCount = 0;
   private lastHeartbeatAt: number | null = null;
   private unregisterUploadHook?: () => void;
@@ -164,14 +169,21 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
     const rawPanels: Array<{
       panelId: string;
       panelNumber: number;
+      narration?: string;
+      turnPrompt: string;
       prompt: string;
       negativePrompt?: string | null;
-    }> = (extJob?.panels ?? []).map((p: any) => ({
-      panelId: p.panelId ?? p.id,
-      panelNumber: p.panelNumber,
-      prompt: p.prompt ?? p.fullPrompt ?? "",
-      negativePrompt: p.negativePrompt ?? null,
-    }));
+    }> = (extJob?.panels ?? []).map((p: any) => {
+      const text = String(p.turnPrompt ?? p.prompt ?? p.fullPrompt ?? "");
+      return {
+        panelId: p.panelId ?? p.id,
+        panelNumber: p.panelNumber,
+        narration: typeof p.narration === "string" ? p.narration : "",
+        turnPrompt: text,
+        prompt: text,
+        negativePrompt: p.negativePrompt ?? null,
+      };
+    });
 
     const targetPanels = params.onlyPanelNumbers?.length
       ? rawPanels.filter((p) => params.onlyPanelNumbers!.includes(p.panelNumber))
@@ -188,10 +200,12 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
       agentRunId: params.runId,
       comicId: params.comicId,
       comicTitle: extJob?.comicTitle ?? "Pengu Comic",
+      artStyleName: extJob?.artStyleName ?? null,
       versionId: params.versionId,
       apiBaseUrl,
       targetProvider: "gemini",
       autoStart: true,
+      dispatchedAt: Date.now(),
       styleReferenceUrl: extJob?.styleReferenceUrl ?? null,
       panels: targetPanels,
       pacing: {
@@ -248,8 +262,11 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
       };
     }
 
-    this.claimedRuns.set(run.id, Date.now());
-    this.jobStream$.next(payload);
+    this.priorityDispatchRunId = run.id;
+    if (this.activeStreamCount > 0) {
+      this.claimedRuns.set(run.id, Date.now());
+      this.jobStream$.next(payload);
+    }
     return {
       dispatched: true,
       panelCount: payload.panels.length,
@@ -258,13 +275,33 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Pull fallback for Chrome MV3 Service Worker (called via chrome.alarms every 20s).
+   * Pull fallback for Chrome MV3 Service Worker (called via chrome.alarms every 30s).
    */
   async claimNextPendingJob(): Promise<ExtensionBridgeJobPayload | null> {
     this.markHeartbeat();
     const now = Date.now();
     for (const [id, ts] of this.claimedRuns.entries()) {
       if (now - ts > 3 * 60_000) this.claimedRuns.delete(id);
+    }
+
+    // Prioritize an explicitly re-dispatched run first
+    if (this.priorityDispatchRunId) {
+      const targetId = this.priorityDispatchRunId;
+      this.priorityDispatchRunId = null;
+      const run = await this.prisma.agentRun.findUnique({
+        where: { id: targetId },
+      });
+      if (run && run.comicId && run.comicVersionId) {
+        const payload = await this.buildJobPayload({
+          runId: run.id,
+          comicId: run.comicId,
+          versionId: run.comicVersionId,
+        });
+        if (payload) {
+          this.claimedRuns.set(run.id, now);
+          return payload;
+        }
+      }
     }
 
     const waitingRuns = await this.prisma.agentRun.findMany({
@@ -274,7 +311,7 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
         comicId: { not: null },
         comicVersionId: { not: null },
       },
-      orderBy: { updatedAt: "asc" },
+      orderBy: { updatedAt: "desc" },
       take: 5,
     });
 

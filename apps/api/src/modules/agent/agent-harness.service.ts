@@ -59,6 +59,16 @@ export function registerExtensionDispatchHook(
   };
 }
 
+export function notifyExtensionDispatch(params: {
+  runId: string;
+  comicId: string;
+  versionId: string;
+}): void {
+  for (const listener of extensionDispatchListeners) {
+    Promise.resolve(listener(params)).catch(() => undefined);
+  }
+}
+
 const RouteOverrideValueSchema = z.object({
   credentialId: z.string().uuid().nullable().optional(),
   provider: z.string().max(40).nullable().optional(),

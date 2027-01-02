@@ -516,7 +516,10 @@ export class ProductionToolsProvider {
             };
           }
 
-          const idemKey = `agent:${ctx.runId}:render:${ctx.comicVersionId}:${input.layoutMode}`;
+          const idemKey =
+            ctx.state.mode === "REVISION_LOOP"
+              ? `agent:${ctx.runId}:render:${ctx.comicVersionId}:${input.layoutMode}:step${ctx.stepNumber}`
+              : `agent:${ctx.runId}:render:${ctx.comicVersionId}:${input.layoutMode}`;
           const runRender = () =>
             this.renderer.renderComicVersion({
               comicId: ctx.comicId!,

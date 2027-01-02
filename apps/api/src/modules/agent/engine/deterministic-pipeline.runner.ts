@@ -7,6 +7,7 @@ import {
 } from "../../ai/ai-execution-context.js";
 import { BrandKitsService } from "../../brand-kits/brand-kits.service.js";
 import { ApifyDiscoveryService } from "../../discovery/apify/apify-discovery.service.js";
+import { notifyExtensionDispatch } from "../agent-harness.service.js";
 import type {
   AgentRunStateData,
   AgentToolContext,
@@ -479,13 +480,13 @@ export class DeterministicPipelineRunner {
             break;
           }
 
-          lastToolName = "dispatch_artwork_generation";
+          lastToolName = "dispatch_panel_images";
           const artRes = await this.invokeTool({
             run,
             state,
             routingOverrides,
-            toolName: "dispatch_artwork_generation",
-            toolArgs: { strategy: run.artworkStrategy },
+            toolName: "dispatch_panel_images",
+            toolArgs: { provider: "auto" },
             runPatch,
             stepCounter,
           });
@@ -493,6 +494,15 @@ export class DeterministicPipelineRunner {
           if (artRes.yieldState === "WAITING_APPROVAL") {
             yieldStatus = "WAITING_APPROVAL";
             nextStage = "05_DISPATCH_ARTWORK";
+            const comicId =
+              (runPatch.comicId as string | undefined) ?? run.comicId;
+            if (comicId && versionId) {
+              notifyExtensionDispatch({
+                runId: run.id,
+                comicId,
+                versionId,
+              });
+            }
           } else if (artRes.yieldState === "WAITING_ASYNC") {
             yieldStatus = "WAITING_ASYNC";
             nextDelayMs = 15_000;
