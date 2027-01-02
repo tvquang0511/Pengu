@@ -25,8 +25,14 @@ export type {
   PublishPackageResponse,
 } from "@/features/comics/types";
 export type {
+  PlatformCapabilityDto,
+  PublishJobStatusDto,
   SocialAccountDto,
+  SocialAuthStatusDto,
+  SocialChannelGroupDto,
+  SocialHealthStatusDto,
   SocialPlatformDto,
+  SocialProviderAppDto,
   SocialPublishJobDto,
 } from "@/features/social/types";
 export {
