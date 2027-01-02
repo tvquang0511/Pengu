@@ -1,11 +1,12 @@
 import {
   Injectable,
   Logger,
+  NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
   Optional,
 } from "@nestjs/common";
-import { Observable, Subject, interval, map, merge } from "rxjs";
+import { Observable, Subject, finalize, interval, map, merge } from "rxjs";
 import { PrismaService } from "../../database/prisma.service.js";
 import {
   PanelUploadService,
@@ -38,11 +39,21 @@ export interface ExtensionBridgeJobPayload {
   };
 }
 
+export interface ExtensionPresenceStatus {
+  online: boolean;
+  activeStreams: number;
+  lastSeenAt: string | null;
+}
+
+const HEARTBEAT_TTL_MS = 45_000;
+
 @Injectable()
 export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ExtensionBridgeService.name);
   private readonly jobStream$ = new Subject<ExtensionBridgeJobPayload>();
   private readonly claimedRuns = new Map<string, number>(); // runId -> claimedAt ms
+  private activeStreamCount = 0;
+  private lastHeartbeatAt: number | null = null;
   private unregisterUploadHook?: () => void;
   private unregisterDispatchHook?: () => void;
 
@@ -67,24 +78,59 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
     this.jobStream$.complete();
   }
 
+  markHeartbeat() {
+    this.lastHeartbeatAt = Date.now();
+  }
+
+  getExtensionPresence(): ExtensionPresenceStatus {
+    const now = Date.now();
+    const recentlySeen =
+      this.lastHeartbeatAt !== null &&
+      now - this.lastHeartbeatAt <= HEARTBEAT_TTL_MS;
+    return {
+      online: this.activeStreamCount > 0 || recentlySeen,
+      activeStreams: this.activeStreamCount,
+      lastSeenAt: this.lastHeartbeatAt
+        ? new Date(this.lastHeartbeatAt).toISOString()
+        : null,
+    };
+  }
+
   /**
    * Real-time SSE stream for the Pengu Chrome Extension.
    * Sends a heartbeat every 15s + instant job pushes when Agent reaches ARTWORK_EXTENSION.
    */
   getEventStream(): Observable<{ type: string; data: unknown }> {
-    const heartbeat$ = interval(15_000).pipe(
-      map(() => ({
-        type: "ping",
-        data: { ts: Date.now() },
-      })),
-    );
-    const jobs$ = this.jobStream$.pipe(
-      map((payload) => ({
-        type: "extension_job",
-        data: payload,
-      })),
-    );
-    return merge(heartbeat$, jobs$);
+    return new Observable<{ type: string; data: unknown }>((subscriber) => {
+      this.activeStreamCount++;
+      this.markHeartbeat();
+
+      const heartbeat$ = interval(15_000).pipe(
+        map(() => {
+          this.markHeartbeat();
+          return {
+            type: "ping",
+            data: { ts: Date.now() },
+          };
+        }),
+      );
+      const jobs$ = this.jobStream$.pipe(
+        map((payload) => ({
+          type: "extension_job",
+          data: payload,
+        })),
+      );
+
+      const sub = merge(heartbeat$, jobs$)
+        .pipe(
+          finalize(() => {
+            this.activeStreamCount = Math.max(0, this.activeStreamCount - 1);
+          }),
+        )
+        .subscribe(subscriber);
+
+      return () => sub.unsubscribe();
+    });
   }
 
   async buildJobPayload(params: {
@@ -92,13 +138,16 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
     comicId: string;
     versionId: string;
     onlyPanelNumbers?: number[];
+    includeTextInImage?: boolean;
   }): Promise<ExtensionBridgeJobPayload | null> {
     if (!this.panelUpload) return null;
 
-    const batch: any = await this.panelUpload.getVersionBatchPrompt(
+    // FIX (Agent v2 Phase 1): Call getVersionExtensionJob (returns full panels[]),
+    // NOT getVersionBatchPrompt (which only returns masterPrompt).
+    const extJob: any = await this.panelUpload.getVersionExtensionJob(
       params.comicId,
       params.versionId,
-      false,
+      Boolean(params.includeTextInImage),
     );
 
     const panelsWithAssets = await this.prisma.panel.findMany({
@@ -107,7 +156,9 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
       include: { assets: { where: { type: "PANEL_IMAGE" } } },
     });
     const hasImgSet = new Set(
-      panelsWithAssets.filter((p) => p.assets.length > 0).map((p) => p.panelNumber),
+      panelsWithAssets
+        .filter((p) => p.assets.length > 0)
+        .map((p) => p.panelNumber),
     );
 
     const rawPanels: Array<{
@@ -115,7 +166,7 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
       panelNumber: number;
       prompt: string;
       negativePrompt?: string | null;
-    }> = (batch?.panels ?? []).map((p: any) => ({
+    }> = (extJob?.panels ?? []).map((p: any) => ({
       panelId: p.panelId ?? p.id,
       panelNumber: p.panelNumber,
       prompt: p.prompt ?? p.fullPrompt ?? "",
@@ -136,12 +187,12 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
     return {
       agentRunId: params.runId,
       comicId: params.comicId,
-      comicTitle: batch?.comicTitle ?? "Pengu Comic",
+      comicTitle: extJob?.comicTitle ?? "Pengu Comic",
       versionId: params.versionId,
       apiBaseUrl,
       targetProvider: "gemini",
       autoStart: true,
-      styleReferenceUrl: batch?.styleReferenceUrl ?? null,
+      styleReferenceUrl: extJob?.styleReferenceUrl ?? null,
       panels: targetPanels,
       pacing: {
         beforeSubmitDelayMs: [1200, 2400],
@@ -156,6 +207,7 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
     comicId: string;
     versionId: string;
     onlyPanelNumbers?: number[];
+    includeTextInImage?: boolean;
   }): Promise<boolean> {
     const payload = await this.buildJobPayload(params);
     if (!payload) return false;
@@ -168,12 +220,49 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Manual re-dispatch button from 07 Agent Studio UI.
+   */
+  async dispatchForRun(runId: string): Promise<{
+    dispatched: boolean;
+    panelCount: number;
+    presence: ExtensionPresenceStatus;
+  }> {
+    const run = await this.prisma.agentRun.findUnique({ where: { id: runId } });
+    if (!run || !run.comicId || !run.comicVersionId) {
+      throw new NotFoundException(
+        `AgentRun "${runId}" chưa có ComicVersion để gửi sang Extension.`,
+      );
+    }
+
+    this.claimedRuns.delete(runId);
+    const payload = await this.buildJobPayload({
+      runId: run.id,
+      comicId: run.comicId,
+      versionId: run.comicVersionId,
+    });
+    if (!payload) {
+      return {
+        dispatched: false,
+        panelCount: 0,
+        presence: this.getExtensionPresence(),
+      };
+    }
+
+    this.claimedRuns.set(run.id, Date.now());
+    this.jobStream$.next(payload);
+    return {
+      dispatched: true,
+      panelCount: payload.panels.length,
+      presence: this.getExtensionPresence(),
+    };
+  }
+
+  /**
    * Pull fallback for Chrome MV3 Service Worker (called via chrome.alarms every 20s).
-   * Ensures jobs are never missed even if the Service Worker was asleep when SSE emitted.
    */
   async claimNextPendingJob(): Promise<ExtensionBridgeJobPayload | null> {
+    this.markHeartbeat();
     const now = Date.now();
-    // Clean expired claims (> 3 minutes)
     for (const [id, ts] of this.claimedRuns.entries()) {
       if (now - ts > 3 * 60_000) this.claimedRuns.delete(id);
     }
@@ -237,7 +326,7 @@ export class ExtensionBridgeService implements OnModuleInit, OnModuleDestroy {
       await this.harness
         .resumeRun(
           waitingRun.id,
-          `Chrome Extension đã tự động đẩy đủ ${readyCount}/${panels.length} ảnh khung tranh. Hãy gọi render_comic_slides ngay.`,
+          `Chrome Extension đã tự động đẩy đủ ${readyCount}/${panels.length} ảnh khung tranh. Tiếp tục chế bản slide PNG.`,
         )
         .catch((err) =>
           this.logger.warn(

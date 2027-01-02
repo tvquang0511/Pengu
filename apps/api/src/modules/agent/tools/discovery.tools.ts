@@ -11,6 +11,7 @@ import {
   AiOverrideInputSchema,
   type AgentToolDefinition,
 } from "./agent-tool.interface.js";
+import { optionalUuidSchema } from "./schema-helpers.util.js";
 
 const FREE_SOURCE_TYPES = new Set([
   "RSS",
@@ -38,18 +39,7 @@ export class DiscoveryToolsProvider {
           "Đọc Brand Kit đang áp dụng (tên kênh, giọng văn, hướng kể chuyện mặc định, số khung mặc định, hashtag bank, trang FB/IG mặc định).",
         phase: "INIT",
         inputSchema: z.object({
-          brandKitId: z
-            .string()
-            .optional()
-            .transform((v) => {
-              const clean = v?.trim();
-              if (!clean) return undefined;
-              return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-                clean,
-              )
-                ? clean
-                : undefined;
-            }),
+          brandKitId: optionalUuidSchema,
         }),
         parametersJsonSchema: {
           type: "object",
@@ -233,8 +223,8 @@ export class DiscoveryToolsProvider {
           action: z
             .enum(["sync_and_list", "trigger_scan", "remix_trend"])
             .default("sync_and_list"),
-          trendId: z.string().uuid().optional(),
-          sourceId: z.string().uuid().optional(),
+          trendId: optionalUuidSchema,
+          sourceId: optionalUuidSchema,
         }),
         parametersJsonSchema: {
           type: "object",
@@ -499,6 +489,35 @@ export class DiscoveryToolsProvider {
               metadata: nextMeta as any,
             },
           });
+
+          // Sync adapted characters into DB `characters` table so character-based directions have full character sheets
+          const adaptedChars = Array.isArray(adapted.result.characters)
+            ? adapted.result.characters
+            : [];
+          if (adaptedChars.length > 0) {
+            const existingChars = await this.prisma.character.findMany({
+              where: { storyId: story.id },
+              select: { id: true, name: true },
+            });
+            const existingNames = new Set(
+              existingChars.map((c) => c.name.trim().toLowerCase()),
+            );
+            for (const ch of adaptedChars) {
+              const name = String(ch?.name ?? "").trim();
+              if (!name || existingNames.has(name.toLowerCase())) continue;
+              await this.prisma.character.create({
+                data: {
+                  storyId: story.id,
+                  name: name.slice(0, 255),
+                  description: ch.description ?? null,
+                  appearance: (ch.appearance ?? {}) as any,
+                  personality: (ch.personality ?? {}) as any,
+                  clothing: (ch.clothing ?? {}) as any,
+                },
+              });
+              existingNames.add(name.toLowerCase());
+            }
+          }
 
           ctx.state.selectedDirection = direction;
           ctx.state.selectedPanelCount = panelCount;
