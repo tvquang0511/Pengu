@@ -146,11 +146,14 @@ export class PublishAndControlToolsProvider {
       {
         name: "schedule_social_publish",
         description:
-          "Lên lịch hoặc đăng bài bộ truyện lên Facebook / Instagram đã kết nối (có chốt chặn duyệt & chống đăng trùng).",
+          "Lên lịch hoặc đăng bài bộ truyện lên nhiều kênh / Nhóm kênh đã kết nối (Facebook, Instagram, Telegram, Webhook, TikTok) với caption riêng từng nền tảng & khung giờ vàng.",
         phase: "PUBLISH",
         inputSchema: z.object({
           accountIds: z.array(z.string().uuid()).optional(),
+          channelGroupId: z.string().uuid().optional(),
           scheduledAt: z.string().optional(),
+          staggerMinutes: z.number().int().min(0).max(1440).optional(),
+          useNextPreferredSlot: z.boolean().optional(),
         }),
         parametersJsonSchema: {
           type: "object",
@@ -159,12 +162,26 @@ export class PublishAndControlToolsProvider {
               type: "array",
               items: { type: "string" },
               description:
-                "Danh sách SocialAccount UUID (bỏ trống để lấy từ Brand Kit mặc định).",
+                "Danh sách SocialAccount UUID (bỏ trống để lấy từ Brand Kit hoặc Nhóm kênh mặc định).",
+            },
+            channelGroupId: {
+              type: "string",
+              description:
+                "UUID của Nhóm kênh (SocialChannelGroup) nếu muốn đăng đồng loạt cả cụm kênh.",
             },
             scheduledAt: {
               type: "string",
               description:
-                "Thời gian hẹn đăng chuẩn ISO-8601 (bỏ trống để đăng ngay).",
+                "Thời gian hẹn đăng chuẩn ISO-8601 (bỏ trống để đăng ngay hoặc dùng khung giờ vàng).",
+            },
+            staggerMinutes: {
+              type: "number",
+              description: "Số phút đăng lệch nhau giữa các kênh để chống spam.",
+            },
+            useNextPreferredSlot: {
+              type: "boolean",
+              description:
+                "Nếu true, tự động chọn khung giờ vàng tiếp theo đã cấu hình trên từng kênh.",
             },
           },
         },
@@ -229,29 +246,57 @@ export class PublishAndControlToolsProvider {
                   kit.defaultInstagramAccountId,
                 ].filter((id): id is string => Boolean(id));
 
-          if (resolvedAccountIds.length === 0) {
+          if (resolvedAccountIds.length === 0 && !input.channelGroupId) {
             return {
               ok: true,
               phase: "PUBLISH",
               summary:
-                "Chưa có tài khoản Facebook/Instagram mặc định nào trong Brand Kit. Đã sẵn sàng gói xuất bản để tải xuống thủ công; hãy gọi complete_agent_run.",
+                "Chưa có kênh hoặc Nhóm kênh mặc định nào trong Brand Kit. Đã sẵn sàng gói xuất bản để tải xuống thủ công; hãy gọi complete_agent_run.",
               data: { published: false, reason: "NO_SOCIAL_ACCOUNTS" },
             };
           }
 
+          const captionsByPlatform: Record<string, string> = {};
+          if (ctx.state.captions?.FACEBOOK?.caption) {
+            captionsByPlatform.FACEBOOK = ctx.state.captions.FACEBOOK.caption;
+          }
+          if (ctx.state.captions?.INSTAGRAM?.caption) {
+            captionsByPlatform.INSTAGRAM = ctx.state.captions.INSTAGRAM.caption;
+          }
+          if (ctx.state.captions?.TIKTOK?.caption) {
+            captionsByPlatform.TIKTOK = ctx.state.captions.TIKTOK.caption;
+          }
+
           const captionText =
-            ctx.state.captions?.FACEBOOK?.caption ??
-            ctx.state.captions?.INSTAGRAM?.caption ??
+            captionsByPlatform.FACEBOOK ??
+            captionsByPlatform.INSTAGRAM ??
+            captionsByPlatform.TIKTOK ??
             "Câu chuyện mới từ Pengu.";
 
           const idemKey = `agent:${ctx.runId}:publish:${ctx.comicVersionId}`;
+          const publishPayload = {
+            versionId: ctx.comicVersionId,
+            ...(resolvedAccountIds.length > 0
+              ? { accountIds: resolvedAccountIds }
+              : {}),
+            ...(input.channelGroupId
+              ? { channelGroupId: input.channelGroupId }
+              : {}),
+            caption: captionText,
+            ...(Object.keys(captionsByPlatform).length > 0
+              ? { captionsByPlatform }
+              : {}),
+            scheduledAt: input.scheduledAt,
+            staggerMinutes: input.staggerMinutes,
+            useNextPreferredSlot: input.useNextPreferredSlot,
+          };
+
           const runPublish = () =>
-            this.socialPublish.createPublishJobs(ctx.comicId!, {
-              versionId: ctx.comicVersionId,
-              accountIds: resolvedAccountIds,
-              caption: captionText,
-              scheduledAt: input.scheduledAt,
-            });
+            this.socialPublish.createPublishJobs(
+              ctx.comicId!,
+              publishPayload,
+              ctx.ownerId,
+            );
 
           const res = this.idempotency
             ? await this.idempotency.execute({
@@ -259,25 +304,27 @@ export class PublishAndControlToolsProvider {
                 scope: "social_publish",
                 payload: {
                   comicId: ctx.comicId,
-                  versionId: ctx.comicVersionId,
-                  accountIds: resolvedAccountIds,
+                  ...publishPayload,
                 },
                 ownerId: ctx.ownerId,
                 handler: runPublish,
               })
             : await runPublish();
 
+          const jobsCreated = Array.isArray((res as any)?.jobs)
+            ? (res as any).jobs.length
+            : resolvedAccountIds.length;
+
           ctx.updateRunPatch({ currentPhase: "PUBLISH" });
 
           return {
             ok: true,
             phase: "PUBLISH",
-            summary: `Đã tạo lệnh xuất bản tới ${resolvedAccountIds.length} kênh MXH. Hãy gọi complete_agent_run để kết thúc phiên.`,
+            summary: `Đã tạo ${jobsCreated} lệnh xuất bản đa kênh. Hãy gọi complete_agent_run để kết thúc phiên.`,
             data: {
-              accountCount: resolvedAccountIds.length,
-              jobsCreated: Array.isArray((res as any)?.jobs)
-                ? (res as any).jobs.length
-                : 1,
+              accountCount: jobsCreated,
+              jobsCreated,
+              batchId: (res as any)?.batchId ?? null,
             },
           };
         },

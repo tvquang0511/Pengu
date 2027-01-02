@@ -2,12 +2,16 @@ import { Logger } from "@nestjs/common";
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import { BULLMQ_WORKER_OPTIONS } from "../../queue/bullmq.config.js";
+import { SOCIAL_PUBLISH_QUEUE_NAME } from "./social-publish.constants.js";
 import {
   SocialPublishService,
   type SocialPublishQueuePayload,
 } from "./social-publish.service.js";
 
-@Processor("social-publishing", BULLMQ_WORKER_OPTIONS)
+@Processor(SOCIAL_PUBLISH_QUEUE_NAME, {
+  ...BULLMQ_WORKER_OPTIONS,
+  lockDuration: 120_000,
+})
 export class SocialPublishProcessor extends WorkerHost {
   private readonly logger = new Logger(SocialPublishProcessor.name);
 
@@ -17,7 +21,7 @@ export class SocialPublishProcessor extends WorkerHost {
 
   async process(job: Job<SocialPublishQueuePayload>): Promise<unknown> {
     this.logger.log(
-      `Processing social-publishing job=${job.id} publishJobId=${job.data.publishJobId}`,
+      `Processing ${SOCIAL_PUBLISH_QUEUE_NAME} job=${job.id} publishJobId=${job.data.publishJobId}`,
     );
     return this.socialPublishService.executePublishJob(job.data.publishJobId);
   }

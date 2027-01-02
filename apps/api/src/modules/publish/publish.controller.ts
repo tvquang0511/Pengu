@@ -8,6 +8,7 @@ import {
   Optional,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Res,
@@ -19,7 +20,9 @@ import {
   IdempotencyService,
 } from "../../core/idempotency/idempotency.service.js";
 import type { CaptionPlatform } from "../ai/prompts/social-caption.prompt.js";
+import type { SocialPlatformType } from "./providers/social-publisher.interface.js";
 import { PublishPackageService } from "./publish-package.service.js";
+import { resolveOwnerId } from "./social-publish.constants.js";
 import { SocialPublishService } from "./social-publish.service.js";
 
 @ApiTags("Publish & Export")
@@ -103,37 +106,92 @@ export class PublishController {
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary:
-      "Đăng ngay hoặc hẹn giờ bộ Comic lên Facebook Page / Instagram Carousel",
+      "Đăng ngay hoặc hẹn giờ bộ Comic lên nhiều kênh / Nhóm kênh (FB, IG, Telegram, Webhook, TikTok)",
   })
   createSocialPublishJobs(
     @Param("id", new ParseUUIDPipe()) id: string,
     @Body() body: Record<string, unknown>,
     @Headers() headers?: Record<string, string | string[] | undefined>,
   ) {
+    const ownerId = resolveOwnerId(headers?.["x-owner-id"]);
     const key = extractIdempotencyKey(headers, body);
     if (this.idempotency && key) {
       return this.idempotency.execute({
         key,
         scope: "social_publish",
-        payload: { comicId: id, ...body },
-        handler: () => this.socialPublishService.createPublishJobs(id, body),
+        payload: { ownerId, comicId: id, ...body },
+        handler: () =>
+          this.socialPublishService.createPublishJobs(id, body, ownerId),
       });
     }
-    return this.socialPublishService.createPublishJobs(id, body);
+    return this.socialPublishService.createPublishJobs(id, body, ownerId);
   }
 
   @Get("comics/:id/social-publish/jobs")
   @ApiOperation({
     summary: "Xem lịch sử & trạng thái các lệnh đăng MXH của bộ Comic",
   })
-  listComicPublishJobs(@Param("id", new ParseUUIDPipe()) id: string) {
-    return this.socialPublishService.listComicPublishJobs(id);
+  listComicPublishJobs(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Headers("x-owner-id") ownerHeader?: string,
+  ) {
+    return this.socialPublishService.listComicPublishJobs(
+      id,
+      resolveOwnerId(ownerHeader),
+    );
+  }
+
+  @Get("social/publish-jobs")
+  @ApiOperation({
+    summary:
+      "Bảng Lịch & Nhật ký Xuất bản tập trung trên mọi kênh của workspace",
+  })
+  listAllPublishJobs(
+    @Headers("x-owner-id") ownerHeader?: string,
+    @Query("status") status?: string,
+    @Query("platform") platform?: SocialPlatformType,
+    @Query("socialAccountId") socialAccountId?: string,
+    @Query("comicId") comicId?: string,
+    @Query("limit") limit?: string,
+  ) {
+    return this.socialPublishService.listAllPublishJobs(
+      resolveOwnerId(ownerHeader),
+      {
+        status,
+        platform,
+        socialAccountId,
+        comicId,
+        limit: limit ? Number(limit) : undefined,
+      },
+    );
+  }
+
+  @Patch("social/publish-jobs/:jobId")
+  @ApiOperation({
+    summary: "Đổi giờ hẹn đăng, sửa caption, hoặc hủy lịch (CANCELLED)",
+  })
+  updateSocialPublishJob(
+    @Param("jobId", new ParseUUIDPipe()) jobId: string,
+    @Body() body: Record<string, unknown>,
+    @Headers("x-owner-id") ownerHeader?: string,
+  ) {
+    return this.socialPublishService.updatePublishJob(
+      jobId,
+      body,
+      resolveOwnerId(ownerHeader),
+    );
   }
 
   @Post("social/publish-jobs/:jobId/retry")
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: "Thử lại một lệnh đăng MXH bị lỗi" })
-  retrySocialPublishJob(@Param("jobId", new ParseUUIDPipe()) jobId: string) {
-    return this.socialPublishService.retryPublishJob(jobId);
+  retrySocialPublishJob(
+    @Param("jobId", new ParseUUIDPipe()) jobId: string,
+    @Headers("x-owner-id") ownerHeader?: string,
+  ) {
+    return this.socialPublishService.retryPublishJob(
+      jobId,
+      resolveOwnerId(ownerHeader),
+    );
   }
 }
