@@ -467,20 +467,42 @@ enum SocialPlatform {
   FACEBOOK
   INSTAGRAM
   TIKTOK
+  TELEGRAM
+  WEBHOOK
 }
 
 enum PublishJobStatus {
   SCHEDULED
+  QUEUED
   PUBLISHING
   PUBLISHED
   FAILED
   CANCELLED
 }
 
+model SocialChannelGroup {
+  id             String   @id @default(uuid()) @db.Uuid
+  ownerId        String   @default("default") @db.VarChar(100)
+  name           String   @db.VarChar(120)
+  description    String?  @db.VarChar(300)
+  brandKitId     String?  @db.Uuid
+  staggerMinutes Int      @default(0)
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  accounts SocialAccount[]
+
+  @@index([ownerId])
+  @@map("social_channel_groups")
+}
+
 model SocialAccount {
   id                    String         @id @default(uuid()) @db.Uuid
+  ownerId               String         @default("default") @db.VarChar(100)
   platform              SocialPlatform
   displayName           String         @db.VarChar(255)
+  label                 String?        @db.VarChar(120)
   externalAccountId     String         @db.VarChar(128)
   parentExternalId      String?        @db.VarChar(128)
   avatarUrl             String?        @db.Text
@@ -488,23 +510,56 @@ model SocialAccount {
   refreshTokenEncrypted String?        @db.Text
   tokenExpiresAt        DateTime?
   scopes                Json           @default("[]")
-  metadata              Json           @default("{}")
-  isActive              Boolean        @default(true)
 
+  channelGroupId      String?   @db.Uuid
+  brandKitId          String?   @db.Uuid
+  signatureFooter     String?   @db.Text
+  defaultHashtags     Json      @default("[]")
+  preferredSlots      Json      @default("[]")
+  timezone            String    @default("Asia/Ho_Chi_Minh") @db.VarChar(60)
+  maxPostsPerDay      Int       @default(5)
+
+  healthStatus        String    @default("HEALTHY") @db.VarChar(30)
+  lastHealthCheckedAt DateTime?
+  lastHealthError     String?   @db.Text
+
+  metadata            Json      @default("{}")
+  isActive            Boolean   @default(true)
+
+  channelGroup       SocialChannelGroup? @relation(fields: [channelGroupId], references: [id], onDelete: SetNull)
   publishJobs        PublishJob[]
-  facebookBrandKits  BrandKit[]   @relation("BrandKitFacebook")
-  instagramBrandKits BrandKit[]   @relation("BrandKitInstagram")
+  facebookBrandKits  BrandKit[]          @relation("BrandKitFacebook")
+  instagramBrandKits BrandKit[]          @relation("BrandKitInstagram")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([platform, externalAccountId])
-  @@index([platform, isActive])
+  @@unique([ownerId, platform, externalAccountId])
+  @@index([ownerId, platform, isActive])
+  @@index([channelGroupId])
   @@map("social_accounts")
+}
+
+model SocialProviderApp {
+  id                 String         @id @default(uuid()) @db.Uuid
+  ownerId            String         @default("system") @db.VarChar(100)
+  platform           SocialPlatform
+  appId              String         @db.VarChar(150)
+  appSecretEncrypted String         @db.Text
+  redirectUri        String?        @db.Text
+  scopes             Json           @default("[]")
+  isEnabled          Boolean        @default(true)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@unique([ownerId, platform])
+  @@map("social_provider_apps")
 }
 
 model PublishJob {
   id              String           @id @default(uuid()) @db.Uuid
+  ownerId         String           @default("default") @db.VarChar(100)
+  batchId         String?          @db.Uuid
   comicId         String           @db.Uuid
   comicVersionId  String           @db.Uuid
   socialAccountId String           @db.Uuid
@@ -513,6 +568,7 @@ model PublishJob {
   imageUrls       Json             @default("[]")
   scheduledAt     DateTime?
   status          PublishJobStatus @default(SCHEDULED)
+  retryCount      Int              @default(0)
   remotePostId    String?          @db.VarChar(255)
   remoteUrl       String?          @db.Text
   error           String?          @db.Text
@@ -528,6 +584,7 @@ model PublishJob {
 
   @@index([comicId, createdAt])
   @@index([status, scheduledAt])
+  @@index([ownerId, status, scheduledAt])
   @@map("publish_jobs")
 }
 
