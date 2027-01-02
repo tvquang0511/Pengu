@@ -64,8 +64,17 @@ export class AgentController {
   }
 
   @Get("runs/:id/workspace")
-  getRunWorkspace(@Param("id") id: string) {
-    return this.harness.getRunWorkspace(id);
+  async getRunWorkspace(@Param("id") id: string) {
+    const workspace = await this.harness.getRunWorkspace(id);
+    return {
+      ...workspace,
+      extensionPresence: this.extensionBridge.getExtensionPresence(),
+    };
+  }
+
+  @Post("runs/:id/dispatch-extension")
+  dispatchExtensionForRun(@Param("id") id: string) {
+    return this.extensionBridge.dispatchForRun(id);
   }
 
   @Post("runs/:id/message")
@@ -93,8 +102,15 @@ export class AgentController {
   }
 
   @Post("runs/:id/resume")
-  resumeRun(@Param("id") id: string, @Body() body?: { note?: string }) {
-    return this.harness.resumeRun(id, body?.note);
+  resumeRun(
+    @Param("id") id: string,
+    @Body()
+    body?: {
+      note?: string;
+      routingOverrides?: Record<string, any>;
+    },
+  ) {
+    return this.harness.resumeRun(id, body?.note, body?.routingOverrides);
   }
 
   @Post("runs/:id/cancel")
@@ -128,6 +144,11 @@ export class AgentController {
   }
 
   // --- Chrome Extension Auto-Bridge (SSE + Pull Fallback) ---
+
+  @Get("extension/status")
+  getExtensionStatus() {
+    return this.extensionBridge.getExtensionPresence();
+  }
 
   @Sse("extension/stream")
   streamExtensionJobs() {

@@ -22,6 +22,8 @@ import {
   computeRunCredits,
   humanizeAgentStep,
 } from "./agent-presenter.util.js";
+import { AGENT_QUEUE_NAME } from "./agent-queue.constants.js";
+import { DeterministicPipelineRunner } from "./engine/deterministic-pipeline.runner.js";
 import { AgentLlmClient, type AgentLlmMessage } from "./llm/agent-llm.client.js";
 import {
   buildAgentSystemPrompt,
@@ -30,7 +32,15 @@ import {
 import type { AgentRunStateData } from "./tools/agent-tool.interface.js";
 import { AgentToolRegistry } from "./tools/agent-tool.registry.js";
 
-export const AGENT_QUEUE_NAME = "agent-orchestrator";
+export { AGENT_QUEUE_NAME };
+
+const REVISION_TOOL_NAMES = new Set([
+  "revise_storyboard_panels",
+  "regenerate_specific_panels",
+  "render_comic_slides",
+  "generate_platform_captions",
+  "request_human_approval",
+]);
 
 type ExtensionDispatchListener = (params: {
   runId: string;
@@ -104,6 +114,8 @@ export class AgentHarnessService {
     private readonly agentQueue?: Queue,
     @Optional()
     private readonly apifyDiscovery?: ApifyDiscoveryService,
+    @Optional()
+    private readonly pipelineRunner?: DeterministicPipelineRunner,
   ) {}
 
   async enqueueTick(runId: string, delayMs = 0): Promise<void> {
@@ -165,6 +177,12 @@ export class AgentHarnessService {
         maxSteps: dto.maxSteps,
         routingOverrides: dto.routingOverrides as any,
         stateJson: {
+          mode:
+            dto.goalType === "DISCOVERY_TRIAGE"
+              ? "LEGACY_AGENT"
+              : "PIPELINE_V2",
+          rawUserInstruction: dto.userInstruction?.trim() || "",
+          personaId: dto.personaId ?? null,
           messages: [],
           approvedCheckpoints: [],
           captions: {},
@@ -398,6 +416,11 @@ export class AgentHarnessService {
       panels,
       captions: state.captions ?? {},
       socialAccounts,
+      activeTask: state.activeTask ?? null,
+      failedAtStage: state.failedAtStage ?? null,
+      lastErrorContext: state.lastErrorContext ?? null,
+      plan: state.plan ?? null,
+      mode: state.mode ?? "LEGACY_AGENT",
     };
   }
 
@@ -461,6 +484,12 @@ export class AgentHarnessService {
         completedAt: null,
         stateJson: {
           ...state,
+          mode: "REVISION_LOOP",
+          activeTask: {
+            stage: "REVISION",
+            label: "Đang xử lý yêu cầu chỉnh sửa từ bạn...",
+            startedAt: new Date().toISOString(),
+          },
           consecutiveSameToolCount: 0,
           messages,
         } as any,
@@ -580,7 +609,11 @@ export class AgentHarnessService {
     return updated;
   }
 
-  async resumeRun(runId: string, note?: string) {
+  async resumeRun(
+    runId: string,
+    note?: string,
+    routingOverrides?: Partial<Record<AiTaskKey, AiRouteOverride>>,
+  ) {
     const run = await this.prisma.agentRun.findUnique({ where: { id: runId } });
     if (!run) throw new NotFoundException(`Không tìm thấy AgentRun "${runId}".`);
 
@@ -603,6 +636,13 @@ export class AgentHarnessService {
         "Người dùng yêu cầu tiếp tục phiên chạy từ trạng thái hiện tại. Hãy kiểm tra snapshot và chạy bước kế tiếp.",
     });
 
+    const existingOverrides =
+      ((run.routingOverrides as Partial<Record<AiTaskKey, AiRouteOverride>>) ??
+        {}) as Partial<Record<AiTaskKey, AiRouteOverride>>;
+    const mergedOverrides = routingOverrides
+      ? { ...existingOverrides, ...routingOverrides }
+      : existingOverrides;
+
     const updated = await this.prisma.agentRun.update({
       where: { id: runId },
       data: {
@@ -610,6 +650,7 @@ export class AgentHarnessService {
         pendingCheckpoint: null,
         checkpointSummary: null,
         errorMessage: null,
+        routingOverrides: mergedOverrides as any,
         stateJson: {
           ...state,
           asyncPollCount: 0,
@@ -789,6 +830,21 @@ export class AgentHarnessService {
       }
     }
 
+    // Pengu Agent v2: Deterministic 8-Stage Spine (0ms orchestration, zero planner timeouts)
+    if (state.mode === "PIPELINE_V2" && this.pipelineRunner) {
+      const outcome = await this.pipelineRunner.executeStageTick({
+        ...run,
+        stateJson: state,
+      });
+      if (typeof outcome.nextDelayMs === "number") {
+        await this.enqueueTick(run.id, outcome.nextDelayMs);
+      }
+      return {
+        status: outcome.status,
+        toolName: outcome.toolName ?? outcome.stage,
+      };
+    }
+
     // Hard Guardrail #3: Max Steps
     if (run.stepCount >= run.maxSteps) {
       await this.prisma.agentRun.update({
@@ -847,6 +903,13 @@ export class AgentHarnessService {
     const tickStartedAt = Date.now();
 
     try {
+      const availableTools =
+        state.mode === "REVISION_LOOP"
+          ? this.toolRegistry
+              .getAllTools()
+              .filter((t) => REVISION_TOOL_NAMES.has(t.name))
+          : this.toolRegistry.getAllTools();
+
       const llmTurn = await runWithAiContext(
         {
           ownerId: run.ownerId,
@@ -856,10 +919,7 @@ export class AgentHarnessService {
           runRoutingOverrides: routingOverrides,
         },
         () =>
-          this.llmClient.decideNextAction(
-            recentMessages,
-            this.toolRegistry.getAllTools(),
-          ),
+          this.llmClient.decideNextAction(recentMessages, availableTools),
       );
 
       const stepCostUsd = estimateAiCostUsd({

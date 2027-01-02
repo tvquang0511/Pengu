@@ -14,6 +14,8 @@ import {
 import { AgentOrchestratorProcessor } from "./agent-orchestrator.processor.js";
 import { AgentSchedulerService } from "./agent-scheduler.service.js";
 import { AgentController } from "./agent.controller.js";
+import { AgentIntentCompiler } from "./engine/agent-intent.compiler.js";
+import { DeterministicPipelineRunner } from "./engine/deterministic-pipeline.runner.js";
 import { ExtensionBridgeService } from "./extension-bridge.service.js";
 import { AgentLlmClient } from "./llm/agent-llm.client.js";
 import { AgentToolRegistry } from "./tools/agent-tool.registry.js";
@@ -43,6 +45,8 @@ import { RefinementToolsProvider } from "./tools/refinement.tools.js";
     PublishAndControlToolsProvider,
     RefinementToolsProvider,
     AgentToolRegistry,
+    AgentIntentCompiler,
+    DeterministicPipelineRunner,
     AgentHarnessService,
     AgentSchedulerService,
     ExtensionBridgeService,

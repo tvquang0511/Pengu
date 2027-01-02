@@ -13,7 +13,49 @@ export const AiOverrideInputSchema = z
     "Tùy chọn ghi đè mềm API/Model cho riêng bước gọi tool này (bỏ trống để dùng mặc định theo Settings/Run).",
   );
 
+export type PipelineStage =
+  | "01_RESOLVE_SOURCE"
+  | "02_PREPARE_STORY"
+  | "03_WRITE_STORYBOARD"
+  | "04_LINT_AND_AUTOFIX"
+  | "05_DISPATCH_ARTWORK"
+  | "06_RENDER_SLIDES"
+  | "07_WRITE_CAPTIONS"
+  | "08_PUBLISH_AND_FINISH";
+
+export interface CompiledExecutionPlan {
+  intent: "PRODUCE_COMIC" | "DISCOVERY_TRIAGE";
+  sourceMode:
+    | "ATTACHED_STORY"
+    | "RAW_PASTED_TEXT"
+    | "APIFY_FRESH_SCAN"
+    | "APIFY_EXISTING_TREND"
+    | "BEST_INBOX_CANDIDATE";
+  targetPanelCount: number;
+  direction: string;
+  includeTextInImage: boolean;
+  editorialNotes: string;
+  selectionQuery?: string;
+}
+
 export interface AgentRunStateData {
+  mode?: "PIPELINE_V2" | "REVISION_LOOP" | "LEGACY_AGENT";
+  rawUserInstruction?: string;
+  personaId?: string | null;
+  plan?: CompiledExecutionPlan;
+  currentStage?: PipelineStage;
+  failedAtStage?: PipelineStage | null;
+  activeTask?: {
+    stage: string;
+    label: string;
+    startedAt: string;
+  } | null;
+  lastErrorContext?: {
+    stage: string;
+    message: string;
+    provider?: string;
+    model?: string;
+  } | null;
   messages?: Array<{
     role: "user" | "assistant" | "tool";
     content: string;

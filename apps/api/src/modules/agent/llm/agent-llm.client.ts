@@ -233,6 +233,7 @@ export class AgentLlmClient {
       },
     }));
 
+    const isQwen = cfg.model.toLowerCase().includes("qwen");
     const response = await fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
@@ -246,8 +247,11 @@ export class AgentLlmClient {
         tool_choice: "auto",
         temperature: 0.2,
         max_tokens: 1200,
+        ...(isQwen
+          ? { chat_template_kwargs: { enable_thinking: false } }
+          : {}),
       }),
-      signal: AbortSignal.timeout(55_000),
+      signal: AbortSignal.timeout(45_000),
     });
 
     if (!response.ok) {
