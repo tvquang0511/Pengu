@@ -22,7 +22,7 @@ Chỉ cần nắm **6 file cốt lõi** này là quản lý được toàn bộ 
 | :--- | :--- | :--- |
 | **Bộ biên dịch ý định** | `apps/api/src/modules/agent/engine/agent-intent.compiler.ts` | Đọc yêu cầu người dùng (`0ms`), khóa cứng số khung, hướng truyện & nguồn lấy bài theo luật `User > Persona > Brand Kit` |
 | **Xương sống 8 chặng** | `apps/api/src/modules/agent/engine/deterministic-pipeline.runner.ts` | Chạy tuần tự 8 chặng sản xuất, tự động chạy Linter + Auto-Fix tối đa 2 vòng, lưu `activeTask` & `failedAtStage` |
-| **Bộ điều phối chính** | `apps/api/src/modules/agent/agent-harness.service.ts` | Khởi tạo phiên (`startRun`), điều hướng giữa `PIPELINE_V2` và `REVISION_LOOP` (chat sửa), xử lý duyệt Checkpoint & Resume |
+| **Bộ điều phối chính** | `apps/api/src/modules/agent/agent-harness.service.ts` | Khởi tạo phiên (`startRun`), điều hướng giữa luồng 8 chặng tất định và nhánh tinh chỉnh (`REVISION_LOOP`), xử lý duyệt Checkpoint & Resume |
 | **Cầu nối Extension** | `apps/api/src/modules/agent/extension-bridge.service.ts` | SSE stream (`/extension/stream`) + pull fallback (`/extension/pending-job`), theo dõi `ONLINE/OFFLINE`, tự đánh thức Agent khi đủ `N/N` ảnh |
 | **Kho công cụ (Tools)** | `apps/api/src/modules/agent/tools/*.ts` | 17 công cụ chuẩn hóa Zod (`discovery`, `production`, `publish-and-control`, `refinement`) |
 | **Giao diện `07 Agent`** | `apps/web/src/features/agent/` | `AgentCommandCenter` (giao việc + đèn Extension), `AgentStudioWorkspace` (chat + đếm giây + đổi API 1-click), `AgentArtifactCanvas` (xem & sửa trực tiếp) |

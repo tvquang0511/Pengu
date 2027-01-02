@@ -3,387 +3,779 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pengu Agent v2 — Bản vẽ Kiến trúc Hệ thống</title>
+  <title>Pengu Agent — System Architecture Blueprint</title>
   <style>
     :root {
       --bg: #f5f0e8;
       --surface: #fcf9f4;
-      --elevated: #efe8dc;
+      --elevated: #ece4d7;
       --ink: #171412;
-      --sub: #5c5349;
-      --muted: #8a7f73;
+      --sub: #574e44;
+      --muted: #867b6f;
       --line: #d8cfc4;
-      --line-strong: #b5a898;
+      --line-strong: #a89b8b;
       --accent: #eb4526;
-      --ok: #2e6b3e;
-      --ok-bg: rgba(46, 107, 62, 0.08);
+      --accent-soft: rgba(235, 69, 38, 0.09);
+      --ok: #2c6a3c;
+      --ok-soft: rgba(44, 106, 60, 0.1);
       --warn: #9a5b13;
-      --warn-bg: rgba(154, 91, 19, 0.09);
+      --warn-soft: rgba(154, 91, 19, 0.11);
       --err: #b53827;
-      --err-bg: rgba(181, 56, 39, 0.08);
+      --err-soft: rgba(181, 56, 39, 0.1);
+      --info: #1f5478;
+      --info-soft: rgba(31, 84, 120, 0.1);
     }
     html.dark {
       --bg: #12100e;
       --surface: #191614;
-      --elevated: #221e1b;
+      --elevated: #231f1c;
       --ink: #f2ece4;
-      --sub: #b0a69a;
-      --muted: #7d7368;
-      --line: #2c2622;
-      --line-strong: #463e37;
-      --accent: #eb4526;
+      --sub: #b7ada2;
+      --muted: #857a6f;
+      --line: #2e2823;
+      --line-strong: #4d433b;
+      --accent: #f05234;
+      --accent-soft: rgba(240, 82, 52, 0.15);
       --ok: #7ec48e;
-      --ok-bg: rgba(126, 196, 142, 0.1);
+      --ok-soft: rgba(126, 196, 142, 0.13);
       --warn: #e5b567;
-      --warn-bg: rgba(229, 181, 103, 0.1);
-      --err: #ee735c;
-      --err-bg: rgba(238, 115, 92, 0.1);
+      --warn-soft: rgba(229, 181, 103, 0.14);
+      --err: #ef7760;
+      --err-soft: rgba(239, 119, 96, 0.14);
+      --info: #7ab4dc;
+      --info-soft: rgba(122, 180, 220, 0.14);
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: var(--bg);
       color: var(--ink);
-      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: "Be Vietnam Pro", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       line-height: 1.5;
-      padding: 28px 20px 60px;
+      padding: 24px 20px 56px;
     }
-    .container { max-width: 1220px; margin: 0 auto; }
+    .container { max-width: 1280px; margin: 0 auto; }
     .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+    /* Top Header */
     .topbar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-      gap: 16px; border-bottom: 1px solid var(--line-strong); padding-bottom: 18px; margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      border-bottom: 1px solid var(--line-strong);
+      padding-bottom: 16px;
+      margin-bottom: 16px;
     }
-    .eyebrow { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
-    h1 { font-size: 28px; letter-spacing: -0.03em; margin-top: 4px; }
-    .subtitle { font-size: 14px; color: var(--sub); max-width: 760px; margin-top: 4px; }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    h1 { font-size: 27px; letter-spacing: -0.03em; margin-top: 3px; line-height: 1.2; }
+    .subtitle { font-size: 13px; color: var(--sub); max-width: 800px; margin-top: 5px; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .btn {
-      background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
-      padding: 8px 14px; font-size: 12px; cursor: pointer; transition: 0.15s;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      padding: 7px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.15s;
     }
     .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kpi { background: var(--surface); border: 1px solid var(--line); padding: 11px 14px; }
+    .kpi-label { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .kpi-val { font-size: 19px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+    .kpi-sub { font-size: 11.5px; color: var(--sub); margin-top: 1px; }
+
+    /* Navigation Tabs */
     .tabs {
-      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px;
-      border-bottom: 1px solid var(--line); padding-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--line-strong);
+      padding-bottom: 10px;
     }
     .tab {
-      background: var(--surface); color: var(--sub); border: 1px solid var(--line);
-      padding: 9px 15px; font-size: 12px; cursor: pointer; font-weight: 600;
+      background: var(--surface);
+      color: var(--sub);
+      border: 1px solid var(--line);
+      padding: 9px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.12s;
     }
+    .tab:hover { color: var(--ink); border-color: var(--line-strong); }
     .tab.active {
-      border-color: var(--accent); color: var(--ink);
+      border-color: var(--accent);
+      color: var(--ink);
+      background: var(--accent-soft);
       box-shadow: inset 0 -2px 0 var(--accent);
     }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
-    .card {
-      background: var(--surface); border: 1px solid var(--line); padding: 18px;
+
+    /* STRICT TAB VISIBILITY (Never overridden by utility classes) */
+    .tab-view { display: none !important; }
+    .tab-view.is-active { display: block !important; animation: fadeIn 0.16s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
     }
+
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+
+    .card { background: var(--surface); border: 1px solid var(--line); padding: 18px; }
     .card-strong { border-color: var(--line-strong); }
     .card-accent { border-left: 3px solid var(--accent); }
     .card-ok { border-left: 3px solid var(--ok); }
+    .card-warn { border-left: 3px solid var(--warn); }
     .card-err { border-left: 3px solid var(--err); }
-    .tag {
-      display: inline-block; padding: 2px 7px; font-size: 11px; border: 1px solid var(--line-strong);
-      margin-bottom: 8px;
+    .card-info { border-left: 3px solid var(--info); }
+
+    h2 { font-size: 17px; letter-spacing: -0.02em; margin-bottom: 6px; color: var(--ink); }
+    h3 { font-size: 13.5px; letter-spacing: -0.01em; margin-bottom: 4px; color: var(--ink); }
+    p, li { font-size: 12.5px; color: var(--sub); }
+    ul.clean { padding-left: 16px; display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--ink);
+      letter-spacing: 0.05em;
     }
-    .tag-err { color: var(--err); border-color: var(--err); background: var(--err-bg); }
-    .tag-ok { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
-    .tag-warn { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
-    h2 { font-size: 18px; margin-bottom: 10px; letter-spacing: -0.02em; }
-    h3 { font-size: 14px; margin-bottom: 6px; }
-    p, li { font-size: 13px; color: var(--sub); }
-    .flow-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
-    .step-box {
-      border: 1px solid var(--line); background: var(--bg); padding: 11px 13px;
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    .badge-accent { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    .badge-ok { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
+    .badge-warn { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
+    .badge-err { color: var(--err); border-color: var(--err); background: var(--err-soft); }
+    .badge-info { color: var(--info); border-color: var(--info); background: var(--info-soft); }
+
+    code.inline {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      background: var(--elevated);
+      padding: 1px 5px;
+      color: var(--ink);
+      border: 1px solid var(--line);
     }
-    .step-num {
-      font-size: 11px; font-weight: 700; color: var(--accent); min-width: 26px;
-      border: 1px solid var(--line-strong); text-align: center; padding: 2px 4px; background: var(--surface);
+
+    /* SVG Diagram Containers */
+    .diagram-frame {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
+      padding: 14px;
+      margin-top: 10px;
     }
-    .arrow-down { text-align: center; font-size: 13px; color: var(--muted); padding: 2px 0; }
-    .spine-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 14px;
+    .diagram-frame svg {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
     }
-    .stage-card {
-      border: 1px solid var(--line-strong); background: var(--surface); padding: 14px; position: relative;
+    .svg-node-clickable { cursor: pointer; transition: opacity 0.15s; }
+    .svg-node-clickable:hover { opacity: 0.85; }
+
+    /* Stage Explorer */
+    .stage-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 12px;
     }
-    .stage-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .metrics {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px;
+    @media (max-width: 820px) {
+      .stage-strip { grid-template-columns: repeat(2, 1fr); }
     }
-    .metric { background: var(--surface); border: 1px solid var(--line); padding: 14px; }
-    .metric strong { display: block; font-size: 24px; color: var(--ink); margin-top: 4px; }
-    .seq-row {
-      display: grid; grid-template-columns: 170px 1fr 180px; gap: 12px; align-items: center;
-      border-bottom: 1px dashed var(--line); padding: 10px 0; font-size: 12px;
+    .stage-tile {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: 0.12s;
     }
-    @media (max-width: 720px) {
-      .seq-row { grid-template-columns: 1fr; }
+    .stage-tile:hover { border-color: var(--line-strong); }
+    .stage-tile.active {
+      border-color: var(--accent);
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
     }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 165px 1fr;
+      gap: 8px 14px;
+      font-size: 12.5px;
+      margin-top: 12px;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+    .kv-key { font-size: 10.5px; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+    .kv-val { color: var(--ink); }
+    @media (max-width: 620px) {
+      .kv-grid { grid-template-columns: 1fr; gap: 3px; }
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left;
+      background: var(--elevated);
+      color: var(--ink);
+      padding: 9px 12px;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-bottom: 1px solid var(--line-strong);
+      white-space: nowrap;
+    }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--sub); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    td strong { color: var(--ink); }
+
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .filter-pill {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--sub);
+      padding: 5px 11px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .filter-pill.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   </style>
 </head>
 <body>
   <div class="container">
     <header class="topbar">
       <div>
-        <div class="eyebrow mono">PENGU. // AGENT V2 ARCHITECTURE BLUEPRINT</div>
-        <h1>Bản vẽ Kiến trúc Tương tác — Pengu Agent v2</h1>
+        <div class="eyebrow mono">PENGU // AGENT SYSTEM ARCHITECTURE BLUEPRINT</div>
+        <h1>Bản vẽ Thiết kế Hệ thống — Pengu Agent</h1>
         <p class="subtitle">
-          So sánh trực quan giữa Agent v1 (vòng lặp LLM thuần) và Agent v2 (Hybrid Deterministic Spine + Agentic Revision + Extension Auto-Bridge v2).
+          Tài liệu kiến trúc &amp; thuyết trình kỹ thuật cho phân hệ <strong>07 Agent</strong>: Sơ đồ điều phối Hybrid, Dây chuyền sản xuất 8 chặng, Hệ thống 17 Tools &amp; Hội thoại tinh chỉnh, Máy trạng thái, Điều kiện dừng và Kiến trúc dữ liệu.
         </p>
       </div>
-      <button class="btn mono" onclick="document.documentElement.classList.toggle('dark')">
-        Đổi giao diện Paper / Darkroom
-      </button>
+      <div class="top-actions mono">
+        <button class="btn" onclick="stepTab(-1)" title="Phím mũi tên trái">← Mục trước</button>
+        <span id="slide-counter" style="font-size:11.5px;color:var(--muted);padding:0 4px">01 / 05</span>
+        <button class="btn" onclick="stepTab(1)" title="Phím mũi tên phải">Mục tiếp →</button>
+        <button class="btn" onclick="document.documentElement.classList.toggle('dark')">Paper / Darkroom</button>
+      </div>
     </header>
 
-    <nav class="tabs mono">
-      <button class="tab active" onclick="showTab('t1', this)">01 / SO SÁNH V1 VS V2</button>
-      <button class="tab" onclick="showTab('t2', this)">02 / XƯƠNG SỐNG HYBRID 8 CHẶNG</button>
-      <button class="tab" onclick="showTab('t3', this)">03 / EXTENSION SSE &amp; APIFY ASYNC</button>
-      <button class="tab" onclick="showTab('t4', this)">04 / CÔ LẬP REDIS &amp; ĐỊNH TUYẾN AI</button>
+    <div class="kpi-strip">
+      <div class="kpi">
+        <div class="kpi-label mono">KIẾN TRÚC ĐIỀU PHỐI</div>
+        <div class="kpi-val mono">Hybrid Spine</div>
+        <div class="kpi-sub">State Machine 8 chặng + LLM Revision</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label mono">HỆ THỐNG CÔNG CỤ</div>
+        <div class="kpi-val mono">17 Tools</div>
+        <div class="kpi-sub">12 công cụ sản xuất · 5 công cụ sửa lẻ</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label mono">CỔNG KIỂM DUYỆT</div>
+        <div class="kpi-val mono">3 Checkpoints</div>
+        <div class="kpi-sub">STORYBOARD · ARTWORK · PUBLISH</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label mono">CHỐT AN TOÀN &amp; NGÂN SÁCH</div>
+        <div class="kpi-val mono">6 Guardrails</div>
+        <div class="kpi-sub">MaxSteps · Linter &ge; 80 · Daily Budget</div>
+      </div>
+    </div>
+
+    <nav class="tabs mono" id="main-tabs">
+      <button class="tab active" data-target="view-01" onclick="activateTab(0)">01 / KIẾN TRÚC TỔNG THỂ</button>
+      <button class="tab" data-target="view-02" onclick="activateTab(1)">02 / LUỒNG 8 CHẶNG SẢN XUẤT</button>
+      <button class="tab" data-target="view-03" onclick="activateTab(2)">03 / 17 TOOLS &amp; LUỒNG CHAT SỬA</button>
+      <button class="tab" data-target="view-04" onclick="activateTab(3)">04 / MÁY TRẠNG THÁI &amp; ĐIỀU KIỆN DỪNG</button>
+      <button class="tab" data-target="view-05" onclick="activateTab(4)">05 / DỮ LIỆU, EXTENSION &amp; AI ROUTING</button>
     </nav>
 
-    <!-- TAB 1 -->
-    <section id="t1" class="panel active">
-      <div class="metrics">
-        <div class="metric">
-          <span class="mono" style="font-size:11px;color:var(--muted)">SỐ LẦN GỌI PLANNER LLM</span>
-          <strong class="mono">10 lần → 1 lần</strong>
-          <p>Cắt 90% thời gian chờ LLM tự suy nghĩ chuyển bước</p>
-        </div>
-        <div class="metric">
-          <span class="mono" style="font-size:11px;color:var(--muted)">THỜI GIAN TẠO STORYBOARD</span>
-          <strong class="mono">~4 phút → ~45 giây</strong>
-          <p>Chấm dứt lỗi Timeout dây chuyền trên FIT-AI Qwen-27B</p>
-        </div>
-        <div class="metric">
-          <span class="mono" style="font-size:11px;color:var(--muted)">TỶ LỆ GỌI LẶP / SAI UUID</span>
-          <strong class="mono">~20% → 0%</strong>
-          <p>Chuyển bước bằng State Machine TypeScript tất định</p>
-        </div>
-        <div class="metric">
-          <span class="mono" style="font-size:11px;color:var(--muted)">KHỚP YÊU CẦU "4 KHUNG"</span>
-          <strong class="mono">100% Chính xác</strong>
-          <p>Luật ưu tiên: Câu lệnh User &gt; Persona &gt; Brand Kit</p>
-        </div>
-      </div>
+    <!-- ===================================================================== -->
+    <!-- TAB 01: KIẾN TRÚC TỔNG THỂ                                            -->
+    <!-- ===================================================================== -->
+    <section id="view-01" class="tab-view is-active">
+      <div class="stack">
+        <div class="card card-strong">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+            <div>
+              <span class="badge badge-accent mono">SYSTEM ARCHITECTURE DIAGRAM</span>
+              <h2 style="margin-top:6px;margin-bottom:2px">Sơ đồ Kiến trúc Điều phối 3 Tầng của Pengu Agent</h2>
+              <p>Tách bạch rõ <strong>Quy trình sản xuất cố định</strong> (chạy bằng State Machine 0ms) và <strong>Trí tuệ sáng tạo / Hội thoại chỉnh sửa</strong> (chạy bằng LLM theo ngữ cảnh).</p>
+            </div>
+          </div>
 
-      <div class="grid-2">
-        <div class="card card-err">
-          <span class="tag tag-err mono">HIỆN TẠI · AGENT V1 (PURE LLM LOOP)</span>
-          <h2>Vì sao v1 chậm và hay lỗi?</h2>
-          <p>Mỗi bước nhỏ đều gửi 17 Tool Schemas hỏi LLM xem làm gì tiếp:</p>
-          <div class="flow-list">
-            <div class="step-box">
-              <span class="step-num mono">!</span>
-              <div>
-                <h3>LLM Planner #1..#4 (Mất 20–50s mỗi lượt trên Qwen-27B)</h3>
-                <p>Sinh khối &lt;think&gt; quá dài, dễ dính Timeout hoặc truyền brandKitId="" gây lỗi Invalid UUID, gọi lặp get_active_brand_kit 3–4 lần.</p>
-              </div>
-            </div>
-            <div class="step-box">
-              <span class="step-num mono">!</span>
-              <div>
-                <h3>Persona "(8 khung)" đè lên User "Làm 4 khung"</h3>
-                <p>Ghép chuỗi Persona lên đầu prompt và gán cứng selectedPanelCount = 8.</p>
-              </div>
-            </div>
-            <div class="step-box">
-              <span class="step-num mono">!</span>
-              <div>
-                <h3>Queue "agent-orchestrator" bị server khác bốc mất job</h3>
-                <p>Local và Server dùng chung tên queue trên Upstash Redis gây lỗi ngầm không in log ở Local.</p>
-              </div>
-            </div>
-            <div class="step-box">
-              <span class="step-num mono">!</span>
-              <div>
-                <h3>ExtensionBridge gọi nhầm getVersionBatchPrompt</h3>
-                <p>Thiếu mảng panels[] nên Chrome Extension kết nối 200 OK vẫn không nhận được job vẽ.</p>
-              </div>
-            </div>
+          <div class="diagram-frame">
+            <svg viewBox="0 0 1120 470" width="1120" height="470" xmlns="http://www.w3.org/2000/svg" class="mono">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--line-strong)" />
+                </marker>
+                <marker id="arr-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+                </marker>
+              </defs>
+
+              <!-- TẦNG 1: INPUTS -->
+              <rect x="20" y="16" width="340" height="92" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+              <text x="36" y="38" font-size="10" fill="var(--accent)" font-weight="700">INPUT · GIAO VIỆC HOẶC LỊCH TỰ ĐỘNG</text>
+              <text x="36" y="58" font-size="13" fill="var(--ink)" font-weight="700">POST /api/v1/agent/runs</text>
+              <text x="36" y="77" font-size="11" fill="var(--sub)">Prompt / Cốt truyện + Persona + Brand Kit</text>
+              <text x="36" y="94" font-size="10.5" fill="var(--muted)">autonomyMode · artworkStrategy · overrides</text>
+
+              <!-- Arrow Input -> Compiler -->
+              <line x1="360" y1="62" x2="418" y2="62" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr-acc)"/>
+
+              <!-- TẦNG 2: INTENT COMPILER -->
+              <rect x="424" y="16" width="356" height="92" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+              <text x="440" y="38" font-size="10" fill="var(--accent)" font-weight="700">INTENT COMPILER (0ms · ĐẦU PHIÊN)</text>
+              <text x="440" y="58" font-size="13" fill="var(--ink)" font-weight="700">AgentIntentCompiler.compile()</text>
+              <text x="440" y="77" font-size="11" fill="var(--sub)">Ưu tiên: Lệnh User &gt; Persona &gt; Brand Kit</text>
+              <text x="440" y="94" font-size="10.5" fill="var(--muted)">Khóa: targetPanelCount · direction · sourceMode</text>
+
+              <!-- Arrow Compiler -> Plan -->
+              <line x1="780" y1="62" x2="832" y2="62" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr-acc)"/>
+
+              <!-- COMPILED PLAN -->
+              <rect x="838" y="16" width="262" height="92" fill="var(--elevated)" stroke="var(--line-strong)" stroke-width="1.5"/>
+              <text x="854" y="38" font-size="10" fill="var(--muted)" font-weight="700">IMMUTABLE CONTRACT</text>
+              <text x="854" y="58" font-size="12.5" fill="var(--ink)" font-weight="700">CompiledExecutionPlan</text>
+              <text x="854" y="77" font-size="10.5" fill="var(--sub)">Lưu bền vững ở stateJson.plan</text>
+              <text x="854" y="94" font-size="10.5" fill="var(--ok)">0% lệch số khung &amp; hướng vẽ</text>
+
+              <!-- Vertical Spine from Compiler to Harness Router -->
+              <line x1="602" y1="108" x2="602" y2="152" stroke="var(--line-strong)" stroke-width="1.8" marker-end="url(#arr)"/>
+
+              <!-- HARNESS DISPATCHER -->
+              <rect x="380" y="156" width="444" height="52" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+              <text x="602" y="178" text-anchor="middle" font-size="12.5" fill="var(--ink)" font-weight="700">AgentHarnessService.executeTick(runId)</text>
+              <text x="602" y="196" text-anchor="middle" font-size="10.5" fill="var(--sub)">BullMQ Worker có cô lập môi trường (prod vs local-&lt;host&gt;)</text>
+
+              <!-- 3 Branch Arrows -->
+              <path d="M 480 208 L 480 230 L 195 230 L 195 252" fill="none" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="602" y1="208" x2="602" y2="252" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr-acc)"/>
+              <path d="M 724 208 L 724 230 L 925 230 L 925 252" fill="none" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+              <!-- ENGINE 1: DETERMINISTIC PIPELINE -->
+              <rect x="20" y="256" width="350" height="106" fill="var(--surface)" stroke="var(--ok)" stroke-width="2"/>
+              <text x="36" y="277" font-size="10" fill="var(--ok)" font-weight="700">LUỒNG 1 · SẢN XUẤT CHÍNH (MẶC ĐỊNH)</text>
+              <text x="36" y="297" font-size="13" fill="var(--ink)" font-weight="700">DeterministicPipelineRunner</text>
+              <text x="36" y="316" font-size="11" fill="var(--sub)">Chạy tuần tự 8 chặng (01 → 08), 0ms chuyển bước</text>
+              <text x="36" y="334" font-size="11" fill="var(--sub)">Tự lặp Linter Auto-Fix &le; 2 vòng · Nhớ failedAtStage</text>
+              <text x="36" y="351" font-size="10" fill="var(--muted)">12 Production &amp; Discovery Tools</text>
+
+              <!-- ENGINE 2: REVISION LOOP -->
+              <rect x="424" y="256" width="356" height="106" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+              <text x="440" y="277" font-size="10" fill="var(--accent)" font-weight="700">LUỒNG 2 · CHAT TINH CHỈNH (POST /message)</text>
+              <text x="440" y="297" font-size="13" fill="var(--ink)" font-weight="700">Agentic Revision Loop</text>
+              <text x="440" y="316" font-size="11" fill="var(--sub)">Kích hoạt khi User gõ yêu cầu sửa vào ô Chat</text>
+              <text x="440" y="334" font-size="11" fill="var(--sub)">Chỉ mở khóa đúng 5 công cụ sửa lẻ chuyên biệt</text>
+              <text x="440" y="351" font-size="10" fill="var(--muted)">Sửa chữ · Vẽ lại khung · Render · Caption · Duyệt</text>
+
+              <!-- ENGINE 3: DISCOVERY TRIAGE -->
+              <rect x="830" y="256" width="270" height="106" fill="var(--surface)" stroke="var(--info)" stroke-width="1.5"/>
+              <text x="846" y="277" font-size="10" fill="var(--info)" font-weight="700">LUỒNG 3 · SĂN &amp; SƠ TUYỂN</text>
+              <text x="846" y="297" font-size="13" fill="var(--ink)" font-weight="700">Discovery Triage Loop</text>
+              <text x="846" y="316" font-size="11" fill="var(--sub)">Quét RSS / Reddit / YouTube / Apify</text>
+              <text x="846" y="334" font-size="11" fill="var(--sub)">Chấm điểm &amp; lọc ứng viên Hộp duyệt</text>
+              <text x="846" y="351" font-size="10" fill="var(--muted)">goalType = DISCOVERY_TRIAGE</text>
+
+              <!-- INFRASTRUCTURE BAR AT BOTTOM -->
+              <line x1="195" y1="362" x2="195" y2="394" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="602" y1="362" x2="602" y2="394" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="965" y1="362" x2="965" y2="394" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+              <rect x="20" y="398" width="1080" height="56" fill="var(--elevated)" stroke="var(--line-strong)" stroke-width="1.5"/>
+              <text x="40" y="421" font-size="11" fill="var(--ink)" font-weight="700">TẦNG HẠ TẦNG &amp; DỊCH VỤ ĐỒNG BỘ:</text>
+              <text x="40" y="440" font-size="11" fill="var(--sub)">[AiTaskRouting 4 Tầng + Cost Guard]   ·   [ExtensionBridge SSE $0 Gemini Web]   ·   [Sharp 1080×1350 Renderer]   ·   [DB-First Multi-Channel Publisher]</text>
+            </svg>
           </div>
         </div>
 
-        <div class="card card-ok">
-          <span class="tag tag-ok mono">NÂNG CẤP · PENGU AGENT V2 (HYBRID SPINE)</span>
-          <h2>Cách v2 đạt độ ổn định Thương mại (&gt;99%)</h2>
-          <p>Tách bạch rõ "Quy trình cố định" và "Trí tuệ sáng tạo / Hội thoại":</p>
-          <div class="flow-list">
-            <div class="step-box">
-              <span class="step-num mono">01</span>
-              <div>
-                <h3>Intent Compiler (Chạy đúng 1 lần đầu phiên &lt; 3s)</h3>
-                <p>Rule Extractor khóa cứng "4 khung" từ câu lệnh User, tách rõ nguồn truyện và ghi chú giọng văn thành CompiledExecutionPlan.</p>
-              </div>
-            </div>
-            <div class="step-box">
-              <span class="step-num mono">02</span>
-              <div>
-                <h3>Deterministic Pipeline Spine (0ms chuyển bước)</h3>
-                <p>8 chặng sản xuất chạy thẳng bằng code TypeScript, tự tạo bảng Character thật, tự lặp Linter Auto-Fix tối đa 2 vòng.</p>
-              </div>
-            </div>
-            <div class="step-box">
-              <span class="step-num mono">03</span>
-              <div>
-                <h3>Agentic Revision Loop (Chỉ 5 Tools gọn khi User Chat)</h3>
-                <p>Khi bạn nhắn "Đổi kết khung 4, vẽ lại khung 2", LLM chỉ tập trung vào 5 tool sửa lẻ — nhanh và trúng đích 100%.</p>
-              </div>
-            </div>
-            <div class="step-box">
-              <span class="step-num mono">04</span>
-              <div>
-                <h3>Live Active Step + 1-Click Failover</h3>
-                <p>Hiện đồng hồ đếm giây trực tiếp cho bước đang chạy + tự trượt sang Gemini hoặc bấm 1 click đổi API chạy tiếp đúng chặng đang dở.</p>
-              </div>
-            </div>
+        <div class="grid-3">
+          <div class="card card-accent">
+            <span class="badge badge-accent mono">LUẬT ƯU TIÊN THÔNG SỐ</span>
+            <h3 style="margin-top:8px">User Prompt &gt; Persona &gt; Brand Kit</h3>
+            <p>Bộ <code class="inline">AgentIntentCompiler</code> đọc <code class="inline">rawUserInstruction</code> trước khi ghép chuỗi Persona. Nếu Persona mặc định 8 khung nhưng người dùng gõ <em>"Làm 4 khung"</em>, kế hoạch sẽ khóa cứng <strong>4 khung</strong> xuyên suốt từ bước Chuyển thể tới Render.</p>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2 -->
-    <section id="t2" class="panel">
-      <div class="card card-strong" style="margin-bottom:18px">
-        <span class="tag tag-ok mono">LUỒNG CHÍNH · DETERMINISTIC PIPELINE SPINE</span>
-        <h2>Xương sống Sản xuất 8 Chặng (Không tốn LLM điều phối trung gian)</h2>
-        <p>Nếu bất kỳ chặng nào gặp sự cố mạng, hệ thống lưu <code class="mono">failedAtStage</code> — bấm "Chạy tiếp" sẽ vào thẳng đúng chặng đó, không bao giờ làm lại từ đầu.</p>
-
-        <div class="spine-grid">
-          <div class="stage-card">
-            <div class="stage-head"><span class="step-num mono">01</span><span class="mono" style="font-size:11px;color:var(--muted)">RESOLVE_SOURCE</span></div>
-            <h3>Thu thập Nguồn Truyện</h3>
-            <p>Nhận truyện đính kèm, tạo Story từ văn bản dán thẳng, đợi Apify cào mới (WAITING_ASYNC), hoặc chọn bài tốt nhất từ Hộp duyệt.</p>
+          <div class="card card-ok">
+            <span class="badge badge-ok mono">3 MỨC ĐỘ TỰ CHỦ (AUTONOMY)</span>
+            <h3 style="margin-top:8px">Kiểm soát linh hoạt theo độ tin cậy</h3>
+            <p><strong>1. Làm cùng tôi (<code class="inline">COPILOT</code>):</strong> Duyệt cả Storyboard &amp; Xuất bản.<br/><strong>2. Bán tự động (<code class="inline">SEMI_AUTO</code>):</strong> Tự làm từ A–Z, dừng hỏi trước khi đăng.<br/><strong>3. Tự động hoàn toàn (<code class="inline">FULL_AUTO</code>):</strong> Tự đăng khi Linter &ge; 80 điểm.</p>
           </div>
-          <div class="stage-card">
-            <div class="stage-head"><span class="step-num mono">02</span><span class="mono" style="font-size:11px;color:var(--accent)">LLM: LOCALIZE + ADAPT</span></div>
-            <h3>Chuẩn bị Bản thảo &amp; Nhân vật</h3>
-            <p>Dịch tiếng Việt nếu bài gốc tiếng Anh, rút Hook/Cấu trúc và tạo bản ghi thật trong bảng <code class="mono">characters</code>.</p>
+          <div class="card card-info">
+            <span class="badge badge-info mono">QUAN SÁT &amp; PHỤC HỒI TRỰC TIẾP</span>
+            <h3 style="margin-top:8px">Live Active Step &amp; 1-Click Failover</h3>
+            <p>Mỗi chặng đang chạy ghi <code class="inline">activeTask</code> để UI đếm giây thời gian thực. Nếu 1 API gặp sự cố, thẻ lỗi cho phép đổi sang Provider khác và <strong>chạy tiếp ngay tại chặng đang dở</strong> (<code class="inline">failedAtStage</code>).</p>
           </div>
-          <div class="stage-card">
-            <div class="stage-head"><span class="step-num mono">03</span><span class="mono" style="font-size:11px;color:var(--accent)">LLM: STORYBOARD</span></div>
-            <h3>Phân cảnh Storyboard</h3>
-            <p>Tạo Comic + Version với đúng <code class="mono">plan.targetPanelCount</code> (VD: 4 khung) và <code class="mono">plan.editorialNotes</code>.</p>
-          </div>
-          <div class="stage-card">
-            <div class="stage-head"><span class="step-num mono">04</span><span class="mono" style="font-size:11px;color:var(--accent)">QUALITY GATE</span></div>
-            <h3>Linter &amp; Tự sửa (Tối đa 2 vòng)</h3>
-            <p>Chấm 9 luật 0ms + mạch cảm xúc. Nếu &lt; 80đ tự gọi Auto-Fix bằng vòng lặp code chắc chắn. Dừng duyệt nếu ở chế độ "Làm cùng tôi".</p>
-          </div>
-          <div class="stage-card">
-            <div class="stage-head"><span class="step-num mono">05</span><span class="mono" style="font-size:11px;color:var(--warn)">ASYNC / EXTENSION</span></div>
-            <h3>Vẽ Khung Tranh</h3>
-            <p>Đẩy vào hàng đợi ảnh AI (Cloudflare/Cascade) HOẶC bắn gói <code class="mono">getVersionExtensionJob</code> qua SSE sang Chrome Extension.</p>
-          </div>
-          <div class="stage-card">
-            <div class="stage-head"><span class="step-num mono">06</span><span class="mono" style="font-size:11px;color:var(--ok)">SHARP RENDER</span></div>
-            <h3>Chế bản Slide 1080×1350</h3>
-            <p>Ghép khung &amp; chữ tiếng Việt Patrick Hand thành bộ PNG hoàn chỉnh sẵn sàng tải ZIP hoặc đăng bài.</p>
-          </div>
-          <div class="stage-card">
-            <div class="stage-head"><span class="step-num mono">07</span><span class="mono" style="font-size:11px;color:var(--accent)">LLM: CAPTION</span></div>
-            <h3>Soạn Smart Caption MXH</h3>
-            <p>Viết caption, CTA và Hashtag riêng cho Facebook Page &amp; Instagram theo giọng Brand Kit. Dừng Checkpoint PUBLISH.</p>
-          </div>
-          <div class="stage-card">
-            <div class="stage-head"><span class="step-num mono">08</span><span class="mono" style="font-size:11px;color:var(--ok)">META GRAPH API</span></div>
-            <h3>Xuất bản &amp; Hoàn tất</h3>
-            <p>Lên lịch đăng (có chốt chặn chống đăng trùng Idempotency) và xuất báo cáo tổng kết Pengu Credits.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="card card-accent">
-        <span class="tag tag-warn mono">NHÁNH HỘI THOẠI · AGENTIC REVISION LOOP</span>
-        <h2>Khi bạn gõ Chat chỉ đạo sửa (VD: "Đổi lời khung 4 ấm hơn &amp; vẽ lại khung 2")</h2>
-        <p>Hệ thống bật vòng lặp Agentic tinh gọn chỉ gồm <strong>5 công cụ sửa chuyên biệt</strong>: <code class="mono">revise_storyboard_panels</code> · <code class="mono">regenerate_specific_panels</code> · <code class="mono">render_comic_slides</code> · <code class="mono">generate_platform_captions</code> · <code class="mono">finish_revision</code> → cập nhật trực tiếp Cột Xem Trước bên phải!</p>
-      </div>
-    </section>
-
-    <!-- TAB 3 -->
-    <section id="t3" class="panel">
-      <div class="card card-strong">
-        <span class="tag tag-ok mono">REAL-TIME BRIDGE V2</span>
-        <h2>Luồng Tự động Khép kín: Pengu Agent ↔ Chrome Extension (Gemini Web $0)</h2>
-        <p style="margin-bottom:14px">Sau khi sửa sang <code class="mono">getVersionExtensionJob</code>, toàn bộ chu trình vẽ $0 diễn ra tự động không cần bấm tay:</p>
-
-        <div class="seq-row">
-          <strong class="mono">1. Pengu Backend</strong>
-          <div>Chặng <code class="mono">05_DISPATCH_ARTWORK</code> gọi <code class="mono">panelUpload.getVersionExtensionJob()</code> lấy đủ mảng <code class="mono">panels[1..N]</code> kèm prompt khóa style &amp; phát qua SSE <code class="mono">/agent/extension/stream</code>.</div>
-          <span class="tag tag-ok mono" style="margin:0">autoStart: true</span>
-        </div>
-        <div class="seq-row">
-          <strong class="mono">2. Extension MV3</strong>
-          <div>Service Worker nhận ngay qua SSE (hoặc <code class="mono">chrome.alarms</code> 30s fallback), tự mở/chuyển sang tab <code class="mono">gemini.google.com/app</code> và đếm ngược 3 giây bắt đầu vẽ.</div>
-          <span class="tag tag-warn mono" style="margin:0">Đèn báo: ONLINE</span>
-        </div>
-        <div class="seq-row">
-          <strong class="mono">3. Tab Gemini</strong>
-          <div>Dán lần lượt từng prompt với nhịp nghỉ tự nhiên, bắt ảnh gốc độ phân giải cao và gửi <code class="mono">POST /panels/:id/upload-asset</code> về Pengu. Giao diện 07 Agent nhảy tiến độ <code class="mono">1/4 → 2/4 → 4/4</code>.</div>
-          <span class="tag mono" style="margin:0">Upload từng khung</span>
-        </div>
-        <div class="seq-row" style="border-bottom:none">
-          <strong class="mono">4. Auto-Resume Hook</strong>
-          <div>Ngay khi khung <code class="mono">N/N</code> lưu xong, <code class="mono">PanelUploadService</code> kích hoạt hook đánh thức <code class="mono">DeterministicPipelineRunner</code> chạy thẳng sang Chặng 06 (Render PNG) &amp; Chặng 07 (Smart Caption)!</div>
-          <span class="tag tag-ok mono" style="margin:0">0 thao tác tay</span>
         </div>
       </div>
     </section>
 
-    <!-- TAB 4 -->
-    <section id="t4" class="panel">
-      <div class="grid-2">
+    <!-- ===================================================================== -->
+    <!-- TAB 02: LUỒNG 8 CHẶNG SẢN XUẤT                                        -->
+    <!-- ===================================================================== -->
+    <section id="view-02" class="tab-view">
+      <div class="stack">
+        <div class="card card-strong">
+          <span class="badge badge-ok mono">8-STAGE PRODUCTION FLOWCHART</span>
+          <h2 style="margin-top:6px">Sơ đồ Luồng 8 Chặng Sản xuất &amp; Các Điểm Rẽ Nhánh / Kiểm Duyệt</h2>
+          <p>Bấm trực tiếp vào bất kỳ ô chặng nào bên dưới để xem chi tiết logic xử lý, công cụ gọi, điều kiện dừng và dữ liệu sinh ra.</p>
+
+          <!-- Visual SVG 8-Stage Swimlane -->
+          <div class="diagram-frame">
+            <svg viewBox="0 0 1120 250" width="1120" height="250" xmlns="http://www.w3.org/2000/svg" class="mono">
+              <defs>
+                <marker id="s-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--line-strong)" />
+                </marker>
+              </defs>
+
+              <!-- ROW 1: STAGES 01 -> 04 -->
+              <g class="svg-node-clickable" onclick="selectStage(0)">
+                <rect x="16" y="20" width="230" height="74" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+                <text x="30" y="42" font-size="10" fill="var(--accent)" font-weight="700">CHẶNG 01 · DISCOVERY</text>
+                <text x="30" y="62" font-size="12.5" fill="var(--ink)" font-weight="700">Tìm &amp; Thu thập Nguồn</text>
+                <text x="30" y="80" font-size="10" fill="var(--muted)">5 chế độ nguồn · Async Apify</text>
+              </g>
+              <line x1="246" y1="57" x2="282" y2="57" stroke="var(--line-strong)" stroke-width="1.8" marker-end="url(#s-arr)"/>
+
+              <g class="svg-node-clickable" onclick="selectStage(1)">
+                <rect x="288" y="20" width="230" height="74" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+                <text x="302" y="42" font-size="10" fill="var(--accent)" font-weight="700">CHẶNG 02 · STORY_PREP</text>
+                <text x="302" y="62" font-size="12.5" fill="var(--ink)" font-weight="700">Dịch &amp; Chuyển thể</text>
+                <text x="302" y="80" font-size="10" fill="var(--muted)">Dịch Việt · Lưu bảng Character</text>
+              </g>
+              <line x1="518" y1="57" x2="554" y2="57" stroke="var(--line-strong)" stroke-width="1.8" marker-end="url(#s-arr)"/>
+
+              <g class="svg-node-clickable" onclick="selectStage(2)">
+                <rect x="560" y="20" width="230" height="74" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+                <text x="574" y="42" font-size="10" fill="var(--accent)" font-weight="700">CHẶNG 03 · STORYBOARD</text>
+                <text x="574" y="62" font-size="12.5" fill="var(--ink)" font-weight="700">Phân cảnh Storyboard</text>
+                <text x="574" y="80" font-size="10" fill="var(--muted)">Khóa N khung · Idempotent</text>
+              </g>
+              <line x1="790" y1="57" x2="826" y2="57" stroke="var(--line-strong)" stroke-width="1.8" marker-end="url(#s-arr)"/>
+
+              <g class="svg-node-clickable" onclick="selectStage(3)">
+                <rect x="832" y="20" width="272" height="74" fill="var(--surface)" stroke="var(--warn)" stroke-width="2"/>
+                <text x="846" y="42" font-size="10" fill="var(--warn)" font-weight="700">CHẶNG 04 · QUALITY GATE</text>
+                <text x="846" y="62" font-size="12.5" fill="var(--ink)" font-weight="700">Linter &amp; Tự sửa (&le; 2 vòng)</text>
+                <text x="846" y="80" font-size="10" fill="var(--warn)">[CP1: Duyệt SB nếu COPILOT]</text>
+              </g>
+
+              <!-- Connector Row 1 -> Row 2 -->
+              <path d="M 968 94 L 968 126 L 131 126 L 131 150" fill="none" stroke="var(--line-strong)" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#s-arr)"/>
+
+              <!-- ROW 2: STAGES 05 -> 08 -->
+              <g class="svg-node-clickable" onclick="selectStage(4)">
+                <rect x="16" y="154" width="230" height="76" fill="var(--surface)" stroke="var(--warn)" stroke-width="2"/>
+                <text x="30" y="176" font-size="10" fill="var(--warn)" font-weight="700">CHẶNG 05 · ARTWORK</text>
+                <text x="30" y="196" font-size="12.5" fill="var(--ink)" font-weight="700">Điều phối Vẽ Minh họa</text>
+                <text x="30" y="214" font-size="10" fill="var(--warn)">[API Async / CP2: Extension $0]</text>
+              </g>
+              <line x1="246" y1="192" x2="282" y2="192" stroke="var(--line-strong)" stroke-width="1.8" marker-end="url(#s-arr)"/>
+
+              <g class="svg-node-clickable" onclick="selectStage(5)">
+                <rect x="288" y="154" width="230" height="76" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+                <text x="302" y="176" font-size="10" fill="var(--accent)" font-weight="700">CHẶNG 06 · RENDER</text>
+                <text x="302" y="196" font-size="12.5" fill="var(--ink)" font-weight="700">Chế bản PNG 1080×1350</text>
+                <text x="302" y="214" font-size="10" fill="var(--muted)">Sharp + SVG Typography Việt</text>
+              </g>
+              <line x1="518" y1="192" x2="554" y2="192" stroke="var(--line-strong)" stroke-width="1.8" marker-end="url(#s-arr)"/>
+
+              <g class="svg-node-clickable" onclick="selectStage(6)">
+                <rect x="560" y="154" width="230" height="76" fill="var(--surface)" stroke="var(--warn)" stroke-width="2"/>
+                <text x="574" y="176" font-size="10" fill="var(--warn)" font-weight="700">CHẶNG 07 · CAPTIONS</text>
+                <text x="574" y="196" font-size="12.5" fill="var(--ink)" font-weight="700">Soạn Smart Caption</text>
+                <text x="574" y="214" font-size="10" fill="var(--warn)">[CP3: Cổng Duyệt Xuất bản]</text>
+              </g>
+              <line x1="790" y1="192" x2="826" y2="192" stroke="var(--line-strong)" stroke-width="1.8" marker-end="url(#s-arr)"/>
+
+              <g class="svg-node-clickable" onclick="selectStage(7)">
+                <rect x="832" y="154" width="272" height="76" fill="var(--surface)" stroke="var(--ok)" stroke-width="2"/>
+                <text x="846" y="176" font-size="10" fill="var(--ok)" font-weight="700">CHẶNG 08 · PUBLISH &amp; DONE</text>
+                <text x="846" y="196" font-size="12.5" fill="var(--ink)" font-weight="700">Xuất bản Đa kênh &amp; Đóng gói</text>
+                <text x="846" y="214" font-size="10" fill="var(--ok)">DB-First Scheduler → COMPLETED</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Quick Stage Selector Buttons -->
+          <div class="stage-strip" id="stage-tiles"></div>
+
+          <!-- Selected Stage Detail Card -->
+          <div class="card" id="stage-inspector" style="margin-top:14px;background:var(--bg);border-color:var(--line-strong)"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 03: 17 TOOLS & LUỒNG CHAT TINH CHỈNH                              -->
+    <!-- ===================================================================== -->
+    <section id="view-03" class="tab-view">
+      <div class="stack">
         <div class="card card-accent">
-          <span class="tag tag-warn mono">QUEUE NAMESPACE ISOLATION</span>
-          <h2>Chống Xung Đột Giữa Localhost &amp; Render</h2>
-          <p style="margin-bottom:10px">Tách tên hàng đợi tự động theo môi trường ngay cả khi dùng chung 1 URL Upstash Redis:</p>
-          <div class="flow-list">
-            <div class="step-box">
-              <span class="step-num mono">DEV</span>
-              <div>
-                <h3 class="mono">agent-orchestrator-local-&lt;hostname&gt;</h3>
-                <p>Mọi nhiệm vụ bạn bấm trên localhost:3000 chỉ do đúng terminal local của bạn xử lý — thấy đủ 100% log, sửa code có hiệu lực ngay.</p>
-              </div>
+          <span class="badge badge-accent mono">CONVERSATIONAL REVISION FLOW · 5 TOOLS</span>
+          <h2 style="margin-top:6px">Sơ đồ Luồng Hội thoại Tinh chỉnh khi Người dùng Chat</h2>
+          <p>Khi người dùng gõ lệnh sửa vào ô Chat (ví dụ: <em>"Đổi kết khung 8 ấm hơn, vẽ lại khung 4 rồi dàn lại slide"</em>), Agent chỉ mở đúng 5 công cụ tinh chỉnh để LLM gọi nhanh, không bị nhiễu bởi 12 công cụ sản xuất đầu phiên.</p>
+
+          <div class="diagram-frame">
+            <svg viewBox="0 0 1080 120" width="1080" height="120" xmlns="http://www.w3.org/2000/svg" class="mono">
+              <defs>
+                <marker id="r-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+                </marker>
+              </defs>
+              <rect x="14" y="22" width="185" height="74" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+              <text x="26" y="45" font-size="10" fill="var(--accent)" font-weight="700">01 · USER CHAT</text>
+              <text x="26" y="64" font-size="11.5" fill="var(--ink)" font-weight="700">POST /runs/:id/message</text>
+              <text x="26" y="81" font-size="10" fill="var(--sub)">mode = REVISION_LOOP</text>
+
+              <line x1="199" y1="59" x2="229" y2="59" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#r-arr)"/>
+
+              <rect x="235" y="22" width="215" height="74" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/>
+              <text x="247" y="45" font-size="10" fill="var(--accent)" font-weight="700">02 · FOCUSED PLANNER</text>
+              <text x="247" y="64" font-size="11.5" fill="var(--ink)" font-weight="700">AgentLlmClient (5 Tools)</text>
+              <text x="247" y="81" font-size="10" fill="var(--sub)">Tắt &lt;think&gt; Qwen · Phản hồi &lt; 4s</text>
+
+              <line x1="450" y1="59" x2="480" y2="59" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#r-arr)"/>
+
+              <rect x="486" y="14" width="330" height="90" fill="var(--elevated)" stroke="var(--line-strong)" stroke-width="1.5"/>
+              <text x="500" y="35" font-size="10" fill="var(--ink)" font-weight="700">03 · THỰC THI CÔNG CỤ SỬA LẺ</text>
+              <text x="500" y="53" font-size="10.5" fill="var(--sub)">• revise_storyboard_panels (sửa chữ/cảnh)</text>
+              <text x="500" y="69" font-size="10.5" fill="var(--sub)">• regenerate_specific_panels (vẽ lại khung lẻ)</text>
+              <text x="500" y="85" font-size="10.5" fill="var(--sub)">• render_comic_slides / generate_platform_captions</text>
+
+              <line x1="816" y1="59" x2="846" y2="59" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#r-arr)"/>
+
+              <rect x="852" y="22" width="214" height="74" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.8"/>
+              <text x="864" y="45" font-size="10" fill="var(--ok)" font-weight="700">04 · TRẢ NGHIỆM THU</text>
+              <text x="864" y="64" font-size="11.5" fill="var(--ink)" font-weight="700">request_human_approval</text>
+              <text x="864" y="81" font-size="10" fill="var(--sub)">Cập nhật trực tiếp lên Cột Phải</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card card-strong">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+            <h2>Danh mục Đầy đủ 17 Tools của Pengu Agent</h2>
+            <span class="mono" style="font-size:11px;color:var(--muted)">Tất cả tham số UUID được tiền xử lý qua optionalUuidSchema</span>
+          </div>
+
+          <div class="filter-bar mono">
+            <button class="filter-pill active" onclick="filterTools('ALL', this)">Tất cả (17)</button>
+            <button class="filter-pill" onclick="filterTools('PIPELINE', this)">8 Chặng chính (12)</button>
+            <button class="filter-pill" onclick="filterTools('REVISION', this)">Nhánh Chat Tinh chỉnh (5)</button>
+            <button class="filter-pill" onclick="filterTools('DISCOVERY', this)">Discovery &amp; Story (6)</button>
+            <button class="filter-pill" onclick="filterTools('PRODUCTION', this)">Storyboard, Art &amp; Render (7)</button>
+            <button class="filter-pill" onclick="filterTools('PUBLISH', this)">Publish &amp; Control (4)</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tool Name</th>
+                  <th>Nhóm</th>
+                  <th>Luồng sử dụng</th>
+                  <th>Chức năng &amp; Xử lý cốt lõi</th>
+                  <th>Chi phí / Chốt bảo vệ</th>
+                </tr>
+              </thead>
+              <tbody id="tools-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 04: MÁY TRẠNG THÁI & ĐIỀU KIỆN DỪNG                               -->
+    <!-- ===================================================================== -->
+    <section id="view-04" class="tab-view">
+      <div class="stack">
+        <div class="card card-strong">
+          <span class="badge badge-info mono">FINITE STATE MACHINE (FSM)</span>
+          <h2 style="margin-top:6px">Sơ đồ Máy Trạng Thái Vòng đời Phiên Chạy (<code class="inline">AgentRun.status</code>)</h2>
+          <p>Mọi chuyển đổi trạng thái đều được ghi bền vững vào PostgreSQL trước khi kết thúc mỗi tick BullMQ, đảm bảo không mất trạng thái khi khởi động lại server.</p>
+
+          <div class="diagram-frame">
+            <svg viewBox="0 0 1100 280" width="1100" height="280" xmlns="http://www.w3.org/2000/svg" class="mono">
+              <defs>
+                <marker id="m-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--line-strong)" />
+                </marker>
+                <marker id="m-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok)" />
+                </marker>
+              </defs>
+
+              <!-- QUEUED -->
+              <rect x="24" y="108" width="140" height="58" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+              <text x="94" y="134" text-anchor="middle" font-size="12" fill="var(--ink)" font-weight="700">QUEUED</text>
+              <text x="94" y="152" text-anchor="middle" font-size="9.5" fill="var(--muted)">Khởi tạo (300ms)</text>
+
+              <line x1="164" y1="137" x2="236" y2="137" stroke="var(--line-strong)" stroke-width="1.8" marker-end="url(#m-arr)"/>
+              <text x="200" y="129" text-anchor="middle" font-size="9.5" fill="var(--sub)">tick #1</text>
+
+              <!-- RUNNING (Center Hub) -->
+              <rect x="242" y="96" width="210" height="82" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.2"/>
+              <text x="347" y="126" text-anchor="middle" font-size="13.5" fill="var(--accent)" font-weight="700">RUNNING</text>
+              <text x="347" y="145" text-anchor="middle" font-size="10.5" fill="var(--ink)">Thực thi từng chặng</text>
+              <text x="347" y="163" text-anchor="middle" font-size="9.5" fill="var(--muted)">activeTask + đếm giây live</text>
+
+              <!-- WAITING_ASYNC (Top) -->
+              <rect x="550" y="16" width="240" height="64" fill="var(--surface)" stroke="var(--info)" stroke-width="1.8"/>
+              <text x="670" y="42" text-anchor="middle" font-size="12" fill="var(--info)" font-weight="700">WAITING_ASYNC</text>
+              <text x="670" y="61" text-anchor="middle" font-size="10" fill="var(--sub)">Poll Apify (20s) / Ảnh AI (15-40s)</text>
+
+              <path d="M 380 96 L 380 38 L 544 38" fill="none" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#m-arr)"/>
+              <text x="462" y="31" text-anchor="middle" font-size="9.5" fill="var(--sub)">yield async (0 token)</text>
+              <path d="M 550 62 L 415 62 L 415 90" fill="none" stroke="var(--ok)" stroke-width="1.5" marker-end="url(#m-ok)"/>
+              <text x="485" y="76" text-anchor="middle" font-size="9.5" fill="var(--ok)">đủ dữ liệu / ảnh</text>
+
+              <!-- WAITING_APPROVAL (Bottom) -->
+              <rect x="550" y="196" width="240" height="68" fill="var(--surface)" stroke="var(--warn)" stroke-width="1.8"/>
+              <text x="670" y="222" text-anchor="middle" font-size="12" fill="var(--warn)" font-weight="700">WAITING_APPROVAL</text>
+              <text x="670" y="241" text-anchor="middle" font-size="10" fill="var(--sub)">STORYBOARD · EXTENSION · PUBLISH</text>
+              <text x="670" y="255" text-anchor="middle" font-size="9.5" fill="var(--muted)">hoặc chờ User Chat sửa</text>
+
+              <path d="M 380 178 L 380 238 L 544 238" fill="none" stroke="var(--line-strong)" stroke-width="1.5" marker-end="url(#m-arr)"/>
+              <text x="462" y="252" text-anchor="middle" font-size="9.5" fill="var(--sub)">chạm cổng duyệt</text>
+              <path d="M 550 212 L 415 212 L 415 184" fill="none" stroke="var(--ok)" stroke-width="1.5" marker-end="url(#m-ok)"/>
+              <text x="485" y="204" text-anchor="middle" font-size="9.5" fill="var(--ok)">Approve / Đủ N/N ảnh Ext</text>
+
+              <!-- COMPLETED -->
+              <rect x="880" y="96" width="196" height="64" fill="var(--surface)" stroke="var(--ok)" stroke-width="2"/>
+              <text x="978" y="123" text-anchor="middle" font-size="12.5" fill="var(--ok)" font-weight="700">COMPLETED</text>
+              <text x="978" y="142" text-anchor="middle" font-size="10" fill="var(--sub)">Ghi finalSummary (vẫn mở Chat)</text>
+
+              <line x1="452" y1="128" x2="874" y2="128" stroke="var(--ok)" stroke-width="2" marker-end="url(#m-ok)"/>
+              <text x="665" y="120" text-anchor="middle" font-size="10" fill="var(--ok)">Chặng 08: complete_agent_run</text>
+
+              <!-- FAILED -->
+              <rect x="880" y="16" width="196" height="64" fill="var(--surface)" stroke="var(--err)" stroke-width="1.8"/>
+              <text x="978" y="42" text-anchor="middle" font-size="12" fill="var(--err)" font-weight="700">FAILED</text>
+              <text x="978" y="60" text-anchor="middle" font-size="9.5" fill="var(--sub)">Lưu failedAtStage · 1-Click Resume</text>
+
+              <path d="M 452 108 L 835 108 L 835 48 L 874 48" fill="none" stroke="var(--line-strong)" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#m-arr)"/>
+
+              <!-- CANCELLED -->
+              <rect x="880" y="196" width="196" height="64" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+              <text x="978" y="222" text-anchor="middle" font-size="12" fill="var(--ink)" font-weight="700">CANCELLED</text>
+              <text x="978" y="241" text-anchor="middle" font-size="9.5" fill="var(--muted)">User bấm Dừng / Reject</text>
+
+              <line x1="790" y1="228" x2="874" y2="228" stroke="var(--line-strong)" stroke-width="1.4" marker-end="url(#m-arr)"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card card-warn">
+            <span class="badge badge-warn mono">YIELD CONDITIONS · 5 ĐIỀU KIỆN TẠM DỪNG HỢP LỆ</span>
+            <h2 style="margin-top:6px">Điều kiện Tạm dừng Chờ Người dùng / Tác vụ Nền</h2>
+            <ul class="clean">
+              <li><strong>1. Cổng duyệt <code class="inline">STORYBOARD</code>:</strong> Kích hoạt sau Chặng 04 khi <code class="inline">autonomyMode === "COPILOT_CHECKPOINTS"</code>.</li>
+              <li><strong>2. Cổng chờ <code class="inline">ARTWORK_EXTENSION</code>:</strong> Kích hoạt ở Chặng 05 khi chọn vẽ qua Chrome Extension ($0). Khóa nút Render cho tới khi đủ <code class="inline">N/N</code> ảnh và <strong>tự động chạy tiếp</strong> ngay khi ảnh cuối cùng tải lên xong.</li>
+              <li><strong>3. Cổng duyệt <code class="inline">PUBLISH</code> (Chốt chặn bắt buộc):</strong> Luôn dừng sau Chặng 07 ở <code class="inline">COPILOT</code> &amp; <code class="inline">SEMI_AUTO</code>. Nếu chạy <code class="inline">FULL_AUTONOMOUS</code> mà điểm Linter &lt; 80 hoặc còn lỗi, hệ thống <strong>tự hạ cấp bắt dừng chờ duyệt</strong>.</li>
+              <li><strong>4. Chờ cào dữ liệu Apify (<code class="inline">WAITING_ASYNC</code>):</strong> Poll <code class="inline">syncSourceRun</code> mỗi <code class="inline">20s</code>, tối đa 15 lượt (5 phút).</li>
+              <li><strong>5. Chờ Worker vẽ ảnh AI (<code class="inline">WAITING_ASYNC</code>):</strong> Poll tiến độ ảnh theo bậc thang <code class="inline">15s → 25s → 40s</code>, tối đa 12 lượt; nếu hết thời gian vẫn thiếu ảnh thì chuyển mềm sang <code class="inline">WAITING_APPROVAL</code> để người dùng xử lý tiếp.</li>
+            </ul>
+          </div>
+
+          <div class="card card-err">
+            <span class="badge badge-err mono">HARD GUARDRAILS · 6 CHỐT NGẮT BẢO VỆ HỆ THỐNG</span>
+            <h2 style="margin-top:6px">Điều kiện Ngắt Cứng Chống Đốt Quota &amp; Lỗi Dây chuyền</h2>
+            <ul class="clean">
+              <li><strong>1. Trần số bước (<code class="inline">maxSteps = 18</code>):</strong> Vượt trần tự ngắt <code class="inline">FAILED</code> (chỉ cộng thêm +6 bước khi chính người dùng gửi tin nhắn Chat sửa).</li>
+              <li><strong>2. Trần tự sửa kịch bản (<code class="inline">maxAutoFixRounds = 2</code>):</strong> Không bao giờ lặp <code class="inline">auto_fix_storyboard</code> quá 2 vòng.</li>
+              <li><strong>3. Trần ngân sách AI ngày (<code class="inline">AiUsageGuardService</code>):</strong> Kiểm tra <code class="inline">AI_DAILY_BUDGET_USD</code>, <code class="inline">AI_DAILY_MAX_IMAGES</code> và <code class="inline">AI_MAX_CALLS_PER_RUN</code> trước mọi cuộc gọi AI.</li>
+              <li><strong>4. Bộ cắt lặp vô hạn (<code class="inline">Loop Breaker</code>):</strong> Trong nhánh LLM chọn tool, chặn ngay khi gọi trùng <code class="inline">toolName + args</code> &ge; 2 lần liên tiếp.</li>
+              <li><strong>5. Khóa chống nhân bản (<code class="inline">IdempotencyService</code>):</strong> Bọc tạo Storyboard, Render PNG và Đăng bài MXH — mạng chập chờn retry không bao giờ tạo 2 bộ comic hay đăng trùng 2 bài.</li>
+              <li><strong>6. Phục hồi đúng điểm gãy (<code class="inline">failedAtStage</code>):</strong> Ghi chính xác chặng lỗi để đổi sang API dự phòng và bấm chạy tiếp mà không mất công làm lại các chặng trước.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 05: DỮ LIỆU, EXTENSION SSE & AI ROUTING                           -->
+    <!-- ===================================================================== -->
+    <section id="view-05" class="tab-view">
+      <div class="stack">
+        <!-- Database Schema -->
+        <div class="card card-strong">
+          <span class="badge badge-info mono">PERSISTENCE &amp; DATA MODEL</span>
+          <h2 style="margin-top:6px">4 Bảng Cơ sở Dữ liệu Cốt lõi của Phân hệ Agent (PostgreSQL)</h2>
+          <p>Toàn bộ trạng thái phiên chạy được lưu bền vững trong DB (stateless worker), cách ly sẵn theo <code class="inline">ownerId</code> để sẵn sàng mở rộng Multi-Tenant SaaS.</p>
+          <div class="grid-4" style="margin-top:12px">
+            <div class="card" style="background:var(--bg);padding:13px">
+              <strong class="mono" style="font-size:12.5px;color:var(--accent)">agent_runs</strong>
+              <p style="margin-top:5px">Lưu phiên chạy: <code class="inline">ownerId</code>, <code class="inline">goalType</code>, <code class="inline">autonomyMode</code>, <code class="inline">artworkStrategy</code>, <code class="inline">status</code>, <code class="inline">storyId</code>, <code class="inline">comicVersionId</code>, <code class="inline">pendingCheckpoint</code>, <code class="inline">stepCount/maxSteps</code>, <code class="inline">estimatedUsd</code> và <code class="inline">stateJson</code> (<code class="inline">plan</code>, <code class="inline">currentStage</code>, <code class="inline">activeTask</code>, <code class="inline">failedAtStage</code>, <code class="inline">lastLint</code>, <code class="inline">captions</code>).</p>
             </div>
-            <div class="step-box">
-              <span class="step-num mono">PROD</span>
-              <div>
-                <h3 class="mono">agent-orchestrator-prod</h3>
-                <p>Chạy độc lập hoàn toàn trên Render Production cho người dùng thật và lịch chạy tự động trên cloud.</p>
-              </div>
+            <div class="card" style="background:var(--bg);padding:13px">
+              <strong class="mono" style="font-size:12.5px;color:var(--accent)">agent_steps</strong>
+              <p style="margin-top:5px">Nhật ký kiểm toán từng bước: <code class="inline">stepNumber</code>, <code class="inline">phase</code>, <code class="inline">toolName</code>, <code class="inline">toolInput</code>, <code class="inline">toolOutput</code>, <code class="inline">durationMs</code>, <code class="inline">provider/model</code>, <code class="inline">inputTokens/outputTokens</code>, <code class="inline">estimatedUsd</code> (quy đổi ra Pengu Credits trên UI).</p>
+            </div>
+            <div class="card" style="background:var(--bg);padding:13px">
+              <strong class="mono" style="font-size:12.5px;color:var(--accent)">agent_schedules</strong>
+              <p style="margin-top:5px">Lịch tự động chạy hàng ngày theo biểu thức Cron (<code class="inline">cronExpr</code>, <code class="inline">timezone</code>, <code class="inline">brandKitId</code>, <code class="inline">userInstruction</code>, <code class="inline">lastRunId</code>) do <code class="inline">AgentSchedulerService</code> kích hoạt.</p>
+            </div>
+            <div class="card" style="background:var(--bg);padding:13px">
+              <strong class="mono" style="font-size:12.5px;color:var(--accent)">ai_task_routes</strong>
+              <p style="margin-top:5px">Ma trận định tuyến API mặc định theo từng công đoạn (<code class="inline">taskKey</code> → <code class="inline">credentialId</code> / <code class="inline">provider</code> / <code class="inline">modelOverride</code>), chỉnh trực tiếp trên giao diện <em>06 Hệ thống</em>.</p>
             </div>
           </div>
         </div>
 
-        <div class="card card-ok">
-          <span class="tag tag-ok mono">PRIORITY &amp; FAILOVER CHAIN</span>
-          <h2>Thứ tự Ưu tiên Cấu hình &amp; Chống Timeout</h2>
-          <div class="flow-list">
-            <div class="step-box">
-              <span class="step-num mono">P1</span>
-              <div>
-                <h3>Câu lệnh trực tiếp của Bạn (Cao nhất)</h3>
-                <p>VD: Bạn gõ "Làm 4 khung" → khóa cứng 4 khung, bất kể Persona hay Brand Kit để mặc định bao nhiêu.</p>
-              </div>
-            </div>
-            <div class="step-box">
-              <span class="step-num mono">P2</span>
-              <div>
-                <h3>Agent Persona đã chọn → Brand Kit mặc định</h3>
-                <p>Cung cấp hướng đi (Direction), giọng văn và số khung mặc định khi bạn không chỉ định riêng.</p>
-              </div>
-            </div>
-            <div class="step-box">
-              <span class="step-num mono">AI</span>
-              <div>
-                <h3>Soft Task Routing + Tự động trượt sang Gemini</h3>
-                <p>Tắt &lt;think&gt; dài ở bước ngắn; nếu FIT-AI quá tải/timeout sẽ tự trượt sang key dự phòng hoặc cho bấm 1-click đổi Provider chạy tiếp chặng đang dở.</p>
-              </div>
-            </div>
+        <!-- Extension SSE Sequence + 4-Tier Routing -->
+        <div class="grid-2">
+          <div class="card card-ok">
+            <span class="badge badge-ok mono">CHROME EXTENSION SSE BRIDGE</span>
+            <h2 style="margin-top:6px">Luồng Đồng bộ Tự động Vẽ $0 qua Chrome Extension</h2>
+            <ul class="clean">
+              <li><strong>1. Duy trì hiện diện:</strong> Extension mở luồng <code class="inline">GET /api/v1/agent/extension/stream</code> (heartbeat 15s + alarm pull 30s) → UI hiện đèn <code class="inline">EXTENSION: ONLINE</code>.</li>
+              <li><strong>2. Phát gói khung thiếu:</strong> Chặng 05 gọi <code class="inline">getVersionExtensionJob</code> lọc đúng các khung chưa có ảnh (đủ <code class="inline">turnPrompt</code>) đẩy qua SSE tức thì.</li>
+              <li><strong>3. Tự vẽ trên Gemini Web:</strong> Extension mở tab Gemini, chờ ô nhập sẵn sàng (<code class="inline">waitForGeminiReady</code>), đếm ngược 3 giây, điền prompt và trích xuất ảnh gốc.</li>
+              <li><strong>4. Upload &amp; Tự đánh thức Agent:</strong> Ảnh đẩy về <code class="inline">POST /panels/:id/upload-asset</code>. Đủ <code class="inline">N/N</code> khung, hook trong <code class="inline">PanelUploadService</code> tự gọi <code class="inline">harness.resumeRun()</code> chuyển thẳng sang Chặng 06 Render PNG!</li>
+            </ul>
+          </div>
+
+          <div class="card card-accent">
+            <span class="badge badge-accent mono">4-TIER AI ROUTING &amp; QUEUE ISOLATION</span>
+            <h2 style="margin-top:6px">Định tuyến AI Mềm 4 Tầng &amp; Cô lập Queue</h2>
+            <ul class="clean">
+              <li><strong>Thứ tự chọn AI cho 6 công đoạn</strong> (<code class="inline">AGENT_PLANNER</code>, <code class="inline">STORY_LOCALIZE</code>, <code class="inline">STORY_ADAPT</code>, <code class="inline">STORYBOARD_WRITE</code>, <code class="inline">PANEL_IMAGE</code>, <code class="inline">CAPTION_WRITE</code>):<br/>
+                <code class="inline">1. Ghi đè phiên chạy</code> → <code class="inline">2. Cấu hình công đoạn (DB)</code> → <code class="inline">3. Key cá nhân mặc định (DB)</code> → <code class="inline">4. Key hệ thống (.env)</code>.</li>
+              <li><strong>Tối ưu Qwen / vLLM:</strong> Tự động gửi <code class="inline">enable_thinking: false</code> giúp gọi tool trong 2–4 giây, không bị nghẽn timeout.</li>
+              <li><strong>Cô lập Hàng đợi Redis:</strong> Tự tách <code class="inline">agent-orchestrator-prod</code> và <code class="inline">agent-orchestrator-local-&lt;hostname&gt;</code> (<code class="inline">lockDuration = 150s</code>) để Local và Server chạy chung Upstash Redis an toàn tuyệt đối.</li>
+            </ul>
           </div>
         </div>
       </div>
@@ -391,12 +783,238 @@
   </div>
 
   <script>
-    function showTab(id, btn) {
-      document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
-      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
-      document.getElementById(id).classList.add('active');
-      btn.classList.add('active');
+    const TAB_IDS = ["view-01", "view-02", "view-03", "view-04", "view-05"];
+    let currentTabIdx = 0;
+
+    function activateTab(idx) {
+      if (idx < 0 || idx >= TAB_IDS.length) return;
+      currentTabIdx = idx;
+      const views = document.querySelectorAll(".tab-view");
+      const btns = document.querySelectorAll("#main-tabs .tab");
+      views.forEach((v, i) => v.classList.toggle("is-active", i === idx));
+      btns.forEach((b, i) => b.classList.toggle("active", i === idx));
+      document.getElementById("slide-counter").textContent = `0${idx + 1} / 0${TAB_IDS.length}`;
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
+
+    function stepTab(delta) {
+      const next = (currentTabIdx + delta + TAB_IDS.length) % TAB_IDS.length;
+      activateTab(next);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === "ArrowRight") stepTab(1);
+      if (e.key === "ArrowLeft") stepTab(-1);
+    });
+
+    const STAGES = [
+      {
+        id: "01_RESOLVE_SOURCE",
+        num: "01",
+        name: "Tìm & Thu thập Truyện nguồn",
+        badge: "DISCOVERY",
+        tools: ["create_story_from_raw_text", "collect_apify_and_viral_trends", "list_story_candidates", "collect_fresh_candidates"],
+        summary: "Phân giải hoặc tạo mới bản ghi Story đầu vào theo đúng sourceMode đã biên dịch trong CompiledExecutionPlan.",
+        branches: [
+          "ATTACHED_STORY: Xác nhận storyId đính kèm hợp lệ → sang Chặng 02.",
+          "RAW_PASTED_TEXT: Tạo Story trực tiếp từ văn bản/tâm sự dài người dùng dán vào ô lệnh.",
+          "APIFY_FRESH_SCAN: Gọi trigger_scan → tạm nghỉ WAITING_ASYNC (poll mỗi 20s) → khi hoàn tất tự đồng bộ & remix Viral Trend thành Story.",
+          "APIFY_EXISTING_TREND: Đồng bộ Trend mới nhất và remix thành Story (nếu chưa có Trend sẽ chuyển mềm xuống Hộp duyệt).",
+          "BEST_INBOX_CANDIDATE: Chọn bài điểm AI cao nhất chưa dựng comic trong Hộp duyệt (nếu trống tự quét 2 nguồn RSS/Reddit/YouTube miễn phí trước)."
+        ],
+        stopCond: "WAITING_ASYNC khi chờ Apify quét trên cloud; FAILED nếu không tìm được bất kỳ nguồn truyện nào.",
+        output: "run.storyId hợp lệ trong PostgreSQL."
+      },
+      {
+        id: "02_PREPARE_STORY",
+        num: "02",
+        name: "Dịch & Chuyển thể Bản thảo",
+        badge: "STORY_PREP",
+        tools: ["select_and_prepare_story"],
+        summary: "Chuẩn hóa ngôn ngữ sang tiếng Việt tự nhiên, cấu trúc lại mạch kể chuyện theo hướng đã chọn và trích xuất nhân vật.",
+        branches: [
+          "Nếu bài gốc là ngoại ngữ (language != 'vi') và chưa có bản dịch → tự động gọi STORY_LOCALIZE dịch Việt hóa.",
+          "Gọi STORY_ADAPT với đúng targetPanelCount và direction đã khóa trong plan.",
+          "Đồng bộ danh sách nhân vật vừa trích xuất vào bảng characters để giữ ngoại hình nhất quán."
+        ],
+        stopCond: "Tự động lưu metadata.adaptation, đặt Story.status = READY và chuyển thẳng sang Chặng 03.",
+        output: "Bản thảo chuyển thể (openingHook, summary, characters[])."
+      },
+      {
+        id: "03_WRITE_STORYBOARD",
+        num: "03",
+        name: "Phân cảnh Kịch bản Storyboard",
+        badge: "STORYBOARD",
+        tools: ["create_comic_and_storyboard"],
+        summary: "Khởi tạo Comic, ComicVersion và viết chi tiết từng khung (narration, dialogue, sceneDescription, cameraAngle, imagePrompt).",
+        branches: [
+          "Tự động chọn ArtStyle tương thích với hướng kể chuyện (ưu tiên defaultArtStyleId của Brand Kit).",
+          "Bọc qua IdempotencyService để không tạo trùng bộ Comic khi có retry mạng."
+        ],
+        stopCond: "Không dừng chờ; chuyển thẳng sang Chặng 04 để kiểm định chất lượng kịch bản trước.",
+        output: "run.comicId, run.comicVersionId và N bản ghi Panel."
+      },
+      {
+        id: "04_LINT_AND_AUTOFIX",
+        num: "04",
+        name: "Kiểm định & Tự sửa Kịch bản",
+        badge: "QUALITY GATE",
+        tools: ["lint_storyboard", "auto_fix_storyboard"],
+        summary: "Đánh giá kịch bản trên thang 100 điểm (độ dài chữ mỗi khung, nhịp mở-kết, lặp góc máy, lỗi chính tả/trình bày).",
+        branches: [
+          "Chạy lint_storyboard(mode='full'). Chuẩn ĐẠT: overallScore >= 80 và errorCount == 0.",
+          "Nếu CHƯA ĐẠT: Vòng lặp tự động gọi auto_fix_storyboard tối đa 2 vòng để tinh chỉnh riêng các khung bị lỗi."
+        ],
+        stopCond: "Nếu autonomyMode === 'COPILOT_CHECKPOINTS' → dừng WAITING_APPROVAL (STORYBOARD) chờ người dùng duyệt kịch bản.",
+        output: "Báo cáo điểm chất lượng stateJson.lastLint."
+      },
+      {
+        id: "05_DISPATCH_ARTWORK",
+        num: "05",
+        name: "Điều phối Vẽ Minh họa Khung tranh",
+        badge: "ARTWORK",
+        tools: ["dispatch_panel_images"],
+        summary: "Đối chiếu số khung đã có ảnh PANEL_IMAGE và điều phối vẽ các khung còn thiếu theo chiến lược vẽ của phiên.",
+        branches: [
+          "Nếu N/N khung đã đủ ảnh → chuyển thẳng sang Chặng 06.",
+          "API_AUTO: Đẩy các khung thiếu vào ImageQueueService (Cloudflare Flux / Gemini / Pollinations...) → ngủ WAITING_ASYNC.",
+          "PAUSE_FOR_WEB_EXTENSION: Phát gói turnPrompt qua SSE sang Chrome Extension → chờ WAITING_APPROVAL (ARTWORK_EXTENSION) và tự thức dậy ngay khi đủ N/N ảnh."
+        ],
+        stopCond: "WAITING_ASYNC (poll 15s→25s→40s, tối đa 12 lần) hoặc WAITING_APPROVAL (ARTWORK_EXTENSION).",
+        output: "Đủ N/N Asset loại PANEL_IMAGE cho toàn bộ khung."
+      },
+      {
+        id: "06_RENDER_SLIDES",
+        num: "06",
+        name: "Chế bản & Dàn trang Slide 1080×1350",
+        badge: "RENDER",
+        tools: ["render_comic_slides"],
+        summary: "Ghép ảnh minh họa với lớp chữ tiếng Việt bằng Sharp + SVG thành bộ slide chuẩn tỷ lệ mạng xã hội 4:5 (1080×1350).",
+        branches: [
+          "Hướng SYMBOLIC_ABSTRACT: Bảo toàn màu điểm nhấn gốc (không ép grayscale), trình bày chữ viết tay trực tiếp không khung viền đè hình.",
+          "Các hướng khác: Dàn khung viền & hộp thoại/lời dẫn theo quy tắc của ArtStyle."
+        ],
+        stopCond: "Bọc IdempotencyService và chuyển thẳng sang Chặng 07.",
+        output: "Trọn bộ Asset loại COMIC_PAGE (PNG 1080×1350)."
+      },
+      {
+        id: "07_WRITE_CAPTIONS",
+        num: "07",
+        name: "Soạn Smart Caption Đa nền tảng",
+        badge: "CAPTIONS",
+        tools: ["generate_platform_captions"],
+        summary: "Sinh bài viết đi kèm (Hook, nội dung dẫn dắt, CTA, Hashtags) tối ưu riêng cho Facebook Page và Instagram Carousel.",
+        branches: [
+          "Áp dụng giọng văn (toneOfVoice) và ngân hàng hashtag từ Brand Kit của kênh."
+        ],
+        stopCond: "Dừng WAITING_APPROVAL (PUBLISH) ở COPILOT & SEMI_AUTO, hoặc khi FULL_AUTONOMOUS nhưng điểm Linter < 80.",
+        output: "stateJson.captions (FACEBOOK, INSTAGRAM)."
+      },
+      {
+        id: "08_PUBLISH_AND_FINISH",
+        num: "08",
+        name: "Xuất bản Đa kênh & Đóng phiên",
+        badge: "PUBLISH & DONE",
+        tools: ["schedule_social_publish", "complete_agent_run"],
+        summary: "Đẩy lệnh đăng/hẹn giờ vào Pengu DB-First Scheduler (hoặc đóng gói ZIP tải thủ công) và ghi báo cáo hoàn tất.",
+        branches: [
+          "Nếu có kênh MXH (FB, IG, Telegram, Webhook, TikTok): Tạo PublishJob kèm caption riêng từng nền tảng, chữ ký kênh, khung giờ vàng & chống đăng trùng.",
+          "Nếu chưa kết nối kênh: Đóng gói sẵn trọn bộ slide + caption để tải ZIP 1-click trên giao diện."
+        ],
+        stopCond: "Trạng thái kết thúc COMPLETED.",
+        output: "PublishJob[] + Báo cáo tổng kết finalSummary."
+      }
+    ];
+
+    function selectStage(idx) {
+      const tilesEl = document.getElementById("stage-tiles");
+      const inspEl = document.getElementById("stage-inspector");
+
+      tilesEl.innerHTML = STAGES.map((s, i) => `
+        <button class="stage-tile ${i === idx ? "active" : ""}" onclick="selectStage(${i})">
+          <div class="mono" style="font-size:10px;color:var(--accent);font-weight:700">CHẶNG ${s.num} · ${s.badge}</div>
+          <div style="font-size:12.5px;font-weight:700;color:var(--ink);margin-top:2px">${s.name}</div>
+        </button>
+      `).join("");
+
+      const st = STAGES[idx];
+      inspEl.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+          <span class="badge badge-accent mono">CHẶNG ${st.num} · ${st.id}</span>
+          <span class="mono" style="font-size:11px;color:var(--muted)">Tools: ${st.tools.join(", ")}</span>
+        </div>
+        <h2 style="margin-top:8px">${st.name}</h2>
+        <p>${st.summary}</p>
+        <div class="kv-grid">
+          <div class="kv-key mono">Luồng xử lý &amp; Rẽ nhánh</div>
+          <div class="kv-val">
+            <ul class="clean" style="margin-top:0">
+              ${st.branches.map((b) => `<li>${b}</li>`).join("")}
+            </ul>
+          </div>
+          <div class="kv-key mono">Điều kiện Dừng / Chuyển</div>
+          <div class="kv-val"><p style="color:var(--ink)">${st.stopCond}</p></div>
+          <div class="kv-key mono">Đầu ra (DB Output)</div>
+          <div class="kv-val"><code class="inline">${st.output}</code></div>
+        </div>
+      `;
+    }
+
+    const TOOLS = [
+      { name: "get_active_brand_kit", group: "DISCOVERY", scopes: ["TRIAGE"], desc: "Đọc cấu hình Brand Kit (tên kênh, giọng văn, hướng & số khung mặc định, kênh MXH mặc định).", guard: "0 Cr · optionalUuidSchema" },
+      { name: "list_story_candidates", group: "DISCOVERY", scopes: ["PIPELINE", "TRIAGE"], desc: "Liệt kê ứng viên truyện trong Hộp duyệt kèm điểm AI và gợi ý hướng kể chuyện.", guard: "0 Cr · Giới hạn 1..15 bài" },
+      { name: "collect_fresh_candidates", group: "DISCOVERY", scopes: ["PIPELINE", "TRIAGE"], desc: "Quét thêm bài mới từ các nguồn miễn phí đang bật (RSS, Reddit, YouTube).", guard: "0 Cr · Tối đa 5 nguồn/lượt" },
+      { name: "collect_apify_and_viral_trends", group: "DISCOVERY", scopes: ["PIPELINE", "TRIAGE"], desc: "Đồng bộ Viral Trend (sync_and_list), kích hoạt cào Apify (trigger_scan) hoặc remix_trend thành Story.", guard: "WAITING_ASYNC · Apify Cost Guard" },
+      { name: "create_story_from_raw_text", group: "DISCOVERY", scopes: ["PIPELINE"], desc: "Tạo bản ghi Story trực tiếp từ văn bản/tâm sự người dùng dán vào ô lệnh.", guard: "0 Cr · Tối thiểu 40 ký tự" },
+      { name: "select_and_prepare_story", group: "DISCOVERY", scopes: ["PIPELINE"], desc: "Duyệt truyện, tự dịch tiếng Việt nếu là bài ngoại ngữ, chạy chuyển thể & lưu bảng characters.", guard: "1 Cr · AiUsageGuard" },
+
+      { name: "create_comic_and_storyboard", group: "PRODUCTION", scopes: ["PIPELINE"], desc: "Chọn ArtStyle, khởi tạo Comic + ComicVersion và sinh chi tiết N khung Storyboard.", guard: "2 Cr · IdempotencyService" },
+      { name: "lint_storyboard", group: "PRODUCTION", scopes: ["PIPELINE"], desc: "Kiểm định kịch bản (độ dài chữ, nhịp truyện, lỗi trình bày) trên thang 100 điểm.", guard: "0 Cr · Quality Gate (>= 80)" },
+      { name: "auto_fix_storyboard", group: "PRODUCTION", scopes: ["PIPELINE"], desc: "Tự động viết lại riêng các khung bị Linter báo lỗi mà không ảnh hưởng khung đã đạt.", guard: "1 Cr · Trần tối đa 2 vòng" },
+      { name: "dispatch_panel_images", group: "PRODUCTION", scopes: ["PIPELINE"], desc: "Đẩy các khung thiếu ảnh sang Worker AI (API_AUTO) hoặc bắn SSE sang Chrome Extension ($0).", guard: "WAITING_ASYNC / APPROVAL" },
+      { name: "revise_storyboard_panels", group: "PRODUCTION", scopes: ["REVISION"], desc: "Sửa trực tiếp lời dẫn, thoại, mô tả cảnh hoặc imagePrompt của các khung chỉ định khi User chat.", guard: "Nhánh Chat Revision" },
+      { name: "regenerate_specific_panels", group: "PRODUCTION", scopes: ["REVISION"], desc: "Xóa ảnh cũ và vẽ lại riêng các khung chỉ định qua AI API hoặc Chrome Extension.", guard: "Nhánh Chat Revision · Yield Async" },
+      { name: "render_comic_slides", group: "PRODUCTION", scopes: ["PIPELINE", "REVISION"], desc: "Chế bản bộ slide PNG 1080×1350 bằng Sharp + SVG (tách khóa theo step khi gọi từ nhánh Chat).", guard: "1 Cr · IdempotencyService" },
+
+      { name: "generate_platform_captions", group: "PUBLISH", scopes: ["PIPELINE", "REVISION"], desc: "Sinh Smart Caption + CTA + Hashtags chuẩn riêng cho FACEBOOK, INSTAGRAM, TIKTOK.", guard: "1 Cr · Nhánh Chat Revision" },
+      { name: "request_human_approval", group: "PUBLISH", scopes: ["REVISION", "TRIAGE"], desc: "Tạm dừng phiên tại Checkpoint và hiển thị tóm tắt chờ người dùng nghiệm thu.", guard: "Yield WAITING_APPROVAL" },
+      { name: "schedule_social_publish", group: "PUBLISH", scopes: ["PIPELINE"], desc: "Tạo lệnh xuất bản/hẹn giờ đa kênh (FB, IG, Telegram, Webhook, TikTok) kèm chốt kiểm duyệt cứng.", guard: "Hard Approval Gate · Idempotent" },
+      { name: "complete_agent_run", group: "PUBLISH", scopes: ["PIPELINE", "TRIAGE"], desc: "Ghi báo cáo tổng kết finalSummary và đóng phiên ở trạng thái COMPLETED.", guard: "Terminal COMPLETED" }
+    ];
+
+    function filterTools(mode, btn) {
+      if (btn) {
+        document.querySelectorAll(".filter-pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+      const rows = TOOLS.filter((t) => {
+        if (mode === "ALL") return true;
+        if (mode === "PIPELINE" || mode === "REVISION") return t.scopes.includes(mode);
+        return t.group === mode;
+      });
+
+      document.getElementById("tools-tbody").innerHTML = rows.map((t) => {
+        const isRev = t.scopes.includes("REVISION");
+        const isPipe = t.scopes.includes("PIPELINE");
+        return `
+          <tr>
+            <td class="mono"><strong>${t.name}</strong></td>
+            <td class="mono"><span class="badge">${t.group}</span></td>
+            <td class="mono">
+              ${isPipe ? '<span class="badge badge-ok" style="margin-right:4px">8 CHẶNG</span>' : ""}
+              ${isRev ? '<span class="badge badge-accent">5 TOOLS CHAT</span>' : ""}
+              ${!isPipe && !isRev ? '<span class="badge badge-info">TRIAGE</span>' : ""}
+            </td>
+            <td>${t.desc}</td>
+            <td class="mono" style="font-size:11px">${t.guard}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    selectStage(0);
+    filterTools("ALL");
   </script>
 </body>
 </html>
